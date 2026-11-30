@@ -55,6 +55,19 @@ const km: Record<string, string> = {
 	"{n} lines are mixed with another script": "{n} ឃ្លាលាយអក្សរភាសាផ្សេង",
 	"They have an orange dot on the timeline.": "ពួកវាមានចំណុចពណ៌ទឹកក្រូចនៅលើបន្ទាត់ពេលវេលា។",
 	"Re-translate them": "បកប្រែពួកវាឡើងវិញ",
+	// Quick actions on each subtitle line, and fixing mixed lines from the list
+	"Fix all": "កែទាំងអស់",
+	"Re-translate this line": "បកប្រែឃ្លានេះឡើងវិញ",
+	"Copy the translation": "ចម្លងការបកប្រែ",
+	"Copy the original": "ចម្លងឃ្លាដើម",
+	"Mixed script": "លាយអក្សរ",
+	"Letters of another language are mixed in.": "មានអក្សរភាសាផ្សេងលាយចូល។",
+	"Fixing…": "កំពុងកែ…",
+	"Couldn't translate {n} of those lines. Try again in a moment.": "មិនអាចបកប្រែ {n} ឃ្លាក្នុងចំណោមនោះបានទេ។ សូមសាកម្តងទៀតបន្តិចទៀត។",
+	"That line is still mixed with another script. Fix it by typing in it.": "ឃ្លានោះនៅតែលាយអក្សរភាសាផ្សេង។ សូមកែវាដោយវាយក្នុងវា។",
+	"{n} lines are still mixed with another script. Fix them by typing in them.": "{n} ឃ្លានៅតែលាយអក្សរភាសាផ្សេង។ សូមកែពួកវាដោយវាយក្នុងពួកវា។",
+	"Translated the line again": "បានបកប្រែឃ្លានេះឡើងវិញ",
+	"Translated {n} lines again": "បានបកប្រែ {n} ឃ្លាឡើងវិញ",
 };
 
 export default km;

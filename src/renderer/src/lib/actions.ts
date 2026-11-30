@@ -146,6 +146,13 @@ export async function translateCues(onlyMissing: boolean, only?: string[]): Prom
 	const mixed = lines.filter((l) => result[l.id] && hasWrongScript(result[l.id], lang.code)).map((l) => l.id);
 	if (mixed.length && !only)
 		notify({ kind: "subtitles", tone: "error", title: mixed.length === 1 ? t("1 line is mixed with another script") : t("{n} lines are mixed with another script", { n: mixed.length }), detail: t("They have an orange dot on the timeline."), action: { label: t("Re-translate them"), run: () => translateCues(false, mixed) } });
+	// A few chosen lines (re-translating one, fixing mixed ones): a short note, not a notification.
+	if (only) {
+		if (missed) state().showToast(t("Couldn't translate {n} of those lines. Try again in a moment.", { n: missed }), "error");
+		else if (mixed.length) state().showToast(mixed.length === 1 ? t("That line is still mixed with another script. Fix it by typing in it.") : t("{n} lines are still mixed with another script. Fix them by typing in them.", { n: mixed.length }), "error");
+		else state().showToast(lines.length === 1 ? t("Translated the line again") : t("Translated {n} lines again", { n: lines.length }));
+		return true;
+	}
 	if (missed) notify({ kind: "subtitles", tone: "error", title: t("Translated {done} of {total} lines", { done: lines.length - missed, total: lines.length }), detail: t("{n} need another try.", { n: missed }), action: { label: t("Translate missing"), run: () => translateCues(true) } });
 	else if (answer.fallback) notify({ kind: "subtitles", tone: "success", title: t("Translated {n} lines to {language}", { n: lines.length, language: t(lang.name) }), detail: t("Gemini was busy, so {n} lines used Google Translate. Press \"Translate all\" later for Gemini's better wording.", { n: answer.fallback }) });
 	else notify({ kind: "subtitles", tone: "success", title: t("Translated {n} lines to {language}", { n: lines.length, language: t(lang.name) }), detail: short(project.name) });
