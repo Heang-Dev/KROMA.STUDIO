@@ -31,6 +31,8 @@ import { coverWords, makeCovers } from "./covers";
 import { myStyleOf, useMyStyles } from "@/state/myStyles";
 import { totalDuration } from "./timeline";
 import { applyLook, lookOf as seriesLookOf } from "@shared/look";
+import { presetIdOf } from "@shared/channels";
+import { presetById, useChannels } from "@/state/channels";
 import { projectTitle } from "@shared/batch";
 
 // Batch: runs the editor's own steps (lib/actions.ts) on one project after another, without asking anything, saving
@@ -287,6 +289,16 @@ async function runStep(step: BatchStep, item: BatchItem): Promise<boolean> {
 		case "look": {
 			// The look of the chosen project (its own row just keeps it).
 			const from = o.lookFrom;
+			// A channel preset's look.
+			const presetId = presetIdOf(from);
+			if (presetId) {
+				await useChannels.getState().load();
+				const preset = presetById(presetId);
+				if (!preset) throw new Error(t("The channel preset was deleted. Choose another in the steps."));
+				editor.update((p) => applyLook(p, preset.look));
+				batchMode.lastNote = t("Look from the preset {name}", { name: preset.name });
+				return true;
+			}
 			if (!from || from === item.projectPath) {
 				batchMode.lastNote = t("This is the project the look comes from");
 				return true;

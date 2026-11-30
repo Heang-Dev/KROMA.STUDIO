@@ -1,7 +1,8 @@
 import { isKvsVoice, type Project } from "@shared/types";
 import { languageOf } from "@shared/languages";
 import { planVoice } from "@shared/voice";
-import { type ShortenLine, estimateSeconds, linesToShorten, normalizeEmotion, planSpeeds } from "@shared/voicefit";
+import { type ShortenLine, emotionStyle, estimateSeconds, linesToShorten, normalizeEmotion, planSpeeds } from "@shared/voicefit";
+import { mediaUrl } from "@shared/media";
 import { runTask, useEditor } from "@/state/store";
 import { totalDuration } from "./timeline";
 import { makeVoiceOver, short, updateVoicing, voiceCues, voiceOf, voiceSettings } from "./actions";
@@ -139,4 +140,31 @@ export async function findLineEmotions(): Promise<number> {
 		detail: t("Change any of them from the chip on the line in the subtitle list."),
 	});
 	return set.length;
+}
+
+let hearing: HTMLAudioElement | null = null;
+
+/**
+ * Plays the line said with an emotion, before choosing it (the emotion menu's ▶). The voice engine speaks it once;
+ * the recording is kept, so choosing that emotion afterwards voices the line at once. Resolves when it starts playing.
+ */
+export async function hearEmotion(cueId: string, emotion: string | undefined): Promise<void> {
+	const project = state().project;
+	const cue = project.cues.find((c) => c.id === cueId);
+	if (!cue?.text.trim()) return;
+	const voice = voiceOf(project, cue);
+	const style = emotionStyle(normalizeEmotion(emotion));
+	const id = `hear-${cueId}`;
+	const result = await runTask(id, t("Hearing the line"), (task) => window.kroma.voiceOver(task, [{ id: "hear", text: cue.text.trim(), ...(style ? { style } : {}) }], voice, voiceSettings(project).rate), { kind: "voices", done: false });
+	const line = result?.hear;
+	if (!line) return;
+	hearing?.pause();
+	hearing = new Audio(mediaUrl(line.path));
+	await hearing.play().catch(() => undefined);
+}
+
+/** Stops a line playing from hearEmotion. */
+export function stopHearing(): void {
+	hearing?.pause();
+	hearing = null;
 }

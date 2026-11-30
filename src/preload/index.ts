@@ -8,6 +8,7 @@ import type { ShortenLine } from "@shared/voicefit";
 import type { FoundSubtitles } from "@shared/hardsubs";
 import type { DownloadCenterState, DownloadOptions, FilledTitle, ImportPick, ListedSource, ListedVideo } from "@shared/downloads";
 import type { CaptionRequest, DownloadResult, ExportRequest, MediaItem, PlatformCaption, Project, Settings, SettingsView, SourceCue, TaskProgress, VoiceLine, MediaVisuals, KvsStatus, KvsVoice, StoryRecord, StoryRequest, PostAccount, PostProfile, PublishRequest, PublishResult, UpdateState, MyStyle } from "@shared/types";
+import type { ChannelPreset } from "@shared/channels";
 
 const api = {
 	info: (): Promise<{ slot: number; tools: { ffmpeg: boolean; ffprobe: boolean; ytdlp: boolean; uv: boolean }; platform: string; installHints: { ffmpeg: string; ytdlp: string; uv: string }; libraryDir: string; version: string; smoke: boolean; e2e: boolean; firstRun: boolean }> => ipcRenderer.invoke("app:info"),
@@ -15,6 +16,9 @@ const api = {
 	/** My saved subtitle styles (Style → Save as my style). */
 	myStyles: (): Promise<MyStyle[]> => ipcRenderer.invoke("styles:get"),
 	setMyStyles: (list: MyStyle[]): Promise<MyStyle[]> => ipcRenderer.invoke("styles:set", list),
+	/** Channel presets (shared/channels): a whole setup saved under a name. */
+	channelPresets: (): Promise<ChannelPreset[]> => ipcRenderer.invoke("channels:get"),
+	setChannelPresets: (list: ChannelPreset[]): Promise<ChannelPreset[]> => ipcRenderer.invoke("channels:set", list),
 	saveSettings: (patch: Partial<Record<keyof Settings, string | number | boolean | null>>): Promise<SettingsView> => ipcRenderer.invoke("settings:save", patch),
 
 	geminiModels: (): Promise<{ id: string; label: string }[]> => ipcRenderer.invoke("gemini:models"),

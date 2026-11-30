@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { giveLookTo } from "@/lib/look";
+import { LookThumb, lookSummary, projectFrame } from "./LookThumb";
 import { useEditor } from "@/state/store";
 
 // Style → "Use this look for other episodes…": the other projects in this project's folder, all ticked, then the
@@ -15,6 +16,9 @@ import { useEditor } from "@/state/store";
 
 export function LookDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
 	const projectPath = useEditor((s) => s.projectPath);
+	const project = useEditor((s) => s.project);
+	const look = useMemo(() => lookOf(project), [project]);
+	const frame = useMemo(() => projectFrame(project), [project]);
 	const [episodes, setEpisodes] = useState<SeriesEpisode[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -80,6 +84,15 @@ export function LookDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 						{t("The episodes you tick get this project's subtitle style, the logos, text and blur boxes shown for the whole video, the cover design, the format, the language and the voice-over setup. Their own subtitles, voice lines, characters and episode numbers stay.")}
 					</DialogDescription>
 				</DialogHeader>
+
+				{/* The look the episodes get, drawn on this episode's video. */}
+				<div className="flex items-center gap-3 rounded-md border bg-muted/30 p-2">
+					<LookThumb look={look} frame={frame} className={look.aspect === "16:9" ? "h-20" : "h-28"} />
+					<div className="min-w-0 space-y-0.5 text-xs">
+						<p className="font-medium">{t("This look")}</p>
+						<p className="text-muted-foreground">{lookSummary(look)}</p>
+					</div>
+				</div>
 
 				{!projectPath ? (
 					<EmptyState compact fill={false} scene="folder" title={t("Save this project first")} description={t("Save it in the series' folder: the other episodes are the projects next to it.")} />

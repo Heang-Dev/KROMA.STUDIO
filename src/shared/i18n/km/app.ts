@@ -432,6 +432,16 @@ const km: Record<string, string> = {
 	"Get a key": "យក key",
 	Save: "រក្សាទុក",
 	Replace: "ប្តូរ",
+	// ── Status bar: background work (components/BackgroundWork.tsx) ──
+	"Batch · {done}/{total}": "Batch · {done}/{total}",
+	"Downloads paused · {n} waiting": "ការទាញយកបានផ្អាក · {n} កំពុងរង់ចាំ",
+	"Downloading {n} of {total}": "កំពុងទាញយក {n} ក្នុងចំណោម {total}",
+	"{n} downloads waiting": "{n} ការទាញយកកំពុងរង់ចាំ",
+	"Cancel {label}": "បោះបង់ {label}",
+	"Background work": "ការងារនៅខាងក្រោយ",
+	"Working in the background": "កំពុងធ្វើការនៅខាងក្រោយ",
+	"Nothing running now": "ឥឡូវគ្មានអ្វីកំពុងដំណើរការទេ",
+	"Finished recently": "ទើបតែបញ្ចប់",
 };
 
 export default km;
