@@ -4,6 +4,15 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.7.3 — 2026-11-30
+
+A smoother subtitle list, and a tidier Style panel.
+
+- **The subtitle list glides with the video.** While it plays, the list on the right scrolls smoothly, like a teleprompter, instead of jumping a line at a time. The line being spoken is highlighted and the others dim. Scroll the list yourself and it waits a moment before following again.
+- **The list fits a narrow panel.** Each line's time, length and character sit on one line, and the quick actions (**Re-translate this line**, **Delete line**…) float over the line's corner when you point at it, so there are no more empty gaps between lines.
+- **The animation preview is never blank.** In **Style → Animation**, the preview keeps showing the finished line between replays.
+- **Style panel layout.** **My styles** and the button to use a look for other episodes no longer get cut off.
+
 ## 0.7.2 — 2026-11-30
 
 Khmer titles, any frame for your cover, and a subtitle list that follows along.
