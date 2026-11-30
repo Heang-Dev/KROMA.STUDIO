@@ -16,6 +16,7 @@ import { emotionStyle } from "@shared/voicefit";
 import { planVoice } from "@shared/voice";
 import { hasWrongScript } from "@shared/languages";
 import { MIN_GAP, type Span, findGaps, guessSpokenLanguage } from "@shared/gaps";
+import { fittedEnd, isTooLong } from "@shared/timing";
 
 const state = () => useEditor.getState();
 
@@ -267,6 +268,57 @@ async function fillSiteGaps(media: MediaItem): Promise<void> {
 	if (added) state().showToast(added === 1 ? t("The site's subtitles skipped some speech: 1 more line was found.") : t("The site's subtitles skipped some speech: {n} more lines were found.", { n: added }));
 }
 
+/** Lines on screen far longer than their words (a bad end from speech-to-text). */
+export const longTimingIds = (project: Project): string[] => project.cues.filter((c) => isTooLong(c)).map((c) => c.id);
+
+/**
+ * Fits lines whose timing is clearly wrong (a 3-word line lasting 24 s) to their speech: each is listened to again,
+ * and its end moves to where the speech it starts with stops. Without speech-to-text, nothing changes.
+ */
+export async function fixLongTimings(): Promise<boolean> {
+	const { project } = state();
+	const media = mainMedia();
+	const long = project.cues.filter((c) => isTooLong(c));
+	if (!long.length) {
+		state().showToast(t("Every line's timing looks right."));
+		return true;
+	}
+	if (!media) return false;
+	const placed = placeClips(project.clips).filter((c) => c.mediaId === media.id);
+	// Each line's stretch, in the video's own time.
+	const windows: Span[] = [];
+	for (const cue of long) {
+		const clip = placed.find((c) => cue.start >= c.start && cue.start < c.end);
+		if (!clip) continue;
+		windows.push({ start: Math.max(clip.in, cue.start - clip.start + clip.in - 0.3), end: Math.min(clip.out, cue.end - clip.start + clip.in) });
+	}
+	if (!windows.length) return false;
+	const language = guessSpokenLanguage(project.cues.map((c) => c.source));
+	const heard = await runTask(`timing-${Date.now()}`, t("Fix bad timings"), (id) => window.kroma.listenWindows(id, media.path, windows, language), {
+		kind: "subtitles",
+		done: false,
+		failed: t("Couldn't listen to those lines"),
+		retry: () => fixLongTimings(),
+	});
+	if (!heard) return false;
+	// What was heard, back in timeline time.
+	const onTimeline = heard.flatMap((h) => placed.filter((c) => h.start >= c.in && h.start < c.out).map((c) => ({ start: h.start - c.in + c.start, end: h.end - c.in + c.start })));
+	const ids = new Set(long.map((c) => c.id));
+	let fixed = 0;
+	state().update((p) => ({
+		...p,
+		cues: p.cues.map((c) => {
+			if (!ids.has(c.id)) return c;
+			const end = fittedEnd(c, onTimeline);
+			if (end >= c.end - 0.05) return c;
+			fixed += 1;
+			return { ...c, end };
+		}),
+	}));
+	state().showToast(fixed === 1 ? t("Fitted 1 line to its speech.") : t("Fitted {n} lines to their speech.", { n: fixed }));
+	return true;
+}
+
 /** One click: site subtitles if any, otherwise cloud speech-to-text, then translation (with the chosen translator). */
 export async function autoKhmer(language: string): Promise<void> {
 	const media = mainMedia();
@@ -303,14 +355,15 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 		"Export",
 		async (id) => {
 		await ensureFonts();
-		const visible = project.cues.filter((c) => (c.text || c.source).trim());
+		// As they're shown in the preview (following the voice-over when it's on).
+		const visible = shownCues(project).filter((c) => (c.text || c.source).trim());
 		const overlays: ExportRequest["overlays"] = [];
 		const speech = speechTimes(project);
 		for (let i = 0; i < visible.length; i++) {
 			const cue = visible[i];
 			// An animated caption is a few images (coming in) or one per word; a still one is one image.
 			const shares = wordShares(captionWords(cue, project.style, frame));
-			const said = speech.get(cue.id);
+			const said = cue.following ? undefined : speech.get(cue.id);
 			for (const part of motionFrames(project.style.animation, shares, cue.start, cue.end, said && { start: said.start - cue.start, end: said.end - cue.start })) overlays.push({ start: part.start, end: part.end, png: await renderBandPng(cue, project.style, frame, band, part.motion) });
 			if (i % 25 === 0) useEditor.getState().setTask({ id, label: t("Export"), progress: -1, message: t("Drawing subtitles {done}/{total}", { done: i, total: visible.length }), status: "running" });
 		}
@@ -492,6 +545,24 @@ export function speechTimes(project: Project): Map<string, { start: number; end:
 	return new Map(lines.map((line, i) => [line.id, { start: plan[i].start, end: plan[i].end }]));
 }
 
+/**
+ * The lines as they're shown: with the voice-over on (and "Subtitles follow the voice"), a voiced line shows from when
+ * its voice starts to when it stops, so nothing stays on screen while nobody speaks; other lines keep their times.
+ * `following` says whether a line's times came from its voice.
+ */
+export function shownCues(project: Project): (Cue & { following?: boolean })[] {
+	const voice = voiceSettings(project);
+	if (!voice.enabled || voice.subtitlesFollowVoice === false) return project.cues;
+	const speech = speechTimes(project);
+	if (!speech.size) return project.cues;
+	return project.cues
+		.map((c) => {
+			const said = speech.get(c.id);
+			return said ? { ...c, start: said.start, end: said.end, following: true } : c;
+		})
+		.sort((a, b) => a.start - b.start);
+}
+
 /** Recordings without a voice key were made with the voice the line has now; stamp them so a change re-voices only the lines it affects. */
 function stamped(p: Project): Project {
 	const current = voiceSettings(p);
@@ -646,7 +717,11 @@ export async function findCharacters(): Promise<boolean> {
 	const existing = (voiceSettings(project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice }));
 	// Lines whose speaker you chose by hand are told to it as known (and kept as they are).
 	const fixed = Object.fromEntries(project.cues.filter((c) => c.speakerByHand && c.speaker).map((c) => [c.id, c.speaker!]));
-	const result = await runTask(`characters-${Date.now()}`, "Find characters", (id) => window.kroma.findCharacters(id, lines, voices, project.context, existing, fixed), {
+	// With Gemini, it listens to the voices (much better at telling speakers apart); otherwise it reads the words.
+	const settings = await window.kroma.getSettings().catch(() => null);
+	const media = mainMedia();
+	const timed = media && settings?.hasGeminiKey ? timedLines(project, media) : null;
+	const result = await runTask(`characters-${Date.now()}`, "Find characters", (id) => (timed?.length ? window.kroma.findCharactersByListening(id, media!.path, timed, voices, project.context, existing, fixed) : window.kroma.findCharacters(id, lines, voices, project.context, existing, fixed)), {
 		kind: "voices",
 		done: false,
 		failed: t("Couldn't find the characters"),
@@ -669,6 +744,19 @@ export async function findCharacters(): Promise<boolean> {
 	});
 	notify({ kind: "voices", tone: "success", title: result.characters.length === 1 ? t("Found 1 character") : t("Found {n} characters", { n: result.characters.length }), detail: t("Each has a voice. Change any voice in the list, or who says a line in the subtitles.") });
 	return true;
+}
+
+/** The lines in the main video's own time (for listening to them), with their text. */
+function timedLines(project: Project, media: MediaItem): { id: string; text: string; start: number; end: number }[] {
+	const placed = placeClips(project.clips).filter((c) => c.mediaId === media.id);
+	const out: { id: string; text: string; start: number; end: number }[] = [];
+	for (const cue of project.cues) {
+		const text = (cue.source || cue.text).trim();
+		const clip = placed.find((c) => cue.start >= c.start && cue.start < c.end);
+		if (!text || !clip) continue;
+		out.push({ id: cue.id, text, start: cue.start - clip.start + clip.in, end: Math.min(clip.out, cue.end - clip.start + clip.in) });
+	}
+	return out;
 }
 
 export function setCharacterVoice(name: string, voice: string): void {

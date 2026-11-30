@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { ASPECT_SIZE } from "@shared/types";
 import { planVoice } from "@shared/voice";
-import { speechTimes, voiceCues, voiceSettings } from "@/lib/actions";
+import { shownCues, speechTimes, voiceCues, voiceSettings } from "@/lib/actions";
 import { captionWords, drawCue, ensureFonts } from "@/lib/subtitleRender";
 import { motionAt, wordShares } from "@shared/captionMotion";
 import { type PlacedClip, cueAt, formatTime, parseTime, placeClips, totalDuration } from "@/lib/timeline";
@@ -177,9 +177,11 @@ export function Preview() {
 function SubtitleCanvas({ width, height }: { width: number; height: number }) {
 	const ref = useRef<HTMLCanvasElement>(null);
 	const time = useEditor((s) => s.time);
-	const cues = useEditor((s) => s.project.cues);
-	const style = useEditor((s) => s.project.style);
-	const aspect = useEditor((s) => s.project.aspect);
+	const project = useEditor((s) => s.project);
+	const style = project.style;
+	const aspect = project.aspect;
+	// The lines as they're shown (following the voice-over when it's on).
+	const cues = useMemo(() => shownCues(project), [project]);
 	const index = cueAt(cues, time);
 	const cue = index >= 0 ? cues[index] : null;
 	// Draw again once the subtitle fonts have loaded (a style's font may not be in use anywhere yet).
@@ -191,10 +193,10 @@ function SubtitleCanvas({ width, height }: { width: number; height: number }) {
 	// An animated caption changes while it's on screen: work out the moment (rounded, so it redraws only when it shows).
 	const output = ASPECT_SIZE[aspect];
 	const shares = useMemo(() => (cue && style.animation && style.animation !== "none" ? wordShares(captionWords(cue, style, output)) : []), [cue, style, output]);
-	// With a voice-over, the words follow the voice line itself (when it starts, how fast it plays, when it ends).
-	const project = useEditor((s) => s.project);
+	// With a voice-over, the words follow the voice line itself (when it starts, how fast it plays, when it ends). A line
+	// already shown for exactly its voice's time needs nothing more.
 	const speech = useMemo(() => (style.animation && style.animation !== "none" ? speechTimes(project) : new Map<string, { start: number; end: number }>()), [project, style.animation]);
-	const said = cue ? speech.get(cue.id) : undefined;
+	const said = cue && !cue.following ? speech.get(cue.id) : undefined;
 	const motion = cue ? motionAt(style.animation, shares, cue.end - cue.start, time - cue.start, said && { start: said.start - cue.start, end: said.end - cue.start }) : undefined;
 	const motionKey = motion ? `${motion.word ?? ""}:${motion.enter === undefined ? "" : Math.round(motion.enter * 20)}` : "";
 

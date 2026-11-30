@@ -717,6 +717,24 @@ function NotificationsSection({ settings, save }: SectionProps) {
 					<SwitchRow label={t("Play a sound")} description={t("When work finishes or fails, in Kroma and in system notifications.")} checked={settings.notifySound} onChange={(v) => void save({ notifySound: v })} />
 					{settings.notifySound && <SoundRow label={t("When work is done")} tone="success" value={settings.notifySoundDone} onChange={(v) => void save({ notifySoundDone: v })} />}
 					{settings.notifySound && <SoundRow label={t("When something fails")} tone="error" value={settings.notifySoundFailed} onChange={(v) => void save({ notifySoundFailed: v })} />}
+					<Row
+						label={t("Try again automatically")}
+						description={t("When a voice-over, translation or download fails for a passing reason (busy, a dropped connection), Kroma tries again before telling you. A missing key or setting is told straight away.")}
+						control={
+							<Segmented
+								label={t("Try again automatically")}
+								size="sm"
+								value={String(settings.autoRetry ?? 2) as "0" | "1" | "2" | "3"}
+								options={[
+									{ value: "0", label: t("Off") },
+									{ value: "1", label: t("Once") },
+									{ value: "2", label: t("Twice") },
+									{ value: "3", label: t("3 times") },
+								]}
+								onChange={(v) => void save({ autoRetry: Number(v) })}
+							/>
+						}
+					/>
 					<SwitchRow label={t("Only when something fails")} description={t("Finished work then shows in the bell only, without a system notification.")} checked={settings.notifyOnlyErrors} onChange={(v) => void save({ notifyOnlyErrors: v })} />
 					<Row
 						label={t("Send a test notification")}

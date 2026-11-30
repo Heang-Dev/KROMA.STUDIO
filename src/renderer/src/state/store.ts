@@ -210,7 +210,7 @@ export async function runTask<T>(id: string, text: string, work: (taskId: string
 	setTask({ id, label, progress: -1, message: t("Starting…"), status: "running" });
 	let result: T;
 	try {
-		result = await work(id);
+		result = await withRetries(id, label, work, Boolean(options.retry));
 	} catch (err) {
 		const message = cleanError(err);
 		setTask({ id, label, progress: 0, message, status: "error", error: message });
@@ -227,6 +227,42 @@ export async function runTask<T>(id: string, text: string, work: (taskId: string
 		if (notice) notify({ kind: options.kind, ...notice });
 	}
 	return result;
+}
+
+/**
+ * Failures that trying again won't fix: a missing or refused key, something to install or set up, a missing file,
+ * or a cancel. Everything else (busy, a dropped connection, a timeout) is worth another try.
+ */
+export const isLasting = (message: string): boolean =>
+	/cancel|key|token|refused|settings|install|set up|not found|no such file|moved or deleted|isn't allowed|permission|declined/i.test(message);
+
+/**
+ * Runs the work; when it fails for a passing reason and can be tried again, it's tried again (as many times as
+ * Settings → Notifications says, 2 by default), waiting a little longer each time. The task says so meanwhile.
+ */
+/** Tasks cancelled by the person: a retry waiting to start doesn't start. */
+const cancelled = new Set<string>();
+
+/** Cancels a task: the running work, and any retry it's waiting for. */
+export function cancelTask(id: string): void {
+	cancelled.add(id);
+	void window.kroma.cancel(id);
+}
+
+async function withRetries<T>(id: string, label: string, work: (taskId: string) => Promise<T>, retryable: boolean): Promise<T> {
+	const tries = retryable && typeof window !== "undefined" && window.kroma?.getSettings ? await window.kroma.getSettings().then((s) => s.autoRetry ?? 2).catch(() => 2) : 0;
+	for (let attempt = 0; ; attempt++) {
+		try {
+			return await work(id);
+		} catch (err) {
+			const message = cleanError(err);
+			if (attempt >= tries || isLasting(message) || cancelled.has(id)) throw err;
+			const wait = 5 * (attempt + 1);
+			useEditor.getState().setTask({ id, label, progress: -1, message: t("{error} Trying again in {seconds} s ({n}/{total})…", { error: message, seconds: wait, n: attempt + 1, total: tries }), status: "running" });
+			await new Promise((r) => setTimeout(r, wait * 1000));
+			if (cancelled.has(id)) throw new Error("Cancelled"); // cancelled while waiting
+		}
+	}
 }
 
 /** Electron prefixes errors with "Error invoking remote method 'x': Error: "; people only need the last part. */

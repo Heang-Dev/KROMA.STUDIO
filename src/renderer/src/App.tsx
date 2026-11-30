@@ -19,6 +19,7 @@ import { BatchPage } from "./components/BatchPage";
 import * as batch from "./lib/batch";
 import { loadBatch, stopBatch, useBatch } from "./lib/batch";
 import { startAutoBatch } from "./lib/autoBatch";
+import { ExportCheckDialog } from "./components/ExportCheck";
 import { neighbourCue } from "./lib/cueEdit";
 import { STEP_LABEL, stepText } from "@shared/batch";
 import { t } from "@shared/i18n";
@@ -45,7 +46,7 @@ import { cn } from "./lib/utils";
 import { totalDuration } from "./lib/timeline";
 import { ASPECT_SIZE, type ExportQuality, estimateSize } from "@shared/types";
 import { useLayout } from "./state/layout";
-import { type Panel, subscribeProgress, useEditor } from "./state/store";
+import { type Panel, cancelTask, subscribeProgress, useEditor } from "./state/store";
 
 const PANELS: { id: Panel; label: string; icon: ReactNode }[] = [
 	{ id: "media", label: "Media", icon: <Film /> },
@@ -172,6 +173,7 @@ export function App() {
 				)}
 				{/* The status bar is on every page: the steps, the voice engine and updates are always in reach. */}
 				<StepBar />
+				<ExportCheckDialog />
 				<AppToaster />
 				<UpdateNotice />
 			</div>
@@ -348,7 +350,7 @@ function TopBar() {
 				<Separator orientation="vertical" className="mx-1.5 h-4!" />
 				{/* Exporting belongs to the editor (other pages have nothing to export). */}
 				{!inEditor ? null : exporting ? (
-					<Button variant="outline" size="sm" onClick={() => exportTask && void window.kroma.cancel(exportTask.id)}>
+					<Button variant="outline" size="sm" onClick={() => exportTask && cancelTask(exportTask.id)}>
 						{t("Cancel export")}
 					</Button>
 				) : (

@@ -40,7 +40,7 @@
 
 Paste a link from YouTube, Bilibili, Douyin, Youku, iQiyi, Facebook or TikTok, or a whole share message. Kroma brings the site's own subtitles along when it has them. The Download Center takes a whole series, playlist or channel and makes each episode its own numbered project.
 
-[Downloading videos →](https://heang-dev.github.io/kroma/docs/0.6/downloading/)
+[Downloading videos →](https://heang-dev.github.io/kroma/docs/0.7/downloading/)
 
 </td>
 <td width="50%">
@@ -54,7 +54,7 @@ Paste a link from YouTube, Bilibili, Douyin, Youku, iQiyi, Facebook or TikTok, o
 
 Gemini (free), Google Translate (free, no key) or Claude translate the meaning the way people talk: the right politeness, common spellings for foreign words, and every line short enough to read in its time on screen. A series glossary keeps every name spelled the same in every episode. Thai, Vietnamese, Lao, English, Indonesian and Malay too.
 
-[Translation →](https://heang-dev.github.io/kroma/docs/0.6/translation/)
+[Translation →](https://heang-dev.github.io/kroma/docs/0.7/translation/)
 
 </td>
 <td width="50%">
@@ -68,7 +68,7 @@ Gemini (free), Google Translate (free, no key) or Claude translate the meaning t
 
 Kroma reads the dialogue, works out who says each line and gives the narrator, the king and the hero each their own voice. The original voices are removed; the music and effects stay.
 
-[Characters & voices →](https://heang-dev.github.io/kroma/docs/0.6/characters-and-voices/)
+[Characters & voices →](https://heang-dev.github.io/kroma/docs/0.7/characters-and-voices/)
 
 </td>
 <td width="50%">
@@ -96,7 +96,7 @@ Kings, queens, heroes, monks, villains and kids, each a saved voice that sounds 
 
 33 subtitle styles with Khmer display fonts, shadows and glows, animated captions (fade, pop, the spoken word lighting up, or karaoke that follows the voice-over), and your own saved looks. **Hide original subtitles** finds the burned-in Chinese subtitles and blurs exactly those. 16:9 for YouTube, 9:16 for TikTok and Reels, 1:1, from the same project.
 
-[Style & objects →](https://heang-dev.github.io/kroma/docs/0.6/style-and-objects/)
+[Style & objects →](https://heang-dev.github.io/kroma/docs/0.7/style-and-objects/)
 
 </td>
 <td width="50%">
@@ -110,7 +110,7 @@ Kings, queens, heroes, monks, villains and kids, each a saved voice that sounds 
 
 The AI writes a title, text and hashtags for each platform. Connect YouTube, Facebook and TikTok once, tick where to post, and Kroma exports the right format for each, uploads and follows each post to the end. Episode covers with the number (ភាគ ៥, EP 5) come in 16:9 and 9:16.
 
-[Posting →](https://heang-dev.github.io/kroma/docs/0.6/posting/)
+[Posting →](https://heang-dev.github.io/kroma/docs/0.7/posting/)
 
 </td>
 <td width="50%">
@@ -121,17 +121,18 @@ The AI writes a title, text and hashtags for each platform. Connect YouTube, Fac
 
 ## More in Kroma
 
-- **Easier voices and previews (new in 0.6).** One searchable voice picker with ▶ on every voice, a voice-over switch at the top, Style with the most-used settings first, a live animation preview, and fonts shown in their own lettering. [Characters & voices →](https://heang-dev.github.io/kroma/docs/0.6/characters-and-voices/)
-- **Karaoke captions and a timeline you can work in (new in 0.5).** Words fill with colour as the voice-over says them. On the timeline, overlapping lines get their own rows, a **Voice** track shows when each line is really spoken, untranslated and unvoiced lines are marked and counted, and you can type into a line, add, split, merge or clear lines right there. [The timeline →](https://heang-dev.github.io/kroma/docs/0.6/subtitles/#the-timeline)
-- **Recap narration (new in 0.4).** Kroma watches the video and reads its subtitles, then writes a narration that retells the story, timed to the picture, for one narrator voice. Pick the tone, and nonstop or only between the dialogue. [Recap narration →](https://heang-dev.github.io/kroma/docs/0.6/translation/#recap-narration)
+- **A check before you export (new in 0.7).** Kroma lists what's still wrong (untranslated or mixed lines, no voice-over, lines that stay on too long, missed speech) with a fix for each, and Find characters now tells speakers apart by listening to their voices. [Export →](https://heang-dev.github.io/kroma/docs/0.7/export/)
+- **Easier voices and previews (new in 0.6).** One searchable voice picker with ▶ on every voice, a voice-over switch at the top, Style with the most-used settings first, a live animation preview, and fonts shown in their own lettering. [Characters & voices →](https://heang-dev.github.io/kroma/docs/0.7/characters-and-voices/)
+- **Karaoke captions and a timeline you can work in (new in 0.5).** Words fill with colour as the voice-over says them. On the timeline, overlapping lines get their own rows, a **Voice** track shows when each line is really spoken, untranslated and unvoiced lines are marked and counted, and you can type into a line, add, split, merge or clear lines right there. [The timeline →](https://heang-dev.github.io/kroma/docs/0.7/subtitles/#the-timeline)
+- **Recap narration (new in 0.4).** Kroma watches the video and reads its subtitles, then writes a narration that retells the story, timed to the picture, for one narrator voice. Pick the tone, and nonstop or only between the dialogue. [Recap narration →](https://heang-dev.github.io/kroma/docs/0.7/translation/#recap-narration)
 - **One look for the whole series (new in 0.4).** Style one episode, then give the other episodes its subtitle style, logos and blur boxes, cover design, format, language and voice-over setup, from **Style → Whole series** or as Batch's first step.
-- **Voices with feeling (new in 0.4).** An emotion for each line (happy, sad, whisper, shouting, or your own word), see how much each line is sped up, and let **Fix long lines** rewrite the ones that run too fast. [Timing and emotion →](https://heang-dev.github.io/kroma/docs/0.6/characters-and-voices/#timing-and-emotion)
+- **Voices with feeling (new in 0.4).** An emotion for each line (happy, sad, whisper, shouting, or your own word), see how much each line is sped up, and let **Fix long lines** rewrite the ones that run too fast. [Timing and emotion →](https://heang-dev.github.io/kroma/docs/0.7/characters-and-voices/#timing-and-emotion)
 - **Batch.** Add many videos at once, from the Download Center or your project files, choose the steps once (subtitles, translate, characters, voice-over, hide the original subtitles, style, export, covers, post text) and press **Process**. Each video goes through every step while you do something else, then waits in **Ready to post** so you check it first.
 - **The right format for each platform.** YouTube gets 16:9; TikTok, Facebook and Reels get 9:16. Kroma exports each format it needs and uploads the right file to each platform.
 - **Download Center.** Paste a whole series, a playlist or a channel, tick the episodes you want, and each video becomes its own project, numbered in a folder. The queue keeps going while you work and picks up after a restart.
-- **Series glossary, my styles and episode covers.** One spelling for every name across a series, your subtitle look saved for every project, and a numbered thumbnail for every episode. [Release notes →](https://heang-dev.github.io/kroma/docs/0.6/release-notes/)
+- **Series glossary, my styles and episode covers.** One spelling for every name across a series, your subtitle look saved for every project, and a numbered thumbnail for every episode. [Release notes →](https://heang-dev.github.io/kroma/docs/0.7/release-notes/)
 - **Story studio.** Write a story one line per speaker, give every character a voice, and Kroma reads it aloud. Save the audio with its subtitles.
-- **A voice engine built in.** One button installs it on your computer, or run it on a free Google Colab GPU. [Voice engine →](https://heang-dev.github.io/kroma/docs/0.6/voice-engine/)
+- **A voice engine built in.** One button installs it on your computer, or run it on a free Google Colab GPU. [Voice engine →](https://heang-dev.github.io/kroma/docs/0.7/voice-engine/)
 - **Notifications.** A bell in the title bar keeps everything that finished or failed, with **Retry** or **Open**, and your computer tells you when Kroma is in the background.
 
 ## Download

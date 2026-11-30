@@ -41,6 +41,8 @@ const api = {
 		ipcRenderer.invoke("task:transcribe", taskId, path, duration, language),
 	transcribeGaps: (taskId: string, path: string, duration: number, gaps: { start: number; end: number }[], language: string): Promise<SourceCue[]> =>
 		ipcRenderer.invoke("task:transcribeGaps", taskId, path, duration, gaps, language),
+	listenWindows: (taskId: string, path: string, windows: { start: number; end: number }[], language: string): Promise<SourceCue[]> =>
+		ipcRenderer.invoke("task:listenWindows", taskId, path, windows, language),
 	/** `projectPath`: its folder's series glossary is used. */
 	translate: (taskId: string, lines: { id: string; text: string; seconds?: number }[], notes: string, language?: string, projectPath?: string | null): Promise<{ translations: Record<string, string>; fallback: number }> =>
 		ipcRenderer.invoke("task:translate", taskId, lines, notes, language, projectPath),
@@ -88,6 +90,16 @@ const api = {
 		existing?: { name: string; description: string; voice: string }[],
 		fixed?: Record<string, string>,
 	): Promise<{ characters: { name: string; description: string; voice: string }[]; speakers: Record<string, string> }> => ipcRenderer.invoke("task:characters", taskId, lines, voices, notes, existing, fixed),
+	findCharactersByListening: (
+		taskId: string,
+		mediaPath: string,
+		lines: { id: string; text: string; start: number; end: number }[],
+		voices: { id: string; label: string; description: string }[],
+		notes: string,
+		existing?: { name: string; description: string; voice: string }[],
+		fixed?: Record<string, string>,
+	): Promise<{ characters: { name: string; description: string; voice: string }[]; speakers: Record<string, string> }> =>
+		ipcRenderer.invoke("task:charactersListen", taskId, mediaPath, lines, voices, notes, existing, fixed),
 	recap: (taskId: string, request: RecapRequest): Promise<{ lines: RecapLine[]; failed: number; error?: string }> => ipcRenderer.invoke("task:recap", taskId, request),
 	voiceOver: (taskId: string, lines: { id: string; text: string; style?: string }[], voice: string, rate: number): Promise<Record<string, VoiceLine>> =>
 		ipcRenderer.invoke("task:voice", taskId, lines, voice, rate),
