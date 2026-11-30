@@ -11,6 +11,7 @@ import { linesNeedingVoice, makeVoiceOver, removeOriginalVoices, setVoice, voice
 import { runTask, useEditor } from "@/state/store";
 import { CharactersSection } from "./CharactersSection";
 import { VoiceRecorder } from "./VoiceRecorder";
+import { VoiceFitSection } from "./VoiceFit";
 import { startEngine } from "./EngineStatus";
 import { mediaUrl } from "./Preview";
 import { Card, ProgressBar, Row, Section, Segmented, SliderField, SwitchRow, TaskProgress, useBusy } from "./common";
@@ -227,6 +228,8 @@ export function VoicePanel() {
 				)}
 				<TaskProgress prefix="voice" />
 			</Section>
+
+			<VoiceFitSection />
 
 			<Section title={t("Mix")}>
 				<Card>

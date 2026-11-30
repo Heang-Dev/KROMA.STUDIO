@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { BatchState, PostFormat } from "@shared/batch";
 import type { MainNotice, SystemNotice } from "@shared/notify";
 import type { GlossaryTerm } from "@shared/glossary";
+import type { ShortenLine } from "@shared/voicefit";
 import type { FoundSubtitles } from "@shared/hardsubs";
 import type { DownloadCenterState, DownloadOptions, FilledTitle, ImportPick, ListedSource, ListedVideo } from "@shared/downloads";
 import type { CaptionRequest, DownloadResult, ExportRequest, MediaItem, PlatformCaption, Project, Settings, SettingsView, SourceCue, TaskProgress, VoiceLine, MediaVisuals, KvsStatus, KvsVoice, StoryRecord, StoryRequest, PostAccount, PostProfile, PublishRequest, PublishResult, UpdateState, MyStyle } from "@shared/types";
@@ -70,13 +71,18 @@ const api = {
 	publish: (taskId: string, req: PublishRequest): Promise<PublishResult[]> => ipcRenderer.invoke("task:publish", taskId, req),
 	captions: (taskId: string, req: CaptionRequest): Promise<PlatformCaption[]> => ipcRenderer.invoke("task:captions", taskId, req),
 	exportVideo: (taskId: string, req: ExportRequest): Promise<string> => ipcRenderer.invoke("task:export", taskId, req),
+	/** "Fix long lines": shorter text for lines that need too much speed-up (line id → text). Needs Gemini or Claude. */
+	shortenLines: (taskId: string, lines: ShortenLine[], notes: string, language?: string, projectPath?: string | null): Promise<Record<string, string>> =>
+		ipcRenderer.invoke("task:shortenLines", taskId, lines, notes, language, projectPath),
+	/** "Find emotions": an emotion id per line (neutral lines left out). Needs Gemini or Claude. */
+	findEmotions: (taskId: string, lines: { id: string; source: string; text: string }[], notes: string): Promise<Record<string, string>> => ipcRenderer.invoke("task:findEmotions", taskId, lines, notes),
 	findCharacters: (
 		taskId: string,
 		lines: { id: string; text: string; start: number }[],
 		voices: { id: string; label: string; description: string }[],
 		notes: string,
 	): Promise<{ characters: { name: string; description: string; voice: string }[]; speakers: Record<string, string> }> => ipcRenderer.invoke("task:characters", taskId, lines, voices, notes),
-	voiceOver: (taskId: string, lines: { id: string; text: string }[], voice: string, rate: number): Promise<Record<string, VoiceLine>> =>
+	voiceOver: (taskId: string, lines: { id: string; text: string; style?: string }[], voice: string, rate: number): Promise<Record<string, VoiceLine>> =>
 		ipcRenderer.invoke("task:voice", taskId, lines, voice, rate),
 	kvsStatus: (): Promise<KvsStatus> => ipcRenderer.invoke("kvs:status"),
 	kvsStart: (): Promise<KvsStatus> => ipcRenderer.invoke("kvs:start"),

@@ -1,0 +1,170 @@
+import { useMemo, useState } from "react";
+import { Gauge, SmilePlus, Sparkles, Wand2 } from "lucide-react";
+import { EMOTIONS, FAST_TEMPO, emotionInfo, formatTempo, speedLevel } from "@shared/voicefit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { findLineEmotions, fixLongLines, lineSpeeds, setEmotion } from "@/lib/voicefit";
+import { useEditor } from "@/state/store";
+import { Card, Row, Section, TaskProgress, useBusy } from "./common";
+import { t } from "@shared/i18n";
+
+/** How a line is said: a small chip on the line that opens the emotions (and a box for any other). */
+export function EmotionChip({ cueId, emotion, acts }: { cueId: string; emotion?: string; acts: boolean }) {
+	const [open, setOpen] = useState(false);
+	const [custom, setCustom] = useState("");
+	const known = emotionInfo(emotion);
+	const name = emotion ? (known ? t(known.label) : emotion) : t("Neutral");
+	const tip = acts
+		? t("Emotion: {name}", { name })
+		: t("Emotion: {name}. Microsoft's instant voices read every line the same way: choose a Designed or Cloned voice to hear it.", { name });
+	const pick = (value: string | undefined) => {
+		setEmotion([cueId], value);
+		setOpen(false);
+		setCustom("");
+	};
+	return (
+		<Popover open={open} onOpenChange={setOpen}>
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<PopoverTrigger asChild>
+						<button
+							type="button"
+							aria-label={tip}
+							className={cn(
+								"flex max-w-28 shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] hover:bg-accent hover:text-foreground",
+								emotion ? "text-foreground" : "text-muted-foreground opacity-60 group-hover:opacity-100",
+								!acts && "opacity-50",
+							)}
+						>
+							{emotion ? <span aria-hidden>{known?.emoji ?? "🎭"}</span> : <SmilePlus className="size-3.5" />}
+							{emotion && <span className={cn("truncate", !acts && "line-through decoration-muted-foreground/60")}>{name}</span>}
+						</button>
+					</PopoverTrigger>
+				</TooltipTrigger>
+				<TooltipContent className="max-w-64">{tip}</TooltipContent>
+			</Tooltip>
+			<PopoverContent align="start" className="w-64 p-2">
+				<div className="grid grid-cols-3 gap-1" role="group" aria-label={t("Emotion")}>
+					{EMOTIONS.map((e) => {
+						const selected = (emotion ?? "neutral") === e.id;
+						return (
+							<button
+								key={e.id}
+								type="button"
+								aria-pressed={selected}
+								onClick={() => pick(e.id === "neutral" ? undefined : e.id)}
+								className={cn("flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-[11px] leading-tight hover:bg-accent", selected ? "border-primary bg-primary/5" : "border-transparent")}
+							>
+								<span className="text-base leading-none" aria-hidden>
+									{e.emoji}
+								</span>
+								<span className="w-full truncate text-center">{t(e.label)}</span>
+							</button>
+						);
+					})}
+				</div>
+				<form
+					className="mt-2 flex gap-1.5 border-t pt-2"
+					onSubmit={(ev) => {
+						ev.preventDefault();
+						if (custom.trim()) pick(custom);
+					}}
+				>
+					<Input className="h-7 text-xs" aria-label={t("Other emotion")} placeholder={t("Other, e.g. sarcastic")} value={custom} onChange={(ev) => setCustom(ev.target.value)} />
+					<Button type="submit" size="xs" variant="outline" disabled={!custom.trim()}>
+						{t("Use")}
+					</Button>
+				</form>
+				{!acts && <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{t("This line's voice is an instant voice: it ignores emotions. Designed and Cloned voices act them.")}</p>}
+			</PopoverContent>
+		</Popover>
+	);
+}
+
+/** A voiced line's speed-up, e.g. "1.35×": amber when it sounds rushed, red at the limit. */
+export function SpeedBadge({ tempo }: { tempo?: number }) {
+	if (tempo === undefined || tempo < 1.005) return null;
+	const level = speedLevel(tempo);
+	const tip =
+		level === "limit"
+			? t("Sped up {speed} to fit its time: the most Kroma speeds up a line. Shorten it (Voice → Fix long lines).", { speed: formatTempo(tempo) })
+			: level === "fast"
+				? t("Sped up {speed} to fit its time: it may sound rushed. Shorten it (Voice → Fix long lines).", { speed: formatTempo(tempo) })
+				: t("Sped up {speed} to fit its time.", { speed: formatTempo(tempo) });
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<span
+					className={cn(
+						"shrink-0 rounded-sm px-1 font-mono text-[10.5px] leading-5 tabular-nums",
+						level === "limit" ? "bg-destructive/10 text-destructive" : level === "fast" ? "bg-warning/10 text-warning" : "text-muted-foreground",
+					)}
+					aria-label={tip}
+				>
+					{formatTempo(tempo)}
+				</span>
+			</TooltipTrigger>
+			<TooltipContent className="max-w-64">{tip}</TooltipContent>
+		</Tooltip>
+	);
+}
+
+/** Voice panel: lines that run too fast (and the fix), and the emotions. */
+export function VoiceFitSection() {
+	const cues = useEditor((s) => s.project.cues);
+	const voice = useEditor((s) => s.project.voice);
+	const clips = useEditor((s) => s.project.clips);
+	const language = useEditor((s) => s.project.language);
+	const busy = useBusy("voicefit");
+	const speeds = useMemo(() => lineSpeeds(useEditor.getState().project), [cues, voice, clips, language]);
+	if (!speeds.length) return null;
+	const long = speeds.filter((l) => l.tempo > FAST_TEMPO + 0.005);
+	const voicedLong = long.filter((l) => !l.estimated).length;
+	const fastest = Math.max(...speeds.filter((l) => !l.estimated).map((l) => l.tempo), 1);
+	const withEmotion = cues.filter((c) => c.emotion && c.text.trim()).length;
+	return (
+		<Section title={t("Timing and emotion")} hint={t("Lines too long for their time are sped up. Shorten them so they sound natural, and choose how each line is said.")}>
+			<Card>
+				<Row
+					stack
+					label={
+						<span className="flex items-center gap-1.5">
+							<Gauge className="size-3.5 text-muted-foreground" /> {t("Lines that run fast")}
+						</span>
+					}
+					description={
+						long.length
+							? `${long.length === 1 ? t("1 line needs more than {speed} speed-up.", { speed: formatTempo(FAST_TEMPO) }) : t("{n} lines need more than {speed} speed-up.", { n: long.length, speed: formatTempo(FAST_TEMPO) })}${long.length > voicedLong ? ` ${t("{n} of them are estimated from their length (not voiced yet).", { n: long.length - voicedLong })}` : ""}`
+							: t("Every line fits its time.")
+					}
+					control={
+						<div className="space-y-2">
+							{fastest > 1.005 && <p className="text-xs text-muted-foreground">{t("Fastest voiced line: {speed}", { speed: formatTempo(fastest) })}</p>}
+							<Button variant="outline" size="sm" className="h-auto min-h-control w-full whitespace-normal py-1.5 leading-snug" disabled={!long.length || busy} onClick={() => void fixLongLines()}>
+								<Wand2 /> {long.length ? t("Fix {n} long lines", { n: long.length }) : t("Fix long lines")}
+							</Button>
+						</div>
+					}
+				/>
+				<Row
+					stack
+					label={t("Emotions")}
+					description={
+						withEmotion
+							? t("{n} lines have an emotion. Change one from the chip on the line in the subtitle list. Only Designed and Cloned voices act them.", { n: withEmotion })
+							: t("Choose a line's emotion from the chip on the line in the subtitle list. Only Designed and Cloned voices act them.")
+					}
+					control={
+						<Button variant="outline" size="sm" className="h-auto min-h-control w-full whitespace-normal py-1.5 leading-snug" disabled={busy} onClick={() => void findLineEmotions()}>
+							<Sparkles /> {t("Find emotions")}
+						</Button>
+					}
+				/>
+			</Card>
+			<TaskProgress prefix="voicefit" />
+		</Section>
+	);
+}
