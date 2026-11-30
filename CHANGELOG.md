@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.5.4 — 2026-11-30
+
+Every line of the video first, then the translation: speech that speech-to-text used to miss is found.
+
+- **No more stretches without subtitles.** Speech-to-text used to drop real dialogue when there was background music (cartoons, dramas with a score), leaving gaps of 10–50 seconds with no lines. It now keeps a line unless it's both probably not speech and unsure of the words, and after the first pass it listens again to every stretch of 5 seconds or more that has no lines, in short pieces, and adds what it hears. Only then does **Make Khmer subtitles** translate, so every line gets translated.
+- **Site subtitles are checked too.** When a video's own subtitles (Bilibili's automatic ones, for example) leave more than half a minute uncovered and you have a speech-to-text key, Kroma listens to those stretches as well before translating.
+- **Fill the gaps in a project you already have.** In the timeline's **⋯** menu, **Find missed lines** listens only to the stretches without lines (it says how many), adds the lines it finds, and translates them straight away. The **Overview** bar shows where the gaps are.
+
 ## 0.5.3 — 2026-11-30
 
 Quick actions on every subtitle line, and one-click fixes for lines mixed with another script.

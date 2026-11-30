@@ -15,6 +15,7 @@ import { t } from "@shared/i18n";
 import { emotionStyle } from "@shared/voicefit";
 import { planVoice } from "@shared/voice";
 import { hasWrongScript } from "@shared/languages";
+import { MIN_GAP, type Span, findGaps, guessSpokenLanguage } from "@shared/gaps";
 
 const state = () => useEditor.getState();
 
@@ -106,6 +107,8 @@ export async function getSubtitles(media: MediaItem, source: { kind: "site"; pat
 		const others = p.cues.filter((c) => !placeClips(p.clips).some((clip) => clip.mediaId === media.id && c.start >= clip.start && c.start < clip.end));
 		return { ...p, cues: [...others, ...placeSourceCues(cues, media.id, p.clips)] };
 	});
+	// Speech to text already listened twice; a site's subtitles get their gaps checked the same way.
+	if (source.kind === "site") await fillSiteGaps(media);
 	// Speech to text is long work (notified, kept in the history); the site's own subtitles load at once.
 	if (source.kind === "cloud") notify(note ? { kind: "subtitles", tone: "error", title: t("{n} subtitle lines ready, lower accuracy", { n: cues.length }), detail: note } : { kind: "subtitles", tone: "success", title: t("{n} subtitle lines ready", { n: cues.length }), detail: short(media.name) });
 	else state().showToast(t("{n} subtitle lines ready.", { n: cues.length }));
@@ -190,6 +193,78 @@ export async function findGlossaryNames(quiet = false): Promise<number> {
 	if (added) notify({ kind: "subtitles", tone: "success", title: added === 1 ? t("Added 1 name to the series glossary") : t("Added {n} names to the series glossary", { n: added }), detail: t("Every episode in this folder now translates them the same way (Translate → Series glossary).") });
 	else if (!quiet) state().showToast(t("No new names: the glossary already has them."), "info");
 	return added;
+}
+
+/** The stretches of the main video (in its own time) with no subtitle lines, where speech may have been missed. */
+export function missedSpeechGaps(): { media: MediaItem; gaps: Span[] } | null {
+	const { project } = state();
+	const media = mainMedia();
+	if (!media) return null;
+	const placed = placeClips(project.clips).filter((c) => c.mediaId === media.id);
+	// The lines, in the video's own time (a trimmed or split video maps back through its clips).
+	const lines: Span[] = [];
+	for (const cue of project.cues)
+		for (const clip of placed)
+			if (cue.start >= clip.start && cue.start < clip.end) lines.push({ start: cue.start - clip.start + clip.in, end: cue.end - clip.start + clip.in });
+	// Only the parts of the video that are on the timeline.
+	const gaps = findGaps(lines, media.duration).flatMap((g) =>
+		placed.map((clip) => ({ start: Math.max(g.start, clip.in), end: Math.min(g.end, clip.out) })).filter((p) => p.end - p.start >= MIN_GAP),
+	);
+	return { media, gaps };
+}
+
+/**
+ * Listens again to the stretches with no lines (speech to text can miss dialogue under music), adds what it hears,
+ * then translates the new lines: the text comes first, then the translation, as with Make Khmer subtitles.
+ */
+export async function findMissedLines(): Promise<boolean> {
+	const found = missedSpeechGaps();
+	if (!found) {
+		state().showToast(t("Add a video first."), "error");
+		return false;
+	}
+	if (!found.gaps.length) {
+		state().showToast(t("There are no long stretches without lines."));
+		return false;
+	}
+	const added = await addMissedLines(found.media, found.gaps);
+	if (added === null) return false;
+	if (!added) {
+		state().showToast(t("No missed speech in the {n} stretches without lines.", { n: found.gaps.length }));
+		return true;
+	}
+	notify({ kind: "subtitles", tone: "success", title: added === 1 ? t("Found 1 missed line") : t("Found {n} missed lines", { n: added }), detail: t("Translating them now.") });
+	return translateCues(true);
+}
+
+/** Listens to these gaps of the video and adds the lines it hears. Returns how many, or null if it failed. */
+async function addMissedLines(media: MediaItem, gaps: Span[]): Promise<number | null> {
+	const language = guessSpokenLanguage(state().project.cues.map((c) => c.source));
+	const lines = await runTask(`gaps-${Date.now()}`, t("Find missed lines"), (id) => window.kroma.transcribeGaps(id, media.path, media.duration, gaps, language), {
+		kind: "subtitles",
+		done: false,
+		failed: t("Couldn't listen to the gaps"),
+		retry: () => findMissedLines(),
+	});
+	if (!lines) return null;
+	if (lines.length) state().update((p) => ({ ...p, cues: [...p.cues, ...placeSourceCues(lines, media.id, p.clips)].sort((a, b) => a.start - b.start) }));
+	return lines.length;
+}
+
+/**
+ * A site's subtitles can skip parts (its automatic ones especially). When they leave long stretches without lines
+ * and there's a speech-to-text key, those stretches are listened to as well, so every line is there before translating.
+ */
+async function fillSiteGaps(media: MediaItem): Promise<void> {
+	const view = await window.kroma.getSettings().catch(() => null);
+	if (!view || !(view.asrProvider === "gemini" ? view.hasGeminiKey : view.hasAsrKey)) return;
+	const found = missedSpeechGaps();
+	if (!found || found.media.id !== media.id || !found.gaps.length) return;
+	const missing = found.gaps.reduce((n, g) => n + g.end - g.start, 0);
+	// Only when it's more than the odd pause: at least half a minute, and 5 % of the video.
+	if (missing < Math.max(30, media.duration * 0.05)) return;
+	const added = await addMissedLines(media, found.gaps);
+	if (added) state().showToast(added === 1 ? t("The site's subtitles skipped some speech: 1 more line was found.") : t("The site's subtitles skipped some speech: {n} more lines were found.", { n: added }));
 }
 
 /** One click: site subtitles if any, otherwise cloud speech-to-text, then translation (with the chosen translator). */

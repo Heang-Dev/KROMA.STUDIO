@@ -5,6 +5,7 @@ import type { Settings, SourceCue } from "@shared/types";
 import { geminiWithFallback } from "./gemini";
 import { mapLimit, requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
+import { type Span, findGaps, keepInGaps, listenWindow } from "@shared/gaps";
 
 // Cloud speech-to-text through an OpenAI-compatible endpoint (Groq by default).
 // The audio is cut into small pieces and sent in parallel, so a long movie takes about as long as one piece.
@@ -20,7 +21,20 @@ interface Segment {
 	start: number;
 	end: number;
 	text: string;
+	/** Whisper's guess that there's no speech here (music, noise). */
 	no_speech_prob?: number;
+	/** Whisper's confidence in the words (closer to 0 is surer). */
+	avg_logprob?: number;
+}
+
+/**
+ * Whisper's own rule for a line it made up over music or silence: it thinks there's no speech AND isn't sure of the
+ * words. Going by the first alone dropped real dialogue under background music (cartoons, dramas with a score).
+ */
+export function isSilence(seg: Pick<Segment, "no_speech_prob" | "avg_logprob">): boolean {
+	const noSpeech = seg.no_speech_prob ?? 0;
+	if (seg.avg_logprob === undefined) return noSpeech > 0.9;
+	return noSpeech > 0.6 && seg.avg_logprob < -1;
 }
 
 export async function transcribe(
@@ -32,38 +46,82 @@ export async function transcribe(
 	signal?: AbortSignal,
 ): Promise<{ cues: SourceCue[]; note?: string }> {
 	const useGemini = settings.asrProvider === "gemini";
-	if (useGemini && !settings.geminiKey) throw new Error(t("Add your free Gemini key in Settings → Translation (speech to text uses it too), or choose Groq in Settings → Speech to Text."));
-	if (!useGemini && !settings.asrKey) throw new Error(t("Add your speech-to-text API key in Settings → Speech to Text (Groq is free to start)."));
-	const ffmpeg = requireTool("ffmpeg");
-	const dir = mkdtempSync(join(tmpdir(), "kroma-asr-"));
+	checkKeys(settings);
 	// Gemini listens to shorter pieces (its timings stay accurate and each answer stays small); Whisper takes 10 minutes at once.
 	const pieceSeconds = useGemini ? GEMINI_CHUNK_SECONDS : CHUNK_SECONDS;
-	const starts: number[] = [];
-	for (let t = 0; t < duration; t += pieceSeconds) starts.push(t);
+	const windows: Span[] = [];
+	for (let t = 0; t < duration; t += pieceSeconds) windows.push({ start: t, end: Math.min(duration, t + pieceSeconds) });
+	const first = await listen(mediaPath, windows, language, settings, signal, (done, total, reason) =>
+		onProgress(done / total / 2, reason ?? (useGemini ? t("Transcribing with {name} · {done}/{total} parts", { name: "Gemini", done, total }) : t("Transcribing in the cloud · {done}/{total} parts", { done, total }))),
+	);
+	const cues = clean(first.segments);
+	// Then the stretches with no lines, again, in short pieces: speech under music is often missed in long ones.
+	const gaps = findGaps(cues, duration);
+	let found: SourceCue[] = [];
+	if (gaps.length) {
+		try {
+			found = await listenToGaps(mediaPath, duration, gaps, language, settings, signal, (done, total) => onProgress(0.5 + done / total / 2, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done, total })));
+		} catch (err) {
+			if (signal?.aborted) throw err;
+			// The first pass stands on its own; the gaps can be filled later (Find missed lines).
+		}
+	}
+	const note = first.liteParts
+		? t("Gemini's main model wasn't available (free daily limit or busy), so {n} of {total} parts used the lighter Flash-Lite model, which is less accurate. Add a free Groq key in Settings → Speech to Text for full accuracy on long videos.", { n: first.liteParts, total: windows.length })
+		: undefined;
+	return { cues: [...cues, ...found].sort((a, b) => a.start - b.start), note };
+}
 
+/** Lines in the stretches with none: each gap listened to again in a short piece, and only what belongs there kept. */
+async function listenToGaps(mediaPath: string, duration: number, gaps: Span[], language: string, settings: Settings, signal: AbortSignal | undefined, onProgress: (done: number, total: number) => void): Promise<SourceCue[]> {
+	const heard = await listen(mediaPath, gaps.map((g) => listenWindow(g, duration)), language, settings, signal, (done, total) => onProgress(done, total));
+	return keepInGaps(clean(heard.segments), gaps);
+}
+
+/**
+ * Speech that speech-to-text missed in a video you already have lines for: the given gaps (media time) are listened
+ * to again. Returns only the new lines.
+ */
+export async function transcribeGaps(mediaPath: string, duration: number, gaps: Span[], language: string, settings: Settings, onProgress: (progress: number, message: string) => void, signal?: AbortSignal): Promise<SourceCue[]> {
+	checkKeys(settings);
+	onProgress(0, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done: 0, total: gaps.length }));
+	return listenToGaps(mediaPath, duration, gaps, language, settings, signal, (done, total) => onProgress(done / total, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done, total })));
+}
+
+function checkKeys(settings: Settings): void {
+	if (settings.asrProvider === "gemini" && !settings.geminiKey) throw new Error(t("Add your free Gemini key in Settings → Translation (speech to text uses it too), or choose Groq in Settings → Speech to Text."));
+	if (settings.asrProvider !== "gemini" && !settings.asrKey) throw new Error(t("Add your speech-to-text API key in Settings → Speech to Text (Groq is free to start)."));
+}
+
+/** Cuts each window out of the video's sound and transcribes them in parallel. Segment times are in video time. */
+async function listen(
+	mediaPath: string,
+	windows: Span[],
+	language: string,
+	settings: Settings,
+	signal: AbortSignal | undefined,
+	onProgress: (done: number, total: number, reason?: string) => void,
+): Promise<{ segments: Segment[]; liteParts: number }> {
+	const useGemini = settings.asrProvider === "gemini";
+	const ffmpeg = requireTool("ffmpeg");
+	const dir = mkdtempSync(join(tmpdir(), "kroma-asr-"));
 	let done = 0;
 	let liteParts = 0;
-	const report = (note = "") =>
-		onProgress(done / starts.length, note || (useGemini ? t("Transcribing with {name} · {done}/{total} parts", { name: "Gemini", done, total: starts.length }) : t("Transcribing in the cloud · {done}/{total} parts", { done, total: starts.length })));
-	report();
-
+	onProgress(0, windows.length);
 	try {
-		const parts = await mapLimit(starts, useGemini ? Math.min(settings.concurrency, 3) : settings.concurrency, async (start, i) => {
+		const parts = await mapLimit(windows, useGemini ? Math.min(settings.concurrency, 3) : settings.concurrency, async ({ start, end }, i) => {
 			const chunk = join(dir, `part${i}.m4a`);
-			const length = Math.min(pieceSeconds, duration - start);
+			const length = end - start;
 			// Mono 16 kHz at 32 kbps: ~2.4 MB per 10 minutes, well under upload limits.
 			await run(ffmpeg, ["-y", "-ss", String(start), "-t", String(length), "-i", mediaPath, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "aac", "-b:a", "32k", chunk], { signal });
 			const segments = useGemini
-				? await geminiTranscription(chunk, length, language, settings, signal, (reason) => report(t("{reason} · {done}/{total} parts done", { reason, done, total: starts.length })), () => liteParts++)
+				? await geminiTranscription(chunk, length, language, settings, signal, (reason) => onProgress(done, windows.length, t("{reason} · {done}/{total} parts done", { reason, done, total: windows.length })), () => liteParts++)
 				: await requestTranscription(chunk, language, settings, signal);
 			done += 1;
-			report();
+			onProgress(done, windows.length);
 			return segments.map((s) => ({ ...s, start: s.start + start, end: Math.min(s.end, length) + start }));
 		});
-		const note = liteParts
-			? t("Gemini's main model wasn't available (free daily limit or busy), so {n} of {total} parts used the lighter Flash-Lite model, which is less accurate. Add a free Groq key in Settings → Speech to Text for full accuracy on long videos.", { n: liteParts, total: starts.length })
-			: undefined;
-		return { cues: clean(parts.flat()), note };
+		return { segments: parts.flat(), liteParts };
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
@@ -133,7 +191,7 @@ export function clean(segments: Segment[]): SourceCue[] {
 	const out: SourceCue[] = [];
 	for (const seg of segments) {
 		const text = seg.text.trim();
-		if (!text || (seg.no_speech_prob ?? 0) > 0.85) continue;
+		if (!text || isSilence(seg)) continue;
 		if (HALLUCINATIONS.some((re) => re.test(text))) continue;
 		const prev = out[out.length - 1];
 		if (prev && prev.text === text && seg.start - prev.end < 1) continue; // Whisper repeat loop
