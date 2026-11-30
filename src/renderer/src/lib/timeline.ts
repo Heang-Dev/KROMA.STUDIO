@@ -143,3 +143,39 @@ export function formatTime(seconds: number, withFrames = false): string {
 	const base = `${h ? `${h}:` : ""}${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 	return withFrames ? `${base}.${String(Math.floor((s % 1) * 100)).padStart(2, "0")}` : base;
 }
+
+/**
+ * A time someone typed, in seconds: "90", "1:30", "12:30.5", "1:02:03". Null when it isn't one.
+ */
+export function parseTime(text: string): number | null {
+	const clean = text.trim().replace(",", ".");
+	if (!/^\d+(:\d+){0,2}(\.\d+)?$/.test(clean)) return null;
+	const parts = clean.split(":").map(Number);
+	if (parts.slice(1).some((n) => n >= 60)) return null;
+	return parts.reduce((total, n) => total * 60 + n, 0);
+}
+
+/** Steps between labelled marks on the ruler, in seconds. */
+const RULER_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+/** How each step can be split into smaller marks (tried in order). */
+const RULER_SPLITS: Record<number, number[]> = { 0.1: [2], 0.2: [2], 0.5: [5], 1: [10, 5, 2], 2: [4, 2], 5: [5], 10: [10, 5, 2], 15: [3], 30: [6, 3], 60: [6, 4, 2], 120: [4, 2], 300: [5], 600: [10, 5, 2], 900: [3], 1800: [6, 3], 3600: [6, 4, 2] };
+
+/**
+ * The ruler's marks at a zoom (px per second): a labelled mark every `step` seconds (at least `labelPx` apart), and
+ * `minor` smaller marks per step (at least `minorPx` apart; 1 means none).
+ */
+export function rulerScale(zoom: number, labelPx = 80, minorPx = 7): { step: number; minor: number } {
+	const step = RULER_STEPS.find((s) => s * zoom >= labelPx) ?? RULER_STEPS[RULER_STEPS.length - 1];
+	const minor = RULER_SPLITS[step]?.find((d) => (step * zoom) / d >= minorPx) ?? 1;
+	return { step, minor };
+}
+
+/** A ruler label: tenths of a second when the marks are closer than a second, hours for long videos. */
+export function rulerLabel(t: number, step: number, hours: boolean): string {
+	const s = Math.max(0, Math.round(t * 10) / 10);
+	const h = Math.floor(s / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	const sec = Math.floor(s % 60);
+	const base = `${hours ? `${h}:${String(m).padStart(2, "0")}` : String(m + h * 60).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+	return step < 1 ? `${base}.${Math.round((s % 1) * 10) % 10}` : base;
+}

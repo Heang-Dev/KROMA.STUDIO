@@ -110,6 +110,12 @@ const api = {
 	micAccess: (): Promise<string> => ipcRenderer.invoke("mic:access"),
 	openMicSettings: (): Promise<void> => ipcRenderer.invoke("mic:settings"),
 	cancel: (taskId: string): Promise<void> => ipcRenderer.invoke("task:cancel", taskId),
+	/** Results a task sends before it ends (translated lines, batch by batch). */
+	onTaskPartial: (taskId: string, listener: (data: unknown) => void): (() => void) => {
+		const handler = (_e: unknown, p: { taskId: string; data: unknown }) => p.taskId === taskId && listener(p.data);
+		ipcRenderer.on("task:partial", handler);
+		return () => ipcRenderer.off("task:partial", handler);
+	},
 	onProgress: (listener: (p: TaskProgress) => void): (() => void) => {
 		const handler = (_e: unknown, p: TaskProgress) => listener(p);
 		ipcRenderer.on("task:progress", handler);

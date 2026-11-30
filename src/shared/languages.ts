@@ -122,6 +122,8 @@ const OWN_SCRIPT: Record<string, RegExp> = {
 	th: /\p{Script=Thai}/u,
 	lo: /\p{Script=Lao}/u,
 };
+/** Languages with a script of their own: their translations must be written only in it. */
+export const OWN_SCRIPT_LANGUAGES = new Set(Object.keys(OWN_SCRIPT));
 const LATIN = /\p{Script=Latin}/u;
 
 /**

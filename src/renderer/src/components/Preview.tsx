@@ -5,7 +5,7 @@ import { planVoice } from "@shared/voice";
 import { speechTimes, voiceCues, voiceSettings } from "@/lib/actions";
 import { captionWords, drawCue, ensureFonts } from "@/lib/subtitleRender";
 import { motionAt, wordShares } from "@shared/captionMotion";
-import { type PlacedClip, cueAt, formatTime, placeClips, totalDuration } from "@/lib/timeline";
+import { type PlacedClip, cueAt, formatTime, parseTime, placeClips, totalDuration } from "@/lib/timeline";
 import { languageOf } from "@shared/languages";
 import { useEditor } from "@/state/store";
 import { ObjectLayer } from "./ObjectLayer";
@@ -292,12 +292,58 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 	return null;
 }
 
+/** The current time; click it to type a time to go to ("12:30", "1:02:03", "90"). */
+function TimeJump({ time, total, onSeek }: { time: number; total: number; onSeek: (t: number) => void }) {
+	const [text, setText] = useState<string | null>(null);
+	const [bad, setBad] = useState(false);
+	const go = () => {
+		const t = parseTime(text ?? "");
+		if (t === null) return setBad(true);
+		onSeek(Math.min(t, total));
+		setText(null);
+	};
+	if (text === null)
+		return (
+			<button
+				type="button"
+				disabled={!total}
+				onClick={() => {
+					setBad(false);
+					setText(formatTime(time, true));
+				}}
+				title={t("Go to a time: click and type it, like 12:30")}
+				className="w-28 rounded-sm px-1 text-right font-mono text-xs tabular-nums text-foreground hover:bg-foreground/5 disabled:hover:bg-transparent"
+			>
+				{formatTime(time, true)}
+			</button>
+		);
+	return (
+		<input
+			autoFocus
+			value={text}
+			aria-label={t("Go to a time")}
+			placeholder="12:30"
+			onFocus={(e) => e.currentTarget.select()}
+			onChange={(e) => {
+				setText(e.target.value);
+				setBad(false);
+			}}
+			onBlur={() => setText(null)}
+			onKeyDown={(e) => {
+				if (e.key === "Enter") go();
+				else if (e.key === "Escape") setText(null);
+			}}
+			className={`h-7 w-28 rounded-sm border bg-background px-1.5 text-right font-mono text-xs tabular-nums outline-none ${bad ? "border-destructive" : "border-primary"}`}
+		/>
+	);
+}
+
 function Transport({ total, playing, onToggle }: { total: number; playing: boolean; onToggle: () => void }) {
 	const time = useEditor((s) => s.time);
 	const seek = useEditor((s) => s.seek);
 	return (
 		<div className="flex h-11 shrink-0 items-center justify-center gap-1 border-t border-border">
-			<span className="w-28 text-right font-mono text-xs tabular-nums text-foreground">{formatTime(time, true)}</span>
+			<TimeJump time={time} total={total} onSeek={seek} />
 			<IconButton label={t("Back 5 seconds (Shift + ←)")} onClick={() => seek(time - 5)} disabled={!total}>
 				<SkipBack className="size-4" />
 			</IconButton>

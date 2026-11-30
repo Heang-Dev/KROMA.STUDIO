@@ -1,12 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import type { Cue, MediaItem, MediaVisuals, Project } from "@shared/types";
 import { planVoice } from "@shared/voice";
-import { type PlacedClip, deleteClip, formatTime, moveClip, placeClips, splitAt, totalDuration, trimClip } from "@/lib/timeline";
-import { MIN_CUE, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, sortCues, splitCue, type CueIssue } from "@/lib/cueEdit";
-import { importFiles, isCurrent, voiceCues, voiceSettings } from "@/lib/actions";
+import { type PlacedClip, deleteClip, formatTime, moveClip, placeClips, rulerLabel, rulerScale, splitAt, totalDuration, trimClip } from "@/lib/timeline";
+import { MIN_CUE, readableZoom, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, sortCues, splitCue, type CueIssue } from "@/lib/cueEdit";
+import { importFiles, isCurrent, translateCues, voiceCues, voiceSettings } from "@/lib/actions";
+import { hasWrongScript, languageOf } from "@shared/languages";
 import { castColor } from "@/lib/cast";
+import { cn } from "@/lib/utils";
 import { PANEL_LIMITS, useLayout } from "@/state/layout";
 import { useMediaVisuals } from "@/state/visuals";
 import { mediaUrl } from "./Preview";
@@ -20,9 +22,11 @@ import { IconButton } from "./common";
 import { t } from "@shared/i18n";
 
 const PAD = 16;
-const RULER = 26;
+const RULER = 28;
 const VIDEO_TRACK = 64;
 const VOICE_TRACK = 30;
+/** The overview bar's height (the whole video, above the ruler). */
+const OVERVIEW = 30;
 const HEAD = 72;
 /** How close (in pixels) an edge has to come to another edge or the playhead to snap onto it. */
 const SNAP_PX = 6;
@@ -64,6 +68,9 @@ export const useTimelineView = create<TimelineView>((set, get) => ({
 	openMenu: (menu) => set({ menu }),
 	before: null,
 }));
+
+/** What the timeline remembers while it's gone (another page is open): whose zoom it set, and where it was scrolled. */
+const memory: { key: string | null; cuesSeen: boolean; left: number; top: number } = { key: null, cuesSeen: false, left: 0, top: 0 };
 
 /** Height of one row of subtitle lines. */
 const rowHeight = (expanded: boolean, showSource: boolean) => (expanded ? (showSource ? 76 : 58) : showSource ? 38 : 26);
@@ -137,7 +144,8 @@ function clearPart(part: "subtitles" | "translations" | "voices" | "timeline"): 
 	useTimelineView.getState().edit(null);
 }
 
-const ISSUE_LABEL: Record<CueIssue, string> = { untranslated: "Not translated yet", "no-voice": "No voice-over yet" };
+const ISSUE_LABEL: Record<CueIssue, string> = { untranslated: "Not translated yet", mixed: "Mixed with another script", "no-voice": "No voice-over yet" };
+const ISSUE_DOT: Record<CueIssue, string> = { untranslated: "bg-warning", mixed: "bg-orange-500", "no-voice": "bg-destructive" };
 
 export function Timeline() {
 	const project = useEditor((s) => s.project);
@@ -157,7 +165,8 @@ export function Timeline() {
 	const voiceOn = voice.enabled;
 	const showVoice = voiceOn && view.showVoice;
 	const { row, rows } = useMemo(() => cueRows(project.cues), [project.cues]);
-	const issues = useMemo(() => cueIssues(project.cues, voiceOn, (c) => isCurrent(project, c)), [project, voiceOn]);
+	const language = languageOf(project.language).code;
+	const issues = useMemo(() => cueIssues(project.cues, voiceOn, (c) => isCurrent(project, c), (c) => hasWrongScript(c.text, language)), [project, voiceOn, language]);
 	const lane = rowHeight(view.expanded, view.showSource);
 	const subTrack = rows * lane + 6;
 	const tracks = [
@@ -173,24 +182,56 @@ export function Timeline() {
 		if (el && total > 0) setZoom((el.clientWidth - PAD * 2 - 40) / total);
 	}, [total, setZoom]);
 
-	// Fit the whole video when the first one arrives.
-	const hadMedia = useRef(false);
+	// A project's first video (or its first subtitles) zooms to where lines can be read; coming back from another page
+	// keeps the zoom and the scroll as they were (the timeline is rebuilt then, so they're remembered in `memory`).
+	const key = project.media[0]?.id ?? null;
+	const restored = useRef(false);
+	const autoZoom = useCallback(() => {
+		const el = scrollRef.current;
+		if (!el || total <= 0) return;
+		const next = readableZoom(useEditor.getState().project.cues, (el.clientWidth - PAD * 2 - 40) / total);
+		setZoom(next);
+		// Keep the playhead in view.
+		requestAnimationFrame(() => {
+			el.scrollLeft = Math.max(0, PAD + useEditor.getState().time * next - el.clientWidth / 3);
+		});
+	}, [total, setZoom]);
+	useLayoutEffect(() => {
+		const el = scrollRef.current;
+		if (!restored.current && el && memory.key === key) {
+			el.scrollLeft = memory.left;
+			el.scrollTop = memory.top;
+		}
+		restored.current = true;
+		if (total > 0 && memory.key !== key) {
+			memory.key = key;
+			memory.cuesSeen = project.cues.length > 0;
+			autoZoom();
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [key, total]);
+	// Subtitles made for the first time: zoom in if their lines are too narrow to read.
 	useEffect(() => {
-		if (total > 0 && !hadMedia.current) fit();
-		hadMedia.current = total > 0;
-	}, [total, fit]);
+		if (memory.key !== key || memory.cuesSeen || !project.cues.length) return;
+		memory.cuesSeen = true;
+		autoZoom();
+	}, [key, project.cues.length, autoZoom]);
 
 	const onScroll = () => {
 		const el = scrollRef.current;
 		if (!el) return;
 		setVisible({ left: el.scrollLeft, width: el.clientWidth });
 		if (headRef.current) headRef.current.scrollTop = el.scrollTop;
+		if (restored.current) {
+			memory.left = el.scrollLeft;
+			memory.top = el.scrollTop;
+		}
 	};
 	useEffect(onScroll, []);
 
 	// The panel grows to show every track (up to its largest size) when more rows appear, so the voice and video
 	// tracks never end up hidden below the subtitles. Only when the need grows: the user can still make it smaller.
-	const needed = 40 + contentHeight + 14;
+	const needed = 40 + (total > 0 ? OVERVIEW + 8 : 0) + contentHeight + 14;
 	const lastNeeded = useRef(0);
 	useEffect(() => {
 		if (needed > lastNeeded.current) {
@@ -232,18 +273,35 @@ export function Timeline() {
 		layout.persist();
 	};
 
-	// Pinch / Cmd+wheel zooms around the pointer.
-	const onWheel = (e: React.WheelEvent) => {
-		if (!e.ctrlKey && !e.metaKey) return;
-		const el = scrollRef.current!;
-		const x = e.clientX - el.getBoundingClientRect().left + el.scrollLeft - PAD;
-		const at = x / zoom;
-		const next = Math.max(0.5, Math.min(400, zoom * Math.exp(-e.deltaY * 0.01)));
-		setZoom(next);
-		requestAnimationFrame(() => {
-			el.scrollLeft = at * next + PAD - (e.clientX - el.getBoundingClientRect().left);
-		});
-	};
+	// The wheel: pinch / Cmd+wheel zooms around the pointer; a plain wheel scrolls along the video (a timeline is
+	// wide, not tall); Shift+wheel scrolls through the rows. A trackpad's sideways swipe scrolls as it always did.
+	// A native listener, so the page doesn't scroll as well (React's wheel listeners can't stop that).
+	const zoomRef = useRef(zoom);
+	zoomRef.current = zoom;
+	useEffect(() => {
+		const el = scrollRef.current;
+		if (!el) return;
+		const onWheel = (e: WheelEvent) => {
+			if (e.ctrlKey || e.metaKey) {
+				e.preventDefault();
+				const z = zoomRef.current;
+				const at = (e.clientX - el.getBoundingClientRect().left + el.scrollLeft - PAD) / z;
+				const next = Math.max(0.5, Math.min(400, z * Math.exp(-e.deltaY * 0.01)));
+				setZoom(next);
+				requestAnimationFrame(() => {
+					el.scrollLeft = at * next + PAD - (e.clientX - el.getBoundingClientRect().left);
+				});
+			} else if (e.shiftKey) {
+				e.preventDefault();
+				el.scrollTop += e.deltaY || e.deltaX;
+			} else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+				e.preventDefault();
+				el.scrollLeft += e.deltaY;
+			}
+		};
+		el.addEventListener("wheel", onWheel, { passive: false });
+		return () => el.removeEventListener("wheel", onWheel);
+	}, [setZoom]);
 
 	const timeFromEvent = (clientX: number) => {
 		const el = scrollRef.current!;
@@ -328,7 +386,8 @@ export function Timeline() {
 	const selectedCue = selection?.kind === "cue" ? selection.id : null;
 	const empty = !project.clips.length && !project.cues.length;
 	const untranslated = issues.filter((i) => i.issue === "untranslated").length;
-	const unvoiced = issues.length - untranslated;
+	const mixedIds = issues.filter((i) => i.issue === "mixed").map((i) => i.id);
+	const unvoiced = issues.length - untranslated - mixedIds.length;
 
 	return (
 		<section className="relative flex shrink-0 flex-col border-t border-border bg-card" style={{ height }}>
@@ -358,7 +417,7 @@ export function Timeline() {
 									</button>
 								</TooltipTrigger>
 								<TooltipContent>
-									{[untranslated ? t("{count} not translated", { count: untranslated }) : "", unvoiced ? t("{count} without a voice-over", { count: unvoiced }) : ""].filter(Boolean).join(" · ")}
+									{[untranslated ? t("{count} not translated", { count: untranslated }) : "", mixedIds.length ? t("{count} mixed with another script", { count: mixedIds.length }) : "", unvoiced ? t("{count} without a voice-over", { count: unvoiced }) : ""].filter(Boolean).join(" · ")}
 									<span className="ml-1.5 opacity-60">{t("Click to go to the next one")}</span>
 								</TooltipContent>
 							</Tooltip>
@@ -384,7 +443,7 @@ export function Timeline() {
 					<IconButton label={view.expanded ? t("Collapse the timeline") : t("Expand: show every line in full")} onClick={toggleExpanded} aria-pressed={view.expanded} className={view.expanded ? "bg-accent text-accent-foreground" : ""}>
 						{view.expanded ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
 					</IconButton>
-					<TimelineMenu selectedCue={selectedCue} voiceOn={voiceOn} hasCues={project.cues.length > 0} hasClips={project.clips.length > 0} hasVoices={Object.keys(voice.lines).length > 0} />
+					<TimelineMenu selectedCue={selectedCue} mixed={mixedIds} voiceOn={voiceOn} hasCues={project.cues.length > 0} hasClips={project.clips.length > 0} hasVoices={Object.keys(voice.lines).length > 0} />
 					<div className="mx-1 h-5 w-px bg-border" />
 					<IconButton label={t("Zoom out")} onClick={() => setZoom(zoom / 1.5)}>
 						<ZoomOut className="size-4" />
@@ -401,6 +460,7 @@ export function Timeline() {
 				</div>
 			</div>
 
+			{total > 0 && <Overview total={total} zoom={zoom} visible={visible} scrollRef={scrollRef} issueOf={issueOf} />}
 			<div className="relative flex min-h-0 flex-1">
 				<div className="flex w-[72px] shrink-0 flex-col border-r border-border text-[11px] text-muted-foreground">
 					<div className="shrink-0 border-b border-border" style={{ height: RULER }} />
@@ -412,9 +472,9 @@ export function Timeline() {
 						))}
 					</div>
 				</div>
-				<div ref={scrollRef} className="relative min-w-0 flex-1 overflow-auto" onScroll={onScroll} onWheel={onWheel}>
+				<div ref={scrollRef} className="relative min-w-0 flex-1 overflow-auto" onScroll={onScroll}>
 					<div className="relative" style={{ width, height: Math.max(contentHeight, 0), minHeight: "100%" }}>
-						<Ruler zoom={zoom} total={total} view={visible} onPointerDown={scrubStart} />
+						<Ruler zoom={zoom} total={total} view={visible} guideHeight={Math.max(RULER, Math.min(contentHeight, (scrollRef.current?.clientHeight ?? contentHeight) - 1))} onPointerDown={scrubStart} />
 						<div className="absolute right-0 left-0 border-b border-border/50" style={{ top: top("subtitles"), height: subTrack }} onPointerDown={scrubStart}>
 							{visibleCues.map((cue) => (
 								<CueBlock
@@ -460,7 +520,7 @@ export function Timeline() {
 }
 
 /** The ⋯ menu: what the timeline shows, the selected line's actions, and clearing. */
-function TimelineMenu({ selectedCue, voiceOn, hasCues, hasClips, hasVoices }: { selectedCue: string | null; voiceOn: boolean; hasCues: boolean; hasClips: boolean; hasVoices: boolean }) {
+function TimelineMenu({ selectedCue, mixed, voiceOn, hasCues, hasClips, hasVoices }: { selectedCue: string | null; mixed: string[]; voiceOn: boolean; hasCues: boolean; hasClips: boolean; hasVoices: boolean }) {
 	const view = useTimelineView();
 	return (
 		<DropdownMenu>
@@ -493,6 +553,15 @@ function TimelineMenu({ selectedCue, voiceOn, hasCues, hasClips, hasVoices }: { 
 					</>
 				)}
 				<DropdownMenuSeparator />
+				{mixed.length > 0 && (
+					<>
+						<DropdownMenuLabel className="text-xs text-muted-foreground">{t("Fix")}</DropdownMenuLabel>
+						<DropdownMenuItem onSelect={() => void translateCues(false, mixed)}>
+							<Languages /> {mixed.length === 1 ? t("Re-translate 1 mixed line") : t("Re-translate {n} mixed lines", { n: mixed.length })}
+						</DropdownMenuItem>
+						<DropdownMenuSeparator />
+					</>
+				)}
 				<DropdownMenuLabel className="text-xs text-muted-foreground">{t("Clear")}</DropdownMenuLabel>
 				<DropdownMenuItem disabled={!hasCues} onSelect={() => clearPart("translations")}>
 					<Eraser /> {t("Clear the Khmer text…")}
@@ -697,7 +766,7 @@ const CueBlock = memo(function CueBlock({
 					{showSource && cue.source && <div className={`text-[10px] leading-snug ${untranslated ? "text-foreground/80" : "text-white/60"} ${expanded ? "line-clamp-1 break-words" : "truncate"}`}>{cue.source}</div>}
 				</div>
 			)}
-			{issue && width > 14 && <span className={`pointer-events-none absolute top-1 right-1 size-1.5 rounded-full ${issue === "untranslated" ? "bg-warning" : "bg-destructive"}`} />}
+			{issue && width > 14 && <span className={`pointer-events-none absolute top-1 right-1 size-1.5 rounded-full ${ISSUE_DOT[issue]}`} />}
 			{width > 10 && (
 				<>
 					<div className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize hover:bg-white/30" onPointerDown={resizeStart} />
@@ -827,21 +896,60 @@ function VoiceTrack({ project, zoom, top, onSelect }: { project: Project; zoom: 
 	);
 }
 
-function Ruler({ zoom, total, view, onPointerDown }: { zoom: number; total: number; view: { left: number; width: number }; onPointerDown: (e: ReactPointerEvent) => void }) {
-	// Pick a tick step that leaves ~90 px between labels.
-	const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
-	const step = steps.find((s) => s * zoom >= 90) ?? 3600;
-	const first = Math.max(0, Math.floor((view.left - PAD) / zoom / step) * step);
-	const last = Math.min(Math.max(total, 0) + step, (view.left + view.width) / zoom + step);
-	const ticks: number[] = [];
-	for (let t = first; t <= last; t += step) ticks.push(t);
+/**
+ * The time ruler: a labelled mark at a step that suits the zoom, smaller marks between them, and, under the pointer,
+ * the exact time with a guide line down through the tracks. Click or drag it to move the playhead.
+ */
+function Ruler({ zoom, total, view, guideHeight, onPointerDown }: { zoom: number; total: number; view: { left: number; width: number }; guideHeight: number; onPointerDown: (e: ReactPointerEvent) => void }) {
+	const [hover, setHover] = useState<number | null>(null);
+	const { step, minor } = rulerScale(zoom);
+	const hours = total >= 3600;
+	const startTime = Math.max(0, (view.left - PAD) / zoom - step);
+	const endTime = Math.min(Math.max(total, 0) + step, (view.left + view.width) / zoom + step);
+	const firstMajor = Math.floor(startTime / step);
+	const lastMajor = Math.ceil(endTime / step);
+	// Marks counted as whole numbers, so long videos don't drift from adding up 0.1 again and again.
+	const majors: number[] = [];
+	for (let i = firstMajor; i <= lastMajor; i++) majors.push(i);
+	const fine = step / minor;
+	let path = "";
+	if (minor > 1)
+		for (let i = firstMajor * minor; i <= lastMajor * minor; i++) {
+			if (i % minor === 0) continue;
+			const x = PAD + i * fine * zoom;
+			const half = minor % 2 === 0 && i % (minor / 2) === 0;
+			path += `M${x.toFixed(1)} ${RULER}V${RULER - (half ? 8 : 5)}`;
+		}
+	const timeAt = (e: React.PointerEvent) => Math.max(0, Math.min(total, (e.clientX - e.currentTarget.getBoundingClientRect().left - PAD) / zoom));
 	return (
-		<div className="sticky top-0 z-20 cursor-col-resize border-b border-border bg-card" style={{ height: RULER }} onPointerDown={onPointerDown}>
-			{ticks.map((t) => (
-				<div key={t} className="absolute top-0 h-full border-l border-input pl-1 text-[10px] leading-[22px] text-muted-foreground" style={{ left: PAD + t * zoom }}>
-					{formatTime(t)}
-				</div>
+		<div
+			className="sticky top-0 z-20 cursor-col-resize border-b border-border bg-card select-none"
+			style={{ height: RULER }}
+			onPointerDown={onPointerDown}
+			onPointerMove={(e) => total > 0 && setHover(timeAt(e))}
+			onPointerLeave={() => setHover(null)}
+		>
+			<svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-muted-foreground/45" aria-hidden>
+				{path && <path d={path} stroke="currentColor" strokeWidth={1} shapeRendering="crispEdges" />}
+				{majors.map((i) => {
+					const x = PAD + i * step * zoom;
+					return <line key={i} x1={x} x2={x} y1={RULER} y2={RULER - 12} stroke="currentColor" strokeWidth={1} shapeRendering="crispEdges" className="text-muted-foreground/80" />;
+				})}
+			</svg>
+			{majors.map((i) => (
+				<span key={i} className="pointer-events-none absolute top-1 pl-1 font-mono text-[10px] leading-none text-muted-foreground tabular-nums" style={{ left: PAD + i * step * zoom }}>
+					{rulerLabel(i * step, step, hours)}
+				</span>
 			))}
+			{hover !== null && (
+				<>
+					{/* The guide line runs down through the tracks you can see. */}
+					<div className="pointer-events-none absolute top-0 w-px bg-foreground/30" style={{ left: PAD + hover * zoom, height: guideHeight }} />
+					<div className="pointer-events-none absolute top-0.5 z-10 -translate-x-1/2 rounded-sm bg-foreground px-1 py-px font-mono text-[10px] leading-tight text-background tabular-nums shadow" style={{ left: PAD + hover * zoom }}>
+						{formatTime(hover, true)}
+					</div>
+				</>
+			)}
 		</div>
 	);
 }
@@ -952,6 +1060,149 @@ function Waveform({ clip, zoom, visuals, from, to }: { clip: PlacedClip; zoom: n
 	return <canvas ref={ref} className="pointer-events-none absolute bottom-0 bg-gradient-to-t from-black/55 to-transparent" style={{ left: from, width, height }} />;
 }
 
+/**
+ * The whole video at a glance, above the ruler. A soft band shows where there are subtitles (neighbouring lines join
+ * into one stretch); above it, a marker for each line that needs work (yellow: not translated, orange: mixed with
+ * another script, red: no voice-over). The box is the part the timeline shows: drag it to scroll, or click elsewhere
+ * to jump there (the playhead goes too).
+ */
+function Overview({ total, zoom, visible, scrollRef, issueOf }: { total: number; zoom: number; visible: { left: number; width: number }; scrollRef: React.RefObject<HTMLDivElement | null>; issueOf: Map<string, CueIssue> }) {
+	const cues = useEditor((s) => s.project.cues);
+	const time = useEditor((s) => s.time);
+	const barRef = useRef<HTMLDivElement>(null);
+	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const [width, setWidth] = useState(0);
+	const [hover, setHover] = useState<number | null>(null);
+	const [dragging, setDragging] = useState(false);
+	useEffect(() => {
+		const el = barRef.current;
+		if (!el) return;
+		const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+		observer.observe(el);
+		setWidth(el.clientWidth);
+		return () => observer.disconnect();
+	}, []);
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		if (!canvas || !width) return;
+		const dpr = window.devicePixelRatio || 1;
+		const height = OVERVIEW;
+		canvas.width = Math.round(width * dpr);
+		canvas.height = Math.round(height * dpr);
+		const ctx = canvas.getContext("2d")!;
+		ctx.scale(dpr, dpr);
+		ctx.clearRect(0, 0, width, height);
+		const css = getComputedStyle(canvas);
+		const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+		const x = (t: number) => (t / total) * width;
+		// Where there are subtitles: lines less than 2 px apart join into one stretch.
+		const band = { y: 17, h: 7 };
+		ctx.fillStyle = color("--track-subtitle", "#7c3aed");
+		ctx.globalAlpha = 0.55;
+		let runStart = -1;
+		let runEnd = -1;
+		const flush = () => {
+			if (runStart < 0) return;
+			ctx.beginPath();
+			ctx.roundRect(runStart, band.y, Math.max(2, runEnd - runStart), band.h, 2);
+			ctx.fill();
+		};
+		for (const cue of sortCues(cues)) {
+			const a = x(cue.start);
+			const b = x(cue.end);
+			if (runStart >= 0 && a - runEnd < 2) runEnd = Math.max(runEnd, b);
+			else {
+				flush();
+				runStart = a;
+				runEnd = b;
+			}
+		}
+		flush();
+		ctx.globalAlpha = 1;
+		// Lines that need work: a marker each, above the band.
+		const fill: Record<CueIssue, string> = { untranslated: color("--warning", "#d4a300"), mixed: "#f97316", "no-voice": color("--destructive", "#dc2626") };
+		for (const cue of cues) {
+			const issue = issueOf.get(cue.id);
+			if (!issue) continue;
+			ctx.fillStyle = fill[issue];
+			ctx.beginPath();
+			ctx.roundRect(x(cue.start) - 1, 6, Math.max(3, x(cue.end) - x(cue.start)), 8, 1.5);
+			ctx.fill();
+		}
+	}, [cues, issueOf, total, width]);
+
+	const from = Math.max(0, (visible.left - PAD) / zoom);
+	const to = Math.min(total, (visible.left + visible.width - PAD) / zoom);
+	const boxLeft = (from / total) * width;
+	const boxWidth = Math.max(10, ((to - from) / total) * width);
+	const timeAt = (clientX: number) => Math.max(0, Math.min(total, ((clientX - barRef.current!.getBoundingClientRect().left) / width) * total));
+	const scrollTo = (t: number, anchor: number) => {
+		const el = scrollRef.current;
+		if (el) el.scrollLeft = Math.max(0, PAD + t * zoom - anchor);
+	};
+	const onPointerDown = (e: ReactPointerEvent) => {
+		if (e.button !== 0 || !width) return;
+		e.preventDefault();
+		const el = scrollRef.current;
+		if (!el) return;
+		const at = timeAt(e.clientX);
+		const onBox = at >= from && at <= to;
+		// On the box: drag it, keeping the same spot under the pointer. Elsewhere: jump there, centred, playhead too.
+		const offset = onBox ? (at - from) * zoom : el.clientWidth / 2;
+		if (!onBox) {
+			useEditor.getState().seek(at);
+			scrollTo(at, offset);
+		}
+		setDragging(true);
+		const move = (ev: PointerEvent) => scrollTo(timeAt(ev.clientX), offset);
+		const up = () => {
+			setDragging(false);
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+		};
+		window.addEventListener("pointermove", move);
+		window.addEventListener("pointerup", up);
+	};
+	const playX = (time / total) * width;
+	return (
+		<div className="flex shrink-0 border-b border-border bg-card" style={{ height: OVERVIEW + 8 }}>
+			<div className="flex w-[72px] shrink-0 flex-col justify-center border-r border-border px-3 leading-tight">
+				<span className="text-[10px] text-muted-foreground">{t("Overview")}</span>
+				<span className="font-mono text-[10px] text-muted-foreground/70 tabular-nums">{formatTime(total)}</span>
+			</div>
+			<div className="min-w-0 flex-1 px-2 py-1">
+				<div
+					ref={barRef}
+					className={cn("relative h-full touch-none rounded-md bg-muted/40 ring-1 ring-border/60 ring-inset", dragging ? "cursor-grabbing" : "cursor-pointer")}
+					onPointerDown={onPointerDown}
+					onPointerMove={(e) => setHover(timeAt(e.clientX))}
+					onPointerLeave={() => setHover(null)}
+					aria-label={t("The whole video: drag the box to scroll, click to jump there")}
+					title={t("The whole video: drag the box to scroll, click to jump there")}
+				>
+					<canvas ref={canvasRef} className="pointer-events-none absolute inset-0" style={{ width, height: OVERVIEW }} />
+					{/* The part the timeline shows. */}
+					<div
+						className={cn("pointer-events-none absolute inset-y-0 flex items-center justify-center rounded-[5px] border-[1.5px] border-primary bg-primary/15 shadow-[0_0_0_1px_rgb(0_0_0/0.25)]", !dragging && "transition-[left,width] duration-75")}
+						style={{ left: boxLeft, width: boxWidth }}
+					>
+						{boxWidth > 22 && <span className="h-2.5 w-[3px] rounded-full border-x border-primary/70" />}
+					</div>
+					{/* The playhead. */}
+					<div className="pointer-events-none absolute inset-y-0 w-px bg-primary" style={{ left: playX }}>
+						<span className="absolute -top-[3px] -left-[3px] size-[7px] rounded-full bg-primary" />
+					</div>
+					{hover !== null && (
+						<div className="pointer-events-none absolute -top-0.5 z-10 -translate-x-1/2 -translate-y-full rounded-sm bg-foreground px-1 py-px font-mono text-[10px] leading-tight text-background tabular-nums shadow" style={{ left: (hover / total) * width }}>
+							{formatTime(hover)}
+						</div>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+}
+
 function Playhead({ zoom, scrollRef, onScrub }: { zoom: number; scrollRef: React.RefObject<HTMLDivElement | null>; onScrub: (e: ReactPointerEvent) => void }) {
 	const time = useEditor((s) => s.time);
 	const playing = useEditor((s) => s.playing);
@@ -963,6 +1214,14 @@ function Playhead({ zoom, scrollRef, onScrub }: { zoom: number; scrollRef: React
 		if (!el || !playing) return;
 		if (x > el.scrollLeft + el.clientWidth - 60 || x < el.scrollLeft) el.scrollLeft = x - 120;
 	}, [x, playing, scrollRef]);
+	// And when it jumps somewhere out of view (a line clicked in the list, a typed time, Home/End, ↑/↓).
+	const seekVersion = useEditor((s) => s.seekVersion);
+	useEffect(() => {
+		const el = scrollRef.current;
+		if (!el || playing) return;
+		if (x > el.scrollLeft + el.clientWidth - 40 || x < el.scrollLeft + 20) el.scrollLeft = Math.max(0, x - el.clientWidth / 3);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [seekVersion]);
 
 	return (
 		<div className="pointer-events-none absolute top-0 bottom-0 z-30 w-px bg-primary" style={{ left: x }}>

@@ -79,16 +79,18 @@ export function duplicateCue(cues: Cue[], id: string): { cues: Cue[]; cue: Cue |
 	return { cues: sortCues([...cues, copy]), cue: copy };
 }
 
-export type CueIssue = "untranslated" | "no-voice";
+export type CueIssue = "untranslated" | "mixed" | "no-voice";
 
 /**
- * What's still missing on each line: no translation yet, or (with the voice-over on) no up-to-date voice. `voiced` says
- * whether a line's recording is current. In timeline order.
+ * What's still missing on each line: no translation yet, a translation mixed with another script (`mixed`: Chinese
+ * left in, Thai letters in Khmer), or (with the voice-over on) no up-to-date voice. `voiced` says whether a line's
+ * recording is current. In timeline order.
  */
-export function cueIssues(cues: Cue[], voiceOn: boolean, voiced: (cue: Cue) => boolean): { id: string; start: number; issue: CueIssue }[] {
+export function cueIssues(cues: Cue[], voiceOn: boolean, voiced: (cue: Cue) => boolean, mixed: (cue: Cue) => boolean = () => false): { id: string; start: number; issue: CueIssue }[] {
 	const out: { id: string; start: number; issue: CueIssue }[] = [];
 	for (const cue of sortCues(cues)) {
 		if (!cue.text.trim()) out.push({ id: cue.id, start: cue.start, issue: "untranslated" });
+		else if (mixed(cue)) out.push({ id: cue.id, start: cue.start, issue: "mixed" });
 		else if (voiceOn && !voiced(cue)) out.push({ id: cue.id, start: cue.start, issue: "no-voice" });
 	}
 	return out;
@@ -99,4 +101,27 @@ export function nextAfter<T extends { start: number }>(items: T[], t: number, ba
 	if (!items.length) return null;
 	if (back) return [...items].reverse().find((x) => x.start < t - 0.01) ?? items[items.length - 1];
 	return items.find((x) => x.start > t + 0.01) ?? items[0];
+}
+
+/** How wide (px) a typical line should be to read its text, and the most the timeline zooms in by itself (px/s). */
+export const READABLE_LINE = 140;
+export const MAX_AUTO_ZOOM = 120;
+
+/**
+ * The zoom (px per second) a timeline opens at: wide enough that a typical (median-length) line can be read, or the
+ * whole video when that's already readable (or there are no lines yet). Never less than `fitZoom`.
+ */
+export function readableZoom(cues: Cue[], fitZoom: number): number {
+	const lengths = cues.map((c) => c.end - c.start).filter((d) => d > 0).sort((a, b) => a - b);
+	if (!lengths.length) return fitZoom;
+	const typical = lengths[Math.floor(lengths.length / 2)];
+	return Math.max(fitZoom, Math.min(MAX_AUTO_ZOOM, READABLE_LINE / typical));
+}
+
+/** The line that starts after `t` (`dir` 1) or before it (-1), for stepping through the lines; null at either end. */
+export function neighbourCue(cues: Cue[], t: number, dir: 1 | -1): Cue | null {
+	const sorted = sortCues(cues);
+	if (dir === 1) return sorted.find((c) => c.start > t + 0.01) ?? null;
+	for (let i = sorted.length - 1; i >= 0; i--) if (sorted[i].start < t - 0.01) return sorted[i];
+	return null;
 }

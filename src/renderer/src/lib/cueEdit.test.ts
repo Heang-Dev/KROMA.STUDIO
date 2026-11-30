@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Cue } from "@shared/types";
-import { addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, splitCue } from "./cueEdit";
+import { MAX_AUTO_ZOOM, neighbourCue, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, readableZoom, snapTime, splitCue } from "./cueEdit";
 
 const cue = (id: string, start: number, end: number, text = "ក", source = "a"): Cue => ({ id, start, end, text, source });
 
@@ -51,9 +51,31 @@ describe("timeline subtitle edits", () => {
 			{ id: "c", start: 4, issue: "no-voice" },
 		]);
 		expect(cueIssues(cues, false, () => false).map((i) => i.id)).toEqual(["b"]);
+		expect(cueIssues(cues, true, () => true, (c) => c.id === "c")).toEqual([
+			{ id: "b", start: 2, issue: "untranslated" },
+			{ id: "c", start: 4, issue: "mixed" },
+		]);
 		expect(nextAfter(issues, 2)?.id).toBe("c");
 		expect(nextAfter(issues, 4)?.id).toBe("b");
 		expect(nextAfter(issues, 4, true)?.id).toBe("b");
 		expect(nextAfter(issues, 1, true)?.id).toBe("c");
+	});
+
+	it("opens at a zoom where a typical line can be read", () => {
+		const lines = Array.from({ length: 9 }, (_, i) => cue(`c${i}`, i * 3, i * 3 + 2));
+		expect(readableZoom(lines, 0.5)).toBe(70); // 140 px for a 2 s line
+		expect(readableZoom(lines, 90)).toBe(90); // fitting the video is already wider
+		expect(readableZoom([cue("a", 0, 0.5)], 1)).toBe(MAX_AUTO_ZOOM); // never zooms in past the limit
+		expect(readableZoom([], 3)).toBe(3); // no lines yet: the whole video
+	});
+
+	it("steps to the previous and next line", () => {
+		const lines = [cue("b", 4, 5), cue("a", 1, 2), cue("c", 8, 9)];
+		expect(neighbourCue(lines, 1, 1)?.id).toBe("b");
+		expect(neighbourCue(lines, 4.5, 1)?.id).toBe("c");
+		expect(neighbourCue(lines, 8, 1)).toBeNull();
+		expect(neighbourCue(lines, 4, -1)?.id).toBe("a"); // standing on b's start: the one before
+		expect(neighbourCue(lines, 6, -1)?.id).toBe("b");
+		expect(neighbourCue(lines, 1, -1)).toBeNull();
 	});
 });
