@@ -21,6 +21,7 @@ import { loadBatch, stopBatch, useBatch } from "./lib/batch";
 import { startAutoBatch } from "./lib/autoBatch";
 import { ExportCheckDialog } from "./components/ExportCheck";
 import { neighbourCue } from "./lib/cueEdit";
+import { replayLine, toggleLoop, usePlayback } from "./lib/playback";
 import { STEP_LABEL, stepText } from "@shared/batch";
 import { t } from "@shared/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip";
@@ -394,7 +395,10 @@ function useShortcuts(): void {
 			} else if (e.key === " ") {
 				e.preventDefault();
 				if (s.project.clips.length) s.setPlaying(!s.playing);
-			} else if (e.key.toLowerCase() === "s") splitAtPlayhead();
+			} else if (!mod && e.key.toLowerCase() === "r") replayLine();
+			else if (!mod && e.key.toLowerCase() === "l") toggleLoop();
+			else if (!mod && e.key.toLowerCase() === "m") usePlayback.setState({ muted: !usePlayback.getState().muted });
+			else if (e.key.toLowerCase() === "s") splitAtPlayhead();
 			else if (e.key === "Delete" || e.key === "Backspace") deleteSelection();
 			else if (e.key === "Home") {
 				e.preventDefault();

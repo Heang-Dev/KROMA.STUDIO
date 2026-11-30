@@ -100,9 +100,9 @@ export function StylePanel() {
 			</Section>
 
 			<Section title={t("Format")} hint={t("Where the video is going. Export the same project in each format.")}>
-				<ChoiceTiles label={t("Format")} columns={3} value={project.aspect} options={ASPECTS.map((a) => ({ ...a, description: t(a.description) }))} onChange={(v) => update((p) => ({ ...p, aspect: v }))} />
+				<ChoiceTiles label={t("Format")} columns={3} value={project.aspect} options={ASPECTS.map((a) => ({ ...a, description: t(a.description) }))} onChange={(v) => v !== project.aspect && changeWithUndo(() => update((p) => ({ ...p, aspect: v })), t("Format changed to {format}", { format: v }))} />
 				<Card>
-					<Row stack label={t("When it doesn't fit")} control={<Segmented label={t("When the video doesn't fit")} equalWidth value={project.fit} options={FITS.map((f) => ({ ...f, label: t(f.label) }))} onChange={(v) => update((p) => ({ ...p, fit: v }))} />} />
+					<Row stack label={t("When it doesn't fit")} control={<Segmented label={t("When the video doesn't fit")} equalWidth value={project.fit} options={FITS.map((f) => ({ ...f, label: t(f.label) }))} onChange={(v) => v !== project.fit && changeWithUndo(() => update((p) => ({ ...p, fit: v })), t("Changed what happens when the video doesn't fit"))} />} />
 				</Card>
 			</Section>
 
@@ -155,6 +155,15 @@ function AnimationPreview({ style }: { style: SubtitleStyle }) {
 		};
 	}, [style, animation, khmer]);
 	return <canvas ref={ref} aria-hidden className="aspect-[16/3] w-full rounded-md border bg-[repeating-conic-gradient(#1a1a1a_0_25%,#222_0_50%)] bg-[length:16px_16px]" />;
+}
+
+/**
+ * A change made in one click that reshapes the whole video (its format, how it fits): done at once, with a notice
+ * that can undo it, in case the click was an accident.
+ */
+function changeWithUndo(change: () => void, what: string): void {
+	change();
+	useEditor.getState().showToast(what, "info", undefined, { label: t("Undo"), onClick: () => useEditor.getState().undo() });
 }
 
 /** "Use this look for other episodes…": the series' other projects get this one's look. */
