@@ -33,7 +33,7 @@ export const en = {
 			["Get the subtitles", "Uses the site's own subtitles, or cloud speech-to-text: a 5-minute video in seconds."],
 			["Translate", "Natural, spoken Khmer, short enough to read and to say in time, with one spelling for every name across the series. Thai, Vietnamese, Lao, English, Indonesian and Malay too."],
 			["Characters & voices", "Kroma finds who says each line. Give the narrator, the king and the hero each their own voice."],
-			["Style", "33 subtitle styles, Khmer fonts and animated captions. The original subtitles are found and blurred away automatically."],
+			["Style", "33 subtitle styles, Khmer fonts and animated captions, with karaoke that follows the voice-over. The original subtitles are found and blurred away automatically."],
 			["Export & post", "16:9 for YouTube, 9:16 for TikTok and Reels, with a numbered cover for each episode, then posted everywhere in one click."],
 		] as [string, string][],
 	},

@@ -4,6 +4,21 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.5.0 — 2026-11-30
+
+Karaoke captions that follow the voice, a timeline you can really edit, and no more keychain question after updates.
+
+- **Karaoke captions.** In **Style → Animation**, **Karaoke** fills each word with colour as it's said and keeps it filled, so the colour sweeps across the line. The colour is **Spoken word colour**. The preview and the exported video match.
+- **Word animations follow the voice-over.** When a line has a voice-over, **Karaoke**, **Spoken word** and **Word by word** follow the voice itself: when that line's voice starts, how fast it plays, and when it ends. Before the voice starts no word is lit; once it ends the whole line is. Without a voice-over they follow the subtitle's time, as before.
+- **Every subtitle line visible on the timeline.** Lines that overlap now sit on rows of their own instead of covering each other. Each one shows the Khmer with the original line under it, the speaker's colour on its edge, and its full text, times and speaker when you hover it. The timeline grows to keep the **Voice** and **Video** tracks in view.
+- **See what's missing.** A line that isn't translated yet is dashed with a yellow dot; a line with no voice-over has a red dot and a striped block in the new **Voice** track. The **to fix** chip in the timeline's toolbar counts them, and its arrows jump to the previous or next one. When nothing's left it says **Every line is ready**.
+- **The Voice track.** It shows when each voice line really plays, with its speed (for example **1.3×**), red when it runs past the next line. Click one to go to its line.
+- **Edit right on the timeline.** Double-click a line to type into it (Enter saves, Esc cancels). **Add subtitle** adds a line at the playhead. Right-click a line for **Edit the text**, **Split at the playhead**, **Merge with the next line**, **Duplicate** and **Delete**. **S** splits the selected line when the playhead is on it. Dragging a line snaps to other lines and the playhead, and shows its times while you drag.
+- **Expand the timeline.** The **Expand: show every line in full** button makes the rows taller and zooms in so whole lines are readable; press it again to go back.
+- **Clear things from the timeline.** The **⋯** menu has **Clear the Khmer text…**, **Remove all voice-overs…**, **Delete all subtitles…** and **Clear the timeline…** (your files stay in **Media**). Each asks first and can be undone. The same menu chooses what the timeline shows: the original line, the voice-over track, and snapping.
+- **An empty timeline says what to do.** Before there's a video, it shows **Add a video to start** with an **Add a video** button.
+- **On a Mac, no more keychain question after updates.** 0.4.1 didn't stop it after all: the keychain trusts each exact build of Kroma unless it's signed with a paid Apple Developer ID. Kroma now keeps your API keys in the keychain through macOS's own `security` tool, which never changes. The first time 0.5.0 starts, it moves your keys over and macOS asks one last time; choose **Always Allow**. Windows and Linux never asked and don't change.
+
 ## 0.4.1 — 2026-11-30
 
 No more keychain question after every update, and a steady update card.
