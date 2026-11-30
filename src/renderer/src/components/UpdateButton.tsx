@@ -66,49 +66,55 @@ export function UpdateNotice() {
 	if (!visible) return null;
 
 	const ready = state.status === "ready";
-	const title = ready ? t("Kroma {version} is ready", { version: state.version ?? "" }) : state.status === "downloading" ? t("Downloading Kroma {version}", { version: state.version ?? "" }) : t("Kroma {version} is available", { version: state.version ?? "" });
+	const downloading = state.status === "downloading";
+	// At 100 % the new app is being copied out of the download (a few seconds) before it can restart into it.
+	const unpacking = downloading && state.progress !== undefined && state.progress >= 1;
+	const title = ready
+		? t("Kroma {version} is ready", { version: state.version ?? "" })
+		: unpacking
+			? t("Getting Kroma {version} ready…", { version: state.version ?? "" })
+			: downloading
+				? t("Downloading Kroma {version}", { version: state.version ?? "" })
+				: t("Kroma {version} is available", { version: state.version ?? "" });
 	const detail = ready
 		? t("Restart to finish updating. Your project is saved and opens again.")
-		: state.status === "downloading"
-			? t("It downloads in the background and picks up where it stopped if the connection drops. Keep working.")
+		: unpacking
+			? t("Almost there: setting up the new version. Keep working.")
+			: downloading
+				? t("It downloads in the background and picks up where it stopped if the connection drops. Keep working.")
 			: t("A new version of Kroma is out.");
 
 	return (
-		<div
-			role="status"
-			aria-live="polite"
-			className="fixed right-4 bottom-10 z-50 flex w-[340px] items-start gap-2.5 rounded-md border bg-popover p-3 pr-8 text-[13px] text-popover-foreground animate-in fade-in-0 slide-in-from-bottom-2"
-		>
-			<span className="mt-px flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-				{ready ? <RotateCw className="size-4 text-success" /> : state.status === "downloading" ? <Loader2 className="size-4 animate-spin" /> : <ArrowDownToLine className="size-4" />}
-			</span>
-			<div className="min-w-0 flex-1 space-y-0.5">
-				<p className="leading-snug font-medium">{title}</p>
-				<p className="text-xs leading-relaxed text-muted-foreground">{detail}</p>
-				{state.status === "downloading" && (
-					<div className="flex items-center gap-2 pt-1.5">
-						<ProgressBar value={state.progress ?? -1} />
-						{state.progress !== undefined && <span className="w-8 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{Math.round(state.progress * 100)}%</span>}
-					</div>
-				)}
-				{state.status === "downloading" && transferText(state) && <p className="text-[11px] text-muted-foreground tabular-nums">{transferText(state)}</p>}
-				{state.status !== "downloading" && (
-					<div className="flex gap-2 pt-2">
-						{ready ? (
-							<Button size="xs" className="gap-1.5" onClick={() => void install()}>
-								<RotateCw /> {t("Restart to update")}
-							</Button>
-						) : (
-							<Button size="xs" className="gap-1.5" onClick={() => void download()}>
-								<ArrowDownToLine /> {t("Download")}
-							</Button>
-						)}
-						<Button size="xs" variant="ghost" className="text-muted-foreground" onClick={hide}>
-							{t("Later")}
-						</Button>
-					</div>
-				)}
+		<div role="status" aria-live="polite" className="fixed right-4 bottom-10 z-50 w-[340px] space-y-1.5 rounded-md border bg-popover p-3 text-[13px] text-popover-foreground animate-in fade-in-0 slide-in-from-bottom-2">
+			{/* The icon goes with the title only; the text and the progress use the whole width. */}
+			<div className="flex items-center gap-2 pr-6">
+				{ready ? <RotateCw className="size-4 shrink-0 text-success" /> : downloading ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" /> : <ArrowDownToLine className="size-4 shrink-0 text-muted-foreground" />}
+				<p className="min-w-0 truncate leading-snug font-medium">{title}</p>
 			</div>
+			<p className="text-xs leading-relaxed text-muted-foreground">{detail}</p>
+			{downloading && (
+				<div className="flex items-center gap-2 pt-0.5">
+					<ProgressBar value={unpacking ? -1 : (state.progress ?? -1)} />
+					{state.progress !== undefined && !unpacking && <span className="w-8 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{Math.round(state.progress * 100)}%</span>}
+				</div>
+			)}
+			{downloading && !unpacking && transferText(state) && <p className="text-[11px] text-muted-foreground tabular-nums">{transferText(state)}</p>}
+			{!downloading && (
+				<div className="flex gap-2 pt-1">
+					{ready ? (
+						<Button size="xs" className="gap-1.5" onClick={() => void install()}>
+							<RotateCw /> {t("Restart to update")}
+						</Button>
+					) : (
+						<Button size="xs" className="gap-1.5" onClick={() => void download()}>
+							<ArrowDownToLine /> {t("Download")}
+						</Button>
+					)}
+					<Button size="xs" variant="ghost" className="text-muted-foreground" onClick={hide}>
+						{t("Later")}
+					</Button>
+				</div>
+			)}
 			<button
 				type="button"
 				aria-label={t("Minimize to the status bar")}

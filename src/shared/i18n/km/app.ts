@@ -96,6 +96,8 @@ const km: Record<string, string> = {
 	"{time} left": "នៅសល់ {time}",
 	"Kroma {version} is ready": "Kroma {version} រួចរាល់ហើយ",
 	"Downloading Kroma {version}": "កំពុងទាញយក Kroma {version}",
+	"Getting Kroma {version} ready…": "កំពុងរៀបចំ Kroma {version}…",
+	"Almost there: setting up the new version. Keep working.": "ជិតរួចហើយ៖ កំពុងរៀបចំកំណែថ្មី។ បន្តធ្វើការចុះ។",
 	"Kroma {version} is available": "មាន Kroma {version} ហើយ",
 	"Restart to finish updating. Your project is saved and opens again.": "បើកឡើងវិញដើម្បីបញ្ចប់ការអាប់ដេត។ គម្រោងរបស់អ្នកត្រូវបានរក្សាទុក ហើយនឹងបើកមកវិញ។",
 	"It downloads in the background and picks up where it stopped if the connection drops. Keep working.": "វាទាញយកនៅខាងក្រោយ ហើយបន្តពីកន្លែងដែលឈប់ បើអ៊ីនធឺណិតដាច់។ បន្តធ្វើការចុះ។",
