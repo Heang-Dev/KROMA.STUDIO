@@ -76,7 +76,9 @@ export function checkForUpdates(download = true): Promise<UpdateState> {
 
 async function runCheck(download: boolean): Promise<UpdateState> {
 	if (state.status === "downloading" || state.status === "ready") return state;
-	publish({ status: "checking", error: undefined });
+	// An update already on the card stays on it while Kroma checks again (pressing Download, or the timed check):
+	// "checking" would hide the card for a moment and make it flicker.
+	if (state.status !== "available") publish({ status: "checking", error: undefined });
 	try {
 		if (method === "auto") await checkWithElectronUpdater(download);
 		else await checkWithGitHub(download);
@@ -89,7 +91,11 @@ async function runCheck(download: boolean): Promise<UpdateState> {
 /** Downloads the update now (when automatic downloads are off). */
 export async function downloadUpdate(): Promise<void> {
 	if (state.status !== "available") return;
-	if (method === "auto") await autoUpdaterRef?.downloadUpdate();
+	if (method === "auto") {
+		// Show it downloading at once (electron-updater's first progress report can take a moment).
+		publish({ status: "downloading", progress: undefined, speed: undefined, secondsLeft: undefined });
+		await autoUpdaterRef?.downloadUpdate();
+	}
 	else await checkForUpdates(true);
 }
 
@@ -144,7 +150,9 @@ async function checkWithGitHub(download: boolean): Promise<void> {
 	const asset = release.assets.find((a) => wanted.test(a.name)) ?? (method === "mac" ? release.assets.find((a) => /\.dmg$/i.test(a.name)) : undefined);
 	// Already downloaded and unpacked (before a restart): ready straight away, nothing to download again.
 	if (method === "mac" && macStaged && stagedVersion(macStaged) === version) return publish({ status: "ready", version, progress: 1, notes: release.body ?? undefined, url: release.html_url });
-	publish({ status: "available", version, notes: release.body ?? undefined, url: release.html_url });
+	// Downloading now: straight to "downloading" (one card, no "available" in between); otherwise it's available.
+	const willDownload = Boolean(asset && download);
+	publish({ status: willDownload ? "downloading" : "available", version, notes: release.body ?? undefined, url: release.html_url, ...(willDownload ? { progress: undefined, speed: undefined, secondsLeft: undefined } : {}) });
 	if (!asset || !download) return;
 
 	const dir = join(app.getPath("userData"), "updates");

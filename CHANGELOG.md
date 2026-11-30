@@ -4,6 +4,13 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.4.1 — 2026-11-30
+
+No more keychain question after every update, and a steady update card.
+
+- **The keychain stops asking after updates.** Until now, after each update your Mac asked whether Kroma Studio may use "Kroma Studio Safe Storage" (where your API keys are kept). Kroma is now signed the same way in every release, so after this update choose **Always Allow** one last time, and later updates won't ask again.
+- **The update card no longer flickers.** Pressing **Download** on the update card made it vanish and come back before the download started. It now goes straight to downloading.
+
 ## 0.4.0 — 2026-11-30
 
 A narrator for story recaps, one look for a whole series, and voices with feeling.
