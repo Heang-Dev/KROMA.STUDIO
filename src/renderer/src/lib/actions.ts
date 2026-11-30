@@ -512,7 +512,16 @@ export async function openProjectAt(path: string): Promise<boolean> {
 	return true;
 }
 
-export const voiceSettings = (project: Project): VoiceSettings => project.voice ?? DEFAULT_VOICE;
+/** The project's voice-over settings, anything missing (an older or hand-edited file) filled from the defaults. */
+const voiceCache = new WeakMap<object, VoiceSettings>();
+export const voiceSettings = (project: Project): VoiceSettings => {
+	const voice = project.voice;
+	if (!voice) return DEFAULT_VOICE;
+	if (voice.lines) return voice;
+	const filled = voiceCache.get(voice) ?? { ...DEFAULT_VOICE, ...voice, lines: {} };
+	voiceCache.set(voice, filled);
+	return filled;
+};
 
 /** The voice that speaks a line: its character's, or the project's default voice. */
 export function voiceOf(project: Project, cue: Cue): string {

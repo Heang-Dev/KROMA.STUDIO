@@ -144,7 +144,8 @@ function AnimationPreview({ style }: { style: SubtitleStyle }) {
 				const elapsed = ((performance.now() - start) / 1000) % (LINE + PAUSE);
 				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 				ctx.clearRect(0, 0, W, H);
-				if (elapsed < LINE) drawCue(ctx, cue, look, layout, motionAt(look.animation, shares, LINE, elapsed));
+				// The finished line stays up during the pause before it plays again (never an empty box).
+				drawCue(ctx, cue, look, layout, motionAt(look.animation, shares, LINE, Math.min(elapsed, LINE - 0.001)));
 				frame = requestAnimationFrame(draw);
 			};
 			draw();
@@ -178,7 +179,7 @@ function SeriesLook() {
 					label={t("Other episodes")}
 					description={saved ? t("Subtitle style, whole-video logos, text and blur boxes, cover design, format, language and voice-over setup.") : t("Save this project first, in the series' folder.")}
 					control={
-						<Button variant="outline" size="sm" className="w-full min-w-0" disabled={!saved} onClick={() => setOpen(true)}>
+						<Button variant="outline" size="sm" className="h-auto min-h-8 w-full min-w-0 whitespace-normal py-1.5 leading-snug" disabled={!saved} onClick={() => setOpen(true)}>
 							<Copy /> {t("Use this look for other episodes…")}
 						</Button>
 					}
@@ -287,10 +288,11 @@ function SaveMyStyle({ style }: { style: SubtitleStyle }) {
 	if (name === null)
 		return (
 			<Row
+				stack
 				label={t("My styles")}
 				description={saved ? t(`This look is saved as "{name}".`, { name: saved.name }) : t("Keep this look (size, position and font too) to use it in every project and in Batch.")}
 				control={
-					<Button variant="outline" size="sm" disabled={Boolean(saved)} onClick={() => setName(t("My style {n}", { n: mine.length + 1 }))}>
+					<Button variant="outline" size="sm" className="w-full" disabled={Boolean(saved)} onClick={() => setName(t("My style {n}", { n: mine.length + 1 }))}>
 						<BookmarkPlus /> {t("Save as my style")}
 					</Button>
 				}
