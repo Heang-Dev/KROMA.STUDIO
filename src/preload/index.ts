@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { BatchState, PostFormat } from "@shared/batch";
 import type { MainNotice, SystemNotice } from "@shared/notify";
 import type { GlossaryTerm } from "@shared/glossary";
+import type { RecapLine, RecapRequest } from "@shared/recap";
 import type { FoundSubtitles } from "@shared/hardsubs";
 import type { DownloadCenterState, DownloadOptions, FilledTitle, ImportPick, ListedSource, ListedVideo } from "@shared/downloads";
 import type { CaptionRequest, DownloadResult, ExportRequest, MediaItem, PlatformCaption, Project, Settings, SettingsView, SourceCue, TaskProgress, VoiceLine, MediaVisuals, KvsStatus, KvsVoice, StoryRecord, StoryRequest, PostAccount, PostProfile, PublishRequest, PublishResult, UpdateState, MyStyle } from "@shared/types";
@@ -76,6 +77,7 @@ const api = {
 		voices: { id: string; label: string; description: string }[],
 		notes: string,
 	): Promise<{ characters: { name: string; description: string; voice: string }[]; speakers: Record<string, string> }> => ipcRenderer.invoke("task:characters", taskId, lines, voices, notes),
+	recap: (taskId: string, request: RecapRequest): Promise<{ lines: RecapLine[]; failed: number; error?: string }> => ipcRenderer.invoke("task:recap", taskId, request),
 	voiceOver: (taskId: string, lines: { id: string; text: string }[], voice: string, rate: number): Promise<Record<string, VoiceLine>> =>
 		ipcRenderer.invoke("task:voice", taskId, lines, voice, rate),
 	kvsStatus: (): Promise<KvsStatus> => ipcRenderer.invoke("kvs:status"),

@@ -7,6 +7,7 @@ import { TARGET_LANGUAGES, languageOf } from "@shared/languages";
 import { autoKhmer, getSubtitles, setLanguage as setTargetLanguage, mainMedia, preferredSiteSubtitle, translateCues } from "@/lib/actions";
 import { useEditor } from "@/state/store";
 import { GlossarySection } from "./GlossarySection";
+import { RecapSection } from "./RecapSection";
 import { AppSelect, ProgressBar, Section, TaskProgress, useBusy } from "./common";
 
 /** What the videos speak, for speech to text. */
@@ -77,6 +78,8 @@ export function AIPanel() {
 			</Section>
 
 			<GlossarySection />
+
+			<RecapSection />
 
 			<Section title={t("Step by step")} hint={t("Run one step at a time, or redo just one.")}>
 				{total > 0 && (

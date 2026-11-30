@@ -44,6 +44,8 @@ export interface GeminiRequest {
 	schema: object;
 	/** Audio sent along with the prompt (speech to text). */
 	audio?: { mimeType: string; data: string };
+	/** More parts sent after the prompt (pictures with their labels: { text } and { inlineData } parts). */
+	parts?: object[];
 	/** Per-try time limit; listening to audio takes longer than translating text. */
 	timeoutMs?: number;
 	/** Thinking: "low" (fast, default; fine for translating) or "model" (the model's own default; listening needs it). */
@@ -56,7 +58,7 @@ export interface GeminiRequest {
 
 export async function geminiJson<T>(opts: GeminiRequest): Promise<T> {
 	for (let attempt = 0; ; attempt++) {
-		const parts: object[] = opts.audio ? [{ inlineData: opts.audio }, { text: opts.prompt }] : [{ text: opts.prompt }];
+		const parts: object[] = opts.audio ? [{ inlineData: opts.audio }, { text: opts.prompt }] : [{ text: opts.prompt }, ...(opts.parts ?? [])];
 		const body = JSON.stringify({
 			systemInstruction: { parts: [{ text: opts.system }] },
 			contents: [{ role: "user", parts }],
