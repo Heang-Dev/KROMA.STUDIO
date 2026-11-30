@@ -1,6 +1,7 @@
 {
 	"_about": "Docs versions, newest first. To start docs for a new version: copy the latest folder (e.g. 0.1 → 0.2), add it here first, then edit what changed.",
 	"versions": [
+		{ "version": "0.8", "label": "0.8.x", "released": "2026-11-30" },
 		{ "version": "0.7", "label": "0.7.x", "released": "2026-11-30" },
 		{ "version": "0.6", "label": "0.6.x", "released": "2026-11-30" },
 		{ "version": "0.5", "label": "0.5.x", "released": "2026-11-30" },
