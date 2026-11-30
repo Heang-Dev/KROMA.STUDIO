@@ -90,6 +90,24 @@ describe("checking for updates with automatic downloads off", async () => {
 		}
 	});
 
+	it.skipIf(process.platform === "win32")("keeps an update on the card while checking again (no flicker)", async () => {
+		const { updateState } = await import("./updater");
+		expect(updateState().status).toBe("available"); // from the test before
+		const seen: string[] = [];
+		const realFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			seen.push(updateState().status);
+			return new Response(JSON.stringify({ tag_name: "v9.9.9", body: "notes", html_url: "https://example.com/r", assets: [] }), { status: 200 });
+		}) as typeof fetch;
+		try {
+			await checkForUpdates(false);
+			expect(seen).toEqual(["available"]);
+			expect(updateState().status).toBe("available");
+		} finally {
+			globalThis.fetch = realFetch;
+		}
+	});
+
 	it.skipIf(process.platform === "win32")("runs one check at a time: a second one while the first runs shares it", async () => {
 		let calls = 0;
 		const realFetch = globalThis.fetch;
