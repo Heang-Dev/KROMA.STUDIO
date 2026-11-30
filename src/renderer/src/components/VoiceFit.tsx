@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, Gauge, SmilePlus, Sparkles, Wand2 } from "lucide-react";
+import { ChevronRight, Gauge, Loader2, Play, SmilePlus, Sparkles, Wand2 } from "lucide-react";
 import { EMOTIONS, FAST_TEMPO, emotionInfo, formatTempo, speedLevel } from "@shared/voicefit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { findLineEmotions, fixLongLines, lineSpeeds, setEmotion } from "@/lib/voicefit";
+import { findLineEmotions, fixLongLines, hearEmotion, lineSpeeds, setEmotion, stopHearing } from "@/lib/voicefit";
 import { useEditor } from "@/state/store";
 import { Card, Row, TaskProgress, useBusy } from "./common";
 import { t } from "@shared/i18n";
@@ -15,6 +15,16 @@ import { t } from "@shared/i18n";
 export function EmotionChip({ cueId, emotion, acts }: { cueId: string; emotion?: string; acts: boolean }) {
 	const [open, setOpen] = useState(false);
 	const [custom, setCustom] = useState("");
+	// The emotion being made to hear (▶), until it plays.
+	const [hearing, setHearing] = useState<string | null>(null);
+	const hear = async (value: string) => {
+		setHearing(value);
+		try {
+			await hearEmotion(cueId, value === "neutral" ? undefined : value);
+		} finally {
+			setHearing(null);
+		}
+	};
 	const known = emotionInfo(emotion);
 	const name = emotion ? (known ? t(known.label) : emotion) : t("Neutral");
 	const tip = acts
@@ -26,7 +36,13 @@ export function EmotionChip({ cueId, emotion, acts }: { cueId: string; emotion?:
 		setCustom("");
 	};
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				setOpen(next);
+				if (!next) stopHearing();
+			}}
+		>
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<PopoverTrigger asChild>
@@ -51,18 +67,35 @@ export function EmotionChip({ cueId, emotion, acts }: { cueId: string; emotion?:
 					{EMOTIONS.map((e) => {
 						const selected = (emotion ?? "neutral") === e.id;
 						return (
-							<button
-								key={e.id}
-								type="button"
-								aria-pressed={selected}
-								onClick={() => pick(e.id === "neutral" ? undefined : e.id)}
-								className={cn("flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-[11px] leading-tight hover:bg-accent", selected ? "border-primary bg-primary/5" : "border-transparent")}
-							>
-								<span className="text-base leading-none" aria-hidden>
-									{e.emoji}
-								</span>
-								<span className="w-full truncate text-center">{t(e.label)}</span>
-							</button>
+							<div key={e.id} className="group/emo relative min-w-0">
+								<button
+									type="button"
+									aria-pressed={selected}
+									onClick={() => pick(e.id === "neutral" ? undefined : e.id)}
+									className={cn("flex w-full min-w-0 flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-[11px] leading-tight hover:bg-accent", selected ? "border-primary bg-primary/5" : "border-transparent")}
+								>
+									<span className="text-base leading-none" aria-hidden>
+										{e.emoji}
+									</span>
+									<span className="w-full truncate text-center">{t(e.label)}</span>
+								</button>
+								{/* ▶ hears this line said that way before choosing (voice engine voices only). */}
+								{acts && (
+									<button
+										type="button"
+										aria-label={t("Hear this line {emotion}", { emotion: t(e.label).toLowerCase() })}
+										title={t("Hear this line {emotion}", { emotion: t(e.label).toLowerCase() })}
+										disabled={hearing !== null}
+										onClick={() => void hear(e.id)}
+										className={cn(
+											"absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-opacity disabled:cursor-default",
+											hearing === e.id ? "opacity-100" : "opacity-0 group-hover/emo:opacity-100 focus-visible:opacity-100",
+										)}
+									>
+										{hearing === e.id ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-2.5 fill-current" />}
+									</button>
+								)}
+							</div>
 						);
 					})}
 				</div>
@@ -78,6 +111,7 @@ export function EmotionChip({ cueId, emotion, acts }: { cueId: string; emotion?:
 						{t("Use")}
 					</Button>
 				</form>
+				{acts && <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{t("Point at an emotion and press ▶ to hear this line said that way.")}</p>}
 				{!acts && <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{t("This line's voice is an instant voice: it ignores emotions. Designed and Cloned voices act them.")}</p>}
 			</PopoverContent>
 		</Popover>

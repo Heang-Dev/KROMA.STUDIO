@@ -27,6 +27,11 @@ import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useMyStyles } from "@/state/myStyles";
 import { projectTitle } from "@shared/batch";
+import { BatchPresetPicker } from "./ChannelPresets";
+import { LookThumb, projectFrame } from "./LookThumb";
+import { presetIdOf } from "@shared/channels";
+import { useChannels } from "@/state/channels";
+import { type Look, lookOf as seriesLookOf } from "@shared/look";
 
 // Batch: pick several projects, run every step on them one after another (like the Download Center's queue), then
 // choose per video where it's posted and in which format. Left: what to process and how. Right: the queue.
@@ -121,6 +126,10 @@ function ProcessSetup() {
 					{picking && <FromDownloads onClose={() => setPicking(false)} />}
 				</Section>
 
+				<Section title={t("Channel preset")} hint={t("Your saved setups. One click sets every step below, and copies the preset's look first.")}>
+					<BatchPresetPicker />
+				</Section>
+
 				<Section title={t("Steps")} hint={t("The same for every video. Saved with each project after every step, so nothing is lost if one fails.")}>
 					<Card>
 						<LookStep options={options} set={set} />
@@ -207,7 +216,23 @@ function LookStep({ options, set }: { options: BatchOptions; set: (patch: Partia
 		const path = await window.kroma.pickLookProject(options.lookFrom || openPath || undefined);
 		if (path) set({ look: true, lookFrom: path });
 	};
-	const name = options.lookFrom ? projectTitle(options.lookFrom) : "";
+	const presetId = presetIdOf(options.lookFrom);
+	const preset = useChannels((s) => s.list.find((p) => p.id === presetId));
+	const name = presetId ? (preset ? t("Preset: {name}", { name: preset.name }) : t("A deleted preset")) : options.lookFrom ? projectTitle(options.lookFrom) : "";
+	// A picture of the look that will be copied: the preset's, or the chosen project's drawn on its own video.
+	const [projectLook, setProjectLook] = useState<{ look: Look; frame: ReturnType<typeof projectFrame> } | null>(null);
+	useEffect(() => {
+		setProjectLook(null);
+		if (!options.look || !options.lookFrom || presetId) return;
+		let cancelled = false;
+		void window.kroma
+			.readProject(options.lookFrom)
+			.then((p) => !cancelled && setProjectLook({ look: seriesLookOf(p), frame: projectFrame(p) }))
+			.catch(() => undefined);
+		return () => {
+			cancelled = true;
+		};
+	}, [options.look, options.lookFrom, presetId]);
 	return (
 		<StepRow
 			label={t("Copy the look from…")}
@@ -219,7 +244,12 @@ function LookStep({ options, set }: { options: BatchOptions; set: (patch: Partia
 				else set({ look, ...(look && !options.lookFrom && openPath ? { lookFrom: openPath } : {}) });
 			}}
 		>
-			<Field label={t("Project with the look")}>
+			<Field label={presetId ? t("Preset with the look") : t("Project with the look")}>
+				{(preset || projectLook) && (
+					<div className="mb-2 flex justify-center rounded-md bg-black/40 p-1.5">
+						<LookThumb look={preset?.look ?? projectLook?.look} src={preset?.thumb} frame={projectLook?.frame} className={(preset?.look ?? projectLook?.look)?.aspect === "16:9" ? "w-full" : "h-40"} />
+					</div>
+				)}
 				<div className="flex min-w-0 items-center gap-2">
 					<span className={cn("flex h-control min-w-0 flex-1 items-center truncate rounded-md border px-2.5 text-[13px]", !name && "text-muted-foreground")} title={options.lookFrom}>
 						{name || t("No project chosen")}

@@ -71,6 +71,9 @@ const km: Record<string, string> = {
 	"The AI gave no answer. Try again.": "AI មិនបានឆ្លើយទេ។ សូមសាកម្ដងទៀត។",
 	"Shortening {n} lines": "កំពុងកាត់ឃ្លា {n} ឱ្យខ្លី",
 	"Reading {n} lines for their emotion": "កំពុងអានឃ្លា {n} ដើម្បីរកអារម្មណ៍",
+	"Hear this line {emotion}": "ស្តាប់បន្ទាត់នេះបែប{emotion}",
+	"Point at an emotion and press ▶ to hear this line said that way.": "ដាក់កណ្តុរលើអារម្មណ៍មួយ ហើយចុច ▶ ដើម្បីស្តាប់បន្ទាត់នេះនិយាយបែបនោះ។",
+	"Hearing the line": "កំពុងរៀបចំស្តាប់បន្ទាត់",
 };
 
 export default km;

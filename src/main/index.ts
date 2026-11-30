@@ -19,6 +19,8 @@ import { mediaVisuals } from "./visuals";
 import { firstRun, loadSettings, saveSettings, viewOf } from "./settings";
 import { resolveUiLanguage, setUiLanguage, t, uiLanguage } from "@shared/i18n";
 import { loadMyStyles, saveMyStyles } from "./styles";
+import { loadPresets, savePresets } from "./channels";
+import type { ChannelPreset } from "@shared/channels";
 import { findTool, installHint } from "./tools";
 import { mediaPath } from "@shared/media";
 import { transcribe, transcribeGaps, transcribeWindows } from "./transcribe";
@@ -278,6 +280,8 @@ function registerIpc(): void {
 	ipcMain.handle("settings:get", () => viewOf(loadSettings()));
 	ipcMain.handle("styles:get", () => loadMyStyles());
 	ipcMain.handle("styles:set", (_e, list: MyStyle[]) => saveMyStyles(list));
+	ipcMain.handle("channels:get", () => loadPresets());
+	ipcMain.handle("channels:set", (_e, list: ChannelPreset[]) => savePresets(list));
 	ipcMain.handle("gemini:models", () => {
 		const key = loadSettings().geminiKey;
 		return key ? listGeminiModels(key) : [];
