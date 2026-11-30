@@ -7,11 +7,12 @@ import { type GlossaryTerm, glossaryPrompt } from "./glossary";
 
 export type RecapTone = "dramatic" | "calm" | "suspense" | "funny";
 
-export const RECAP_TONES: { value: RecapTone; label: string; description: string; prompt: string }[] = [
-	{ value: "dramatic", label: "Dramatic recap", description: "Big emotions, cliffhangers, like recap channels", prompt: "dramatic and gripping, like a popular movie-recap channel: vivid verbs, strong emotions, short punchy sentences, small cliffhangers before turns in the story" },
-	{ value: "calm", label: "Calm storyteller", description: "Warm and clear, like telling a story at night", prompt: "calm and warm, like a storyteller telling a tale: clear, flowing sentences, gentle pace, no shouting" },
-	{ value: "suspense", label: "Suspense", description: "Mysterious, keeps people guessing", prompt: "suspenseful and mysterious: hint at danger and secrets, build tension, ask what will happen next" },
-	{ value: "funny", label: "Funny", description: "Playful jokes about what happens", prompt: "funny and playful: light jokes and witty remarks about what the characters do, but still tell the story clearly" },
+/** Each tone, with a sample line of narration in Khmer (shown under it, so the choice isn't blind). */
+export const RECAP_TONES: { value: RecapTone; label: string; description: string; prompt: string; example: string }[] = [
+	{ value: "dramatic", label: "Dramatic recap", description: "Big emotions, cliffhangers, like recap channels", prompt: "dramatic and gripping, like a popular movie-recap channel: vivid verbs, strong emotions, short punchy sentences, small cliffhangers before turns in the story", example: "ប៉ុន្តែគាត់មិនដឹងទេថា យប់នោះនឹងផ្លាស់ប្តូរជីវិតគាត់ជារៀងរហូត!" },
+	{ value: "calm", label: "Calm storyteller", description: "Warm and clear, like telling a story at night", prompt: "calm and warm, like a storyteller telling a tale: clear, flowing sentences, gentle pace, no shouting", example: "នៅក្នុងភូមិតូចមួយ មានក្មេងប្រុសម្នាក់ដែលចូលចិត្តមើលផ្កាយរាល់យប់។" },
+	{ value: "suspense", label: "Suspense", description: "Mysterious, keeps people guessing", prompt: "suspenseful and mysterious: hint at danger and secrets, build tension, ask what will happen next", example: "ទ្វារនោះបើកខ្លួនឯង… តើនរណាកំពុងរង់ចាំនៅខាងក្នុង?" },
+	{ value: "funny", label: "Funny", description: "Playful jokes about what happens", prompt: "funny and playful: light jokes and witty remarks about what the characters do, but still tell the story clearly", example: "គាត់គិតថាខ្លួនឯងឆ្លាតណាស់ ប៉ុន្តែឆ្កែរបស់គាត់ឆ្លាតជាង!" },
 ];
 
 export const RECAP_FRAME_CHOICES = [5, 10, 15, 20, 30] as const;

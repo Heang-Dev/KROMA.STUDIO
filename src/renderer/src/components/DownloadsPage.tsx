@@ -312,6 +312,9 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 				<Button className={cn("w-full", imports && !sources.length && "hidden")} disabled={!picked.length} onClick={() => void add()}>
 					<Download /> {picked.length ? (picked.length === 1 ? t("Download {n} video", { n: 1 }) : t("Download {n} videos", { n: picked.length })) : t("Download")}
 				</Button>
+				{!picked.length && !imports && (
+					<p className="text-center text-[11px] text-muted-foreground">{sources.length ? t("Tick the videos you want.") : t("1 Paste links  →  2 Find videos  →  3 Tick  →  4 Download")}</p>
+				)}
 			</div>
 		</aside>
 	);

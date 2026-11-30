@@ -118,9 +118,24 @@ export function VoicesPage() {
 
 					{(show === "all" || show === "presets") && templates.length > 0 && (
 					<LibrarySection icon={<Star className="size-4" />} title={t("Preset voices")} description={t("A voice for every kind of character. Each is a saved sample, so it sounds the same in every video.")}>
+						{/* Chips to jump to a group (there are many voices). */}
+						{groupTemplates(templates).length > 1 && (
+							<div className="col-span-full flex flex-wrap gap-1.5">
+								{groupTemplates(templates).map((g) => (
+									<button
+										key={g.title}
+										type="button"
+										className="rounded-full border px-2.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+										onClick={() => document.getElementById(`voice-group-${g.title}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+									>
+										{t(g.title)} <span className="opacity-60">{g.items.length}</span>
+									</button>
+								))}
+							</div>
+						)}
 						{groupTemplates(templates).map((g) => (
 							<Fragment key={g.title}>
-								<h3 className="col-span-full mt-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase first:mt-0">{t(g.title)}</h3>
+								<h3 id={`voice-group-${g.title}`} className="col-span-full mt-2 scroll-mt-4 text-[11px] font-medium tracking-wide text-muted-foreground uppercase first:mt-0">{t(g.title)}</h3>
 								{g.items.map((tpl) => {
 									const saved = voices.find((v) => v.preset === tpl.name);
 									return (
@@ -131,7 +146,14 @@ export function VoicesPage() {
 											meta={saved ? `${saved.seconds.toFixed(1)} s` : t("no sample yet")}
 											ready={Boolean(saved)}
 											transcript={saved?.transcript ?? tpl.description}
-											player={saved ? <WaveformPlayer path={saved.path} /> : <MakeSampleButton name={tpl.name} offline={!status?.online} onMade={refresh} />}
+											player={
+												saved ? (
+													<WaveformPlayer path={saved.path} />
+												) : status?.online ? (
+													<MakeSampleButton name={tpl.name} offline={false} onMade={refresh} />
+												) : null
+												// (The engine banner above says how to start it; the card's line says it has no sample yet.)
+											}
 											onUse={() => use(`kvs-design:${tpl.name}`, tpl.name)}
 											onDelete={saved ? () => void window.kroma.kvsDelete(saved.id).then(refresh) : undefined}
 											deleteLabel={t("Delete the sample")}
@@ -177,7 +199,7 @@ export function VoicesPage() {
 function LibrarySection({ icon, title, description, children }: { icon: React.ReactNode; title: string; description: string; children: React.ReactNode }) {
 	return (
 		<PageSection icon={icon} title={title} description={description}>
-			<div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{children}</div>
+			<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{children}</div>
 		</PageSection>
 	);
 }
@@ -204,7 +226,7 @@ function VoiceCard({
 	deleteLabel?: string;
 }) {
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border bg-card p-3.5">
+		<div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
 			<div className="flex items-start justify-between gap-2">
 				<div className="min-w-0">
 					<p className="flex items-center gap-1.5 text-[13px] font-medium">
@@ -237,7 +259,7 @@ function VoiceCard({
 			</div>
 			{player}
 			{transcript && (
-				<p lang="km" className="line-clamp-3 text-xs leading-relaxed text-muted-foreground select-text">
+				<p lang="km" className="line-clamp-2 text-xs leading-relaxed text-muted-foreground select-text" title={transcript}>
 					{transcript}
 				</p>
 			)}

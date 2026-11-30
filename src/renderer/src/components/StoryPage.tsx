@@ -184,6 +184,8 @@ export function StoryPage() {
 						<Button size="sm" disabled={telling || offline || lineCount === 0} onClick={() => void tell()} title={offline ? t("Start the voice engine first") : lineCount === 0 ? t("Write a line first") : undefined}>
 							{telling ? <Loader2 className="animate-spin" /> : <Sparkles />} {telling ? t("Working…") : t("Generate story")}
 						</Button>
+						{/* Why it's greyed out, said next to it (not only in a tooltip). */}
+						{!telling && (offline || lineCount === 0) && <span className="text-xs text-muted-foreground">{offline ? t("Start the voice engine first") : t("Write a line first")}</span>}
 					</>
 				}
 			>

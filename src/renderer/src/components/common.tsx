@@ -1,5 +1,5 @@
 import { keyLabel } from "@/lib/platform";
-import type { ComponentProps, ReactNode } from "react";
+import type { CSSProperties, ComponentProps, ReactNode } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -150,8 +150,8 @@ export function ChoiceTiles<T extends string>({ value, options, onChange, label,
 }
 
 /** Kroma's dropdown: the searchable select (SearchSelect.tsx); lists longer than 8 get a search box. */
-export function AppSelect<T extends string>({ value, options, onChange, label, className, searchable, placeholder }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; className?: string; searchable?: boolean; placeholder?: string }) {
-	return <SearchSelect value={value} options={options} onChange={onChange} label={label} className={className} searchable={searchable} placeholder={placeholder} />;
+export function AppSelect<T extends string>({ value, options, onChange, label, className, searchable, placeholder, labelStyle }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; className?: string; searchable?: boolean; placeholder?: string; labelStyle?: (value: T) => CSSProperties | undefined }) {
+	return <SearchSelect value={value} options={options} onChange={onChange} label={label} className={className} searchable={searchable} placeholder={placeholder} labelStyle={labelStyle} />;
 }
 
 export function SliderField({ label, value, min, max, step, format, onChange, onStart }: { label: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void; onStart?: () => void }) {

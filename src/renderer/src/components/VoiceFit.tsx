@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Gauge, SmilePlus, Sparkles, Wand2 } from "lucide-react";
+import { ChevronRight, Gauge, SmilePlus, Sparkles, Wand2 } from "lucide-react";
 import { EMOTIONS, FAST_TEMPO, emotionInfo, formatTempo, speedLevel } from "@shared/voicefit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { findLineEmotions, fixLongLines, lineSpeeds, setEmotion } from "@/lib/voicefit";
 import { useEditor } from "@/state/store";
-import { Card, Row, Section, TaskProgress, useBusy } from "./common";
+import { Card, Row, TaskProgress, useBusy } from "./common";
 import { t } from "@shared/i18n";
 
 /** How a line is said: a small chip on the line that opens the emotions (and a box for any other). */
@@ -125,8 +125,17 @@ export function VoiceFitSection() {
 	const voicedLong = long.filter((l) => !l.estimated).length;
 	const fastest = Math.max(...speeds.filter((l) => !l.estimated).map((l) => l.tempo), 1);
 	const withEmotion = cues.filter((c) => c.emotion && c.text.trim()).length;
+	// Folded away until wanted (it stays open while it's working); its heading says if something needs attention.
+	const summary = long.length ? (long.length === 1 ? t("1 line too fast") : t("{n} lines too fast", { n: long.length })) : t("Every line fits its time");
 	return (
-		<Section title={t("Timing and emotion")} hint={t("Lines too long for their time are sped up. Shorten them so they sound natural, and choose how each line is said.")}>
+		<details className="group px-4 py-3" open={busy || undefined}>
+			<summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-0.5 py-1 text-[13px] font-semibold select-none [&::-webkit-details-marker]:hidden">
+				<ChevronRight className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
+				{t("Fine-tune: timing and emotion")}
+				<span className={`ml-auto text-[11px] font-normal ${long.length ? "text-warning" : "text-muted-foreground"}`}>{summary}</span>
+			</summary>
+			<div className="space-y-3 pt-2">
+			<p className="text-xs leading-relaxed text-muted-foreground">{t("Lines too long for their time are sped up. Shorten them so they sound natural, and choose how each line is said.")}</p>
 			<Card>
 				<Row
 					stack
@@ -144,7 +153,7 @@ export function VoiceFitSection() {
 						<div className="space-y-2">
 							{fastest > 1.005 && <p className="text-xs text-muted-foreground">{t("Fastest voiced line: {speed}", { speed: formatTempo(fastest) })}</p>}
 							<Button variant="outline" size="sm" className="h-auto min-h-control w-full whitespace-normal py-1.5 leading-snug" disabled={!long.length || busy} onClick={() => void fixLongLines()}>
-								<Wand2 /> {long.length ? t("Fix {n} long lines", { n: long.length }) : t("Fix long lines")}
+								<Wand2 /> {long.length === 1 ? t("Fix 1 long line") : long.length ? t("Fix {n} long lines", { n: long.length }) : t("Fix long lines")}
 							</Button>
 						</div>
 					}
@@ -165,6 +174,7 @@ export function VoiceFitSection() {
 				/>
 			</Card>
 			<TaskProgress prefix="voicefit" />
-		</Section>
+			</div>
+		</details>
 	);
 }

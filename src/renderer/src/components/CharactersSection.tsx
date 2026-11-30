@@ -24,38 +24,18 @@ export function CharactersSection({ clones, sample }: { clones: KvsVoice[]; samp
 			title={t("Characters")}
 			hint={
 				cast.length
-					? t("Each character speaks with their own voice: pick it here. To change who says a line, click the coloured name on that line in the subtitles.")
-					: t("A video with 3 people talking can have 3 voices. List the characters, pick a voice for each, and each line is spoken by its character.")
+					? t("Each character speaks with their own voice. To change who says a line, click the coloured name on that line in the subtitles.")
+					: t("Optional: a different voice for each person who speaks.")
 			}
 		>
-			{cast.length === 0 && hasLines && (
-				<div className="rounded-lg border border-dashed p-3">
-					<p className="mb-2 text-[11px] text-muted-foreground">{t("For example:")}</p>
-					<div className="space-y-1.5 opacity-70" aria-hidden>
-						{[
-							["Narrator", "Narrator (deep male)"],
-							["Hero", "Young man (hero)"],
-							["Mother", "Mother (caring)"],
-						].map(([who, voice], i) => (
-							<div key={who} className="flex items-center gap-2 text-xs">
-								<span className="size-2.5 shrink-0 rounded-full" style={{ background: castColor(i) }} />
-								<span className="w-16 truncate font-medium">{t(who)}</span>
-								<span className="text-muted-foreground">→</span>
-								<span className="truncate rounded-md border bg-background px-2 py-0.5">{voice}</span>
-							</div>
-						))}
-					</div>
-				</div>
-			)}
 			<div className="grid grid-cols-1 gap-1.5 @[17rem]:grid-cols-2">
-				<Button variant={cast.length ? "outline" : "default"} disabled={!hasLines || busy} onClick={() => void findCharacters()}>
+				<Button variant="outline" size="sm" disabled={!hasLines || busy} onClick={() => void findCharacters()}>
 					{busy ? <Loader2 className="animate-spin" /> : <Users />} {cast.length ? t("Find again") : t("Find characters")}
 				</Button>
-				<Button variant="outline" disabled={!hasLines || busy} onClick={() => addCharacter()}>
+				<Button variant="outline" size="sm" disabled={!hasLines || busy} onClick={() => addCharacter()}>
 					<Plus /> {t("Add manually")}
 				</Button>
 			</div>
-			{cast.length === 0 && hasLines && <p className="text-xs text-muted-foreground">{t(`"Find characters" reads the dialogue (about 20 s) and suggests a voice for each person; you can change everything after.`)}</p>}
 			<TaskProgress prefix="characters" />
 			{!hasLines && <p className="text-xs text-muted-foreground">{t("Make the subtitles first.")}</p>}
 			{cast.length > 0 && (
@@ -81,7 +61,7 @@ export function CharactersSection({ clones, sample }: { clones: KvsVoice[]; samp
 							{m.description && <p className="pl-[18px] text-[11px] leading-snug text-muted-foreground">{m.description}</p>}
 							{count(m.name) === 0 && <p className="pl-[18px] text-[11px] leading-snug text-warning">{t("No lines yet: click the coloured name on a line in the subtitles and choose {name}.", { name: m.name })}</p>}
 							<div className="flex items-center gap-1 pl-[18px]">
-								<VoiceSelect value={m.voice} clones={clones} onChange={(v) => setCharacterVoice(m.name, v)} label={t("Voice for {name}", { name: m.name })} />
+								<VoiceSelect value={m.voice} clones={clones} onChange={(v) => setCharacterVoice(m.name, v)} label={t("Voice for {name}", { name: m.name })} preview={sample} />
 								{sample(m.voice)}
 							</div>
 						</div>
@@ -93,9 +73,9 @@ export function CharactersSection({ clones, sample }: { clones: KvsVoice[]; samp
 	);
 }
 
-export function VoiceSelect({ value, clones, onChange, label }: { value: string; clones: KvsVoice[]; onChange: (v: string) => void; label: string }) {
+export function VoiceSelect({ value, clones, onChange, label, preview }: { value: string; clones: KvsVoice[]; onChange: (v: string) => void; label: string; preview?: (voice: string) => React.ReactNode }) {
 	const lang = languageOf(useEditor((s) => s.project.language));
-	return <SearchSelect label={label} value={value} onChange={onChange} options={voiceChoices(clones, lang)} searchPlaceholder={t("Find a voice (king, girl, narrator…)")} className="min-w-0 flex-1" />;
+	return <SearchSelect label={label} value={value} onChange={onChange} options={voiceChoices(clones, lang)} searchPlaceholder={t("Find a voice (king, girl, narrator…)")} className="min-w-0 flex-1" trailing={preview} />;
 }
 
 /** Every voice to pick from, grouped: your cloned voices, the preset groups (with what each sounds like), instant voices. */
