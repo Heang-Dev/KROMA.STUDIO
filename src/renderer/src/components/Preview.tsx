@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { ASPECT_SIZE } from "@shared/types";
 import { planVoice } from "@shared/voice";
-import { voiceCues, voiceSettings } from "@/lib/actions";
+import { speechTimes, voiceCues, voiceSettings } from "@/lib/actions";
 import { captionWords, drawCue, ensureFonts } from "@/lib/subtitleRender";
 import { motionAt, wordShares } from "@shared/captionMotion";
 import { type PlacedClip, cueAt, formatTime, placeClips, totalDuration } from "@/lib/timeline";
@@ -191,7 +191,11 @@ function SubtitleCanvas({ width, height }: { width: number; height: number }) {
 	// An animated caption changes while it's on screen: work out the moment (rounded, so it redraws only when it shows).
 	const output = ASPECT_SIZE[aspect];
 	const shares = useMemo(() => (cue && style.animation && style.animation !== "none" ? wordShares(captionWords(cue, style, output)) : []), [cue, style, output]);
-	const motion = cue ? motionAt(style.animation, shares, cue.end - cue.start, time - cue.start) : undefined;
+	// With a voice-over, the words follow the voice line itself (when it starts, how fast it plays, when it ends).
+	const project = useEditor((s) => s.project);
+	const speech = useMemo(() => (style.animation && style.animation !== "none" ? speechTimes(project) : new Map<string, { start: number; end: number }>()), [project, style.animation]);
+	const said = cue ? speech.get(cue.id) : undefined;
+	const motion = cue ? motionAt(style.animation, shares, cue.end - cue.start, time - cue.start, said && { start: said.start - cue.start, end: said.end - cue.start }) : undefined;
 	const motionKey = motion ? `${motion.word ?? ""}:${motion.enter === undefined ? "" : Math.round(motion.enter * 20)}` : "";
 
 	useEffect(() => {

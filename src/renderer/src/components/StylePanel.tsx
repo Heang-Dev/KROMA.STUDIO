@@ -46,7 +46,7 @@ export function StylePanel() {
 				<Card>
 					<Row stack label={t("Preset")} control={<PresetGrid style={style} onPick={(v) => setStyle(lookOf(v))} onPickMine={(mine) => setStyle({ ...mine, showSource: style.showSource })} />} />
 					<Row stack label={t("Animation")} description={t("How each line comes in, or follows the voice word by word.")} control={<AppSelect label={t("Animation")} value={style.animation ?? "none"} options={CAPTION_ANIMATIONS.map((a) => ({ ...a, label: t(a.label), description: t(a.description) }))} onChange={(animation) => setStyle({ animation })} />} />
-					{style.animation === "words" && <Row label={t("Spoken word colour")} control={<ColorSwatch label={t("Spoken word colour")} value={style.highlightColor || "#ffe14d"} onChange={(v) => setStyle({ highlightColor: v })} />} />}
+					{(style.animation === "words" || style.animation === "karaoke") && <Row label={t("Spoken word colour")} control={<ColorSwatch label={t("Spoken word colour")} value={style.highlightColor || "#ffe14d"} onChange={(v) => setStyle({ highlightColor: v })} />} />}
 					<Row stack label={t("Font")} control={<AppSelect label={t("Font")} value={style.font ?? "kantumruy"} options={FONT_OPTIONS.map((f) => ({ ...f, description: t(f.description) }))} onChange={(font) => setStyle({ font })} />} />
 					<SliderField label={t("Size")} value={style.size} min={0.025} max={0.1} step={0.002} format={(v) => `${Math.round(v * 1000) / 10}%`} onStart={begin} onChange={(v) => setStyle({ size: v }, false)} />
 					<SliderField label={t("Position")} value={style.position} min={0.2} max={0.98} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onStart={begin} onChange={(v) => setStyle({ position: v }, false)} />

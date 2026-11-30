@@ -17,6 +17,8 @@ vi.mock("electron", () => ({
 		},
 	},
 }));
+// The file-based keys (Windows, Linux, and a Mac whose keychain can't be used); never the real keychain.
+vi.mock("./macKeys", () => ({ useMacKeychain: () => false, readMacKeys: () => null, writeMacKeys: () => undefined }));
 const { loadSettings, saveSettings, lockedKeys } = await import("./settings");
 const file = join(dir, "settings.json");
 const stored = () => JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
