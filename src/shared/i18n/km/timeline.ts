@@ -68,6 +68,19 @@ const km: Record<string, string> = {
 	"{n} lines are still mixed with another script. Fix them by typing in them.": "{n} ឃ្លានៅតែលាយអក្សរភាសាផ្សេង។ សូមកែពួកវាដោយវាយក្នុងពួកវា។",
 	"Translated the line again": "បានបកប្រែឃ្លានេះឡើងវិញ",
 	"Translated {n} lines again": "បានបកប្រែ {n} ឃ្លាឡើងវិញ",
+	// Speech that speech-to-text missed
+	"Listening again to {n} quiet stretches · {done}/{total}": "កំពុងស្តាប់ម្តងទៀត {n} ចន្លោះស្ងាត់ · {done}/{total}",
+	"Find missed lines (1 stretch without lines)": "រកឃ្លាដែលខកខាន (1 ចន្លោះគ្មានឃ្លា)",
+	"Find missed lines ({n} stretches without lines)": "រកឃ្លាដែលខកខាន ({n} ចន្លោះគ្មានឃ្លា)",
+	"There are no long stretches without lines.": "គ្មានចន្លោះវែងដែលគ្មានឃ្លាទេ។",
+	"Find missed lines": "រកឃ្លាដែលខកខាន",
+	"Couldn't listen to the gaps": "មិនអាចស្តាប់ចន្លោះទាំងនោះបានទេ",
+	"No missed speech in the {n} stretches without lines.": "គ្មានការនិយាយដែលខកខានក្នុង {n} ចន្លោះដែលគ្មានឃ្លាទេ។",
+	"Found 1 missed line": "រកឃើញ 1 ឃ្លាដែលខកខាន",
+	"Found {n} missed lines": "រកឃើញ {n} ឃ្លាដែលខកខាន",
+	"Translating them now.": "កំពុងបកប្រែពួកវាឥឡូវនេះ។",
+	"The site's subtitles skipped some speech: 1 more line was found.": "អក្សររត់របស់គេហទំព័របានរំលងការនិយាយខ្លះ៖ រកឃើញ 1 ឃ្លាទៀត។",
+	"The site's subtitles skipped some speech: {n} more lines were found.": "អក្សររត់របស់គេហទំព័របានរំលងការនិយាយខ្លះ៖ រកឃើញ {n} ឃ្លាទៀត។",
 };
 
 export default km;

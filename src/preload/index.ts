@@ -39,6 +39,8 @@ const api = {
 	download: (taskId: string, url: string): Promise<DownloadResult> => ipcRenderer.invoke("task:download", taskId, url),
 	transcribe: (taskId: string, path: string, duration: number, language: string): Promise<{ cues: SourceCue[]; note?: string }> =>
 		ipcRenderer.invoke("task:transcribe", taskId, path, duration, language),
+	transcribeGaps: (taskId: string, path: string, duration: number, gaps: { start: number; end: number }[], language: string): Promise<SourceCue[]> =>
+		ipcRenderer.invoke("task:transcribeGaps", taskId, path, duration, gaps, language),
 	/** `projectPath`: its folder's series glossary is used. */
 	translate: (taskId: string, lines: { id: string; text: string; seconds?: number }[], notes: string, language?: string, projectPath?: string | null): Promise<{ translations: Record<string, string>; fallback: number }> =>
 		ipcRenderer.invoke("task:translate", taskId, lines, notes, language, projectPath),

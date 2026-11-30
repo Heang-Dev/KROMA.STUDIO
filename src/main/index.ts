@@ -21,7 +21,7 @@ import { resolveUiLanguage, setUiLanguage, t, uiLanguage } from "@shared/i18n";
 import { loadMyStyles, saveMyStyles } from "./styles";
 import { findTool, installHint } from "./tools";
 import { mediaPath } from "@shared/media";
-import { transcribe } from "./transcribe";
+import { transcribe, transcribeGaps } from "./transcribe";
 import { cloneVoice, deleteKvsVoice, kvsSamplePath, kvsStatus, listKvsVoices, makePresetVoice, presetVoice, saveRecording, speakWithKvs } from "./kvs";
 import { removeVoices, type SeparationQuality } from "./separate";
 import { deleteStory, listStories, readStory, tellStory } from "./story";
@@ -370,6 +370,9 @@ function registerIpc(): void {
 	ipcMain.handle("mic:settings", () => shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"));
 	ipcMain.handle("task:transcribe", (_e, taskId: string, path: string, duration: number, language: string) =>
 		task(taskId, (p, s) => transcribe(path, duration, language, loadSettings(), p, s)),
+	);
+	ipcMain.handle("task:transcribeGaps", (_e, taskId: string, path: string, duration: number, gaps: { start: number; end: number }[], language: string) =>
+		task(taskId, (p, s) => transcribeGaps(path, duration, gaps, language, loadSettings(), p, s)),
 	);
 	ipcMain.handle("task:translate", (_e, taskId: string, lines: TranslateLine[], notes: string, language?: string, projectPath?: string | null) =>
 		task(taskId, async (p, s, partial) => {

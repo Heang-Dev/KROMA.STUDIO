@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, AudioLines, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import type { Cue, MediaItem, MediaVisuals, Project } from "@shared/types";
 import { planVoice } from "@shared/voice";
 import { type PlacedClip, deleteClip, formatTime, moveClip, placeClips, rulerLabel, rulerScale, splitAt, totalDuration, trimClip } from "@/lib/timeline";
 import { MIN_CUE, readableZoom, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, sortCues, splitCue, type CueIssue } from "@/lib/cueEdit";
-import { importFiles, isCurrent, translateCues, voiceCues, voiceSettings } from "@/lib/actions";
+import { findMissedLines, importFiles, isCurrent, missedSpeechGaps, translateCues, voiceCues, voiceSettings } from "@/lib/actions";
 import { hasWrongScript, languageOf } from "@shared/languages";
 import { castColor } from "@/lib/cast";
 import { cn } from "@/lib/utils";
@@ -522,8 +522,10 @@ export function Timeline() {
 /** The ⋯ menu: what the timeline shows, the selected line's actions, and clearing. */
 function TimelineMenu({ selectedCue, mixed, voiceOn, hasCues, hasClips, hasVoices }: { selectedCue: string | null; mixed: string[]; voiceOn: boolean; hasCues: boolean; hasClips: boolean; hasVoices: boolean }) {
 	const view = useTimelineView();
+	// Stretches of the video with no lines (worked out when the menu opens).
+	const [gaps, setGaps] = useState(0);
 	return (
-		<DropdownMenu>
+		<DropdownMenu onOpenChange={(open) => open && setGaps(hasCues ? (missedSpeechGaps()?.gaps.length ?? 0) : 0)}>
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<DropdownMenuTrigger asChild>
@@ -553,12 +555,19 @@ function TimelineMenu({ selectedCue, mixed, voiceOn, hasCues, hasClips, hasVoice
 					</>
 				)}
 				<DropdownMenuSeparator />
-				{mixed.length > 0 && (
+				{(mixed.length > 0 || gaps > 0) && (
 					<>
 						<DropdownMenuLabel className="text-xs text-muted-foreground">{t("Fix")}</DropdownMenuLabel>
-						<DropdownMenuItem onSelect={() => void translateCues(false, mixed)}>
-							<Languages /> {mixed.length === 1 ? t("Re-translate 1 mixed line") : t("Re-translate {n} mixed lines", { n: mixed.length })}
-						</DropdownMenuItem>
+						{gaps > 0 && (
+							<DropdownMenuItem onSelect={() => void findMissedLines()}>
+								<AudioLines /> {gaps === 1 ? t("Find missed lines (1 stretch without lines)") : t("Find missed lines ({n} stretches without lines)", { n: gaps })}
+							</DropdownMenuItem>
+						)}
+						{mixed.length > 0 && (
+							<DropdownMenuItem onSelect={() => void translateCues(false, mixed)}>
+								<Languages /> {mixed.length === 1 ? t("Re-translate 1 mixed line") : t("Re-translate {n} mixed lines", { n: mixed.length })}
+							</DropdownMenuItem>
+						)}
 						<DropdownMenuSeparator />
 					</>
 				)}
