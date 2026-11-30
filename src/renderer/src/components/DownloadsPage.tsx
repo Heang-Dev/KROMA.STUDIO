@@ -651,9 +651,11 @@ function QueueRow({ item, picked, onPick }: { item: DownloadItem; picked: boolea
 			<StatusIcon status={item.status} />
 			{item.index > 0 && <span className="w-7 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{item.index}</span>}
 			<div className="min-w-0 flex-1 space-y-1">
-				<p className={cn("truncate text-[13px]", item.untitled && "text-muted-foreground")} title={item.title}>
-					{item.title}
+				{/* The translated title first (with the original under it), once it's in. */}
+				<p lang={item.titleTranslated ? "km" : undefined} className={cn("truncate text-[13px]", item.untitled && "text-muted-foreground")} title={item.titleTranslated ? `${item.titleTranslated}\n${item.title}` : item.title}>
+					{item.titleTranslated || item.title}
 				</p>
+				{item.titleTranslated && <p className="-mt-0.5 truncate text-[11px] text-muted-foreground">{item.title}</p>}
 				{item.status === "downloading" && <ProgressBar value={item.progress} />}
 				<p className={cn("truncate text-[11px] tabular-nums", item.status === "failed" ? "text-destructive" : "text-muted-foreground")} title={detail}>
 					{detail}

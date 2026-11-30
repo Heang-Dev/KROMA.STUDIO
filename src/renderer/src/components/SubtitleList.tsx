@@ -50,11 +50,15 @@ export function SubtitleList() {
 		return q ? cues.filter((c) => c.text.toLowerCase().includes(q) || c.source.toLowerCase().includes(q)) : cues;
 	}, [cues, query]);
 
-	// Keep the playing line in view.
+	// While playing, the list glides to keep the line being said in the middle (unless you've just scrolled it yourself).
+	const touched = useRef(0);
 	useEffect(() => {
-		if (!playing || active < 0) return;
-		const el = listRef.current?.querySelector<HTMLElement>(`[data-cue="${cues[active]?.id}"]`);
-		el?.scrollIntoView({ block: "nearest" });
+		if (!playing || active < 0 || Date.now() - touched.current < 2500) return;
+		const list = listRef.current;
+		const el = list?.querySelector<HTMLElement>(`[data-cue="${cues[active]?.id}"]`);
+		if (!list || !el) return;
+		const target = el.offsetTop - list.clientHeight / 2 + el.clientHeight / 2;
+		list.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
 	}, [active, playing, cues]);
 
 	// Selecting a cue on the timeline scrolls it into view here.
@@ -107,7 +111,7 @@ export function SubtitleList() {
 					</Button>
 				</div>
 			)}
-			<div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+			<div ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto" onWheel={() => (touched.current = Date.now())}>
 				{visible.map((cue) => (
 					<CueRow key={cue.id} cue={cue} cast={cast} active={cues[active]?.id === cue.id} selected={selectedId === cue.id} tempo={speeds[cue.id]} acts={acting.has(cue.id)} mixed={mixed.has(cue.id)} />
 				))}
@@ -159,7 +163,8 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts =
 	return (
 		<div
 			data-cue={cue.id}
-			className={`cue-row group border-b border-border/60 px-4 py-2.5 ${active ? "bg-primary/5" : ""} ${selected ? "shadow-[inset_3px_0_0_var(--primary)]" : ""}`}
+			className={`cue-row group border-b border-border/60 px-4 py-2.5 transition-colors duration-300 ${active ? "bg-primary/12 shadow-[inset_3px_0_0_var(--primary)]" : ""} ${selected && !active ? "shadow-[inset_3px_0_0_color-mix(in_oklab,var(--primary)_50%,transparent)]" : ""}`}
+			aria-current={active ? "true" : undefined}
 		>
 			<div className="mb-1 flex items-center gap-2">
 				<button type="button" className="font-mono text-[11px] tabular-nums text-muted-foreground hover:text-primary" onClick={focus}>

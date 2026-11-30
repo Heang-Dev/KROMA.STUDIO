@@ -13,6 +13,9 @@ import { t } from "@shared/i18n";
 
 export function MediaPanel() {
 	const media = useEditor((s) => s.project.media);
+	const translatedTitle = useEditor((s) => s.project.titleTranslated);
+	// The video the project is about (its first clip): the translated title belongs to it.
+	const titled = useEditor((s) => s.project.clips[0]?.mediaId ?? s.project.media[0]?.id);
 	const [url, setUrl] = useState("");
 	const downloading = useBusy("download");
 	const shareTitle = extractShareTitle(url);
@@ -69,9 +72,19 @@ export function MediaPanel() {
 										<Film className="size-4" />
 									</span>
 									<div className="min-w-0 flex-1">
-										<p className="truncate text-[13px]" title={m.name}>
-											{m.name}
-										</p>
+										{/* The project's video: its translated title too (with the original under it). */}
+										{titled === m.id && translatedTitle ? (
+											<>
+												<p lang="km" className="truncate text-[13px]" title={`${translatedTitle}\n${m.name}`}>
+													{translatedTitle}
+												</p>
+												<p className="truncate text-[11px] text-muted-foreground">{m.name}</p>
+											</>
+										) : (
+											<p className="truncate text-[13px]" title={m.name}>
+												{m.name}
+											</p>
+										)}
 										<p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
 											<span className="tabular-nums">{formatTime(m.duration)}</span>· {m.width}×{m.height}
 											{subs.length > 0 && (

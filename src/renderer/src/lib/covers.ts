@@ -38,7 +38,7 @@ export function coverEpisode(p: Project, projectPath: string | null): number | n
 export function coverWords(p: Project, projectPath: string | null): { label: string; title: string } {
 	const s = coverSettingsOf(p);
 	const n = coverEpisode(p, projectPath);
-	return { label: n === null ? "" : episodeLabel(n, s.label, s.customWord), title: s.title?.trim() || defaultCoverTitle(projectPath, p.name) };
+	return { label: n === null ? "" : episodeLabel(n, s.label, s.customWord), title: s.title?.trim() || defaultCoverTitle(projectPath, p.titleTranslated || p.name) };
 }
 
 export function setCover(patch: Partial<CoverSettings>, history = true): void {

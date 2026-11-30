@@ -554,6 +554,17 @@ const km: Record<string, string> = {
 	"Mute (M)": "បិទសំឡេង (M)",
 	"Format changed to {format}": "បានប្តូរទម្រង់ទៅ {format}",
 	"Changed what happens when the video doesn't fit": "បានប្តូរអ្វីដែលកើតឡើងពេលវីដេអូមិនត្រូវទំហំ",
+	// Covers and titles
+	"Couldn't translate the title. Check the translator in Settings.": "មិនអាចបកប្រែចំណងជើងបានទេ។ សូមពិនិត្យអ្នកបកប្រែក្នុង Settings។",
+	"Or drag to choose the frame": "ឬអូសដើម្បីជ្រើសរូបភាព",
+	"Cover frame": "រូបភាពគម្រប",
+	"Subtitles burned into the video show on the cover too.": "អក្សររត់ដែលដិតជាប់ក្នុងវីដេអូ ក៏បង្ហាញលើគម្របដែរ។",
+	"(on the video too)": "(លើវីដេអូផងដែរ)",
+	"Translate the title": "បកប្រែចំណងជើង",
+	Titles: "ចំណងជើង",
+	"Video titles in another language, translated for you.": "ចំណងជើងវីដេអូជាភាសាផ្សេង ត្រូវបានបកប្រែឱ្យអ្នក។",
+	"Translate video titles": "បកប្រែចំណងជើងវីដេអូ",
+	"Chinese (and other) titles get a Khmer translation, shown with the original: in the Download Center, the media list and on covers. Uses your translator.": "ចំណងជើងចិន (និងភាសាផ្សេងទៀត) ទទួលបានការបកប្រែជាខ្មែរ បង្ហាញជាមួយចំណងជើងដើម៖ ក្នុង Download Center បញ្ជីមេឌៀ និងលើគម្រប។ ប្រើអ្នកបកប្រែរបស់អ្នក។",
 };
 
 export default km;

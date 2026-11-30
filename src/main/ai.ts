@@ -159,6 +159,17 @@ export async function translateToKhmer(
 	return repairing ? result : repairScript(result, lines, notes, settings, onProgress, signal, lang, glossary, onLines);
 }
 
+/**
+ * Video titles in another language: one short line each (names kept, a catchy title rather than word for word).
+ * Returns them in order; a title that couldn't be done comes back empty.
+ */
+export async function translateTitles(titles: string[], languageCode: string, settings: Settings, signal?: AbortSignal): Promise<string[]> {
+	const lines = titles.map((text, i) => ({ id: String(i), text: text.replace(/https?:\/\/\S+/g, "").trim() }));
+	const note = "These are titles of videos (drama, cartoon or show episodes). Translate each as a short, natural title; keep names, episode numbers and brackets like 【】 or 《》 as titles.";
+	const done = await translateToKhmer(lines.filter((l) => l.text), note, settings, () => undefined, signal, languageCode);
+	return lines.map((l) => done[l.id]?.trim() ?? "");
+}
+
 /** Lines that came back with letters of another script (a Thai word in Khmer, Chinese left as is) get one more try. */
 async function repairScript(
 	result: Record<string, string>,
