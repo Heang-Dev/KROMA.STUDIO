@@ -4,6 +4,17 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.6.0 — 2026-11-30
+
+Easier to use: one voice picker you can listen to, shorter panels, and previews before you choose.
+
+- **One voice picker, with ▶ on every voice.** In **Voice**, the long list of voices is now a single searchable **Voice** picker: your cloned voices, the designed voices by group, and the instant voices. Every voice in it has ▶ to hear it before you choose (a designed voice without a sample shows the button that makes one). **Browse all voices →** opens the **Voices** page; **Clone a voice** is right there too.
+- **The voice-over switch is at the top.** The voice-over turns on and off from the switch in its heading. **Mix** only shows while it's on, **Characters** is one short line until you use it, and **Timing and emotion** is folded into **Fine-tune**, with its heading saying when lines run too fast.
+- **Style, most-used first.** **Size**, **Position** and **Bilingual** come first, then six presets with **More styles** for the rest. **Animation** plays a live preview of the chosen motion on a sample line, and **Font** lists each font written in its own lettering with a Khmer sample. Outline, shadow and colours are folded into **Fine-tune the look**, and **Format** moved below.
+- **Every panel opens at its top.** Switching panels no longer leaves you halfway down.
+- **Cleaner pages.** The editing steps and **Export** show only in the editor. The **Voices** page has chips to jump to a voice group, smaller cards, and no row of greyed-out buttons when the voice engine is off. Once a video has subtitles, **Translate**'s main button becomes **Redo … subtitles…**, so you don't redo them by accident. Each **Tone** in **Recap narration** shows a sample line.
+- **Greyed-out buttons say why.** **Post**, **Generate story** and **Download** say what's missing next to them.
+
 ## 0.5.6 — 2026-11-30
 
 Fixes from a full check of the app: your keys are safe, characters stay put, and nothing you do gets lost.
