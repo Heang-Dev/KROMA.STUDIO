@@ -365,6 +365,8 @@ function useShortcuts(): void {
 		const onKey = (e: KeyboardEvent) => {
 			const s = useEditor.getState();
 			const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLElement && e.target.isContentEditable);
+			// A focused slider or menu uses the arrow keys itself (zoom, volume…): they don't also move the playhead.
+			const ownKeys = e.defaultPrevented || (e.target instanceof HTMLElement && Boolean(e.target.closest('[role="slider"], [role="menu"], [role="listbox"], [role="tablist"], [role="radiogroup"]')));
 			const mod = e.metaKey || e.ctrlKey;
 			if (mod && e.key === ",") {
 				e.preventDefault();
@@ -378,7 +380,7 @@ function useShortcuts(): void {
 			} else if (mod && e.key.toLowerCase() === "o") {
 				e.preventDefault();
 				void openProject();
-			} else if (typing || s.locked || s.view.name !== "editor" || document.querySelector('[role="dialog"], [role="menu"]')) {
+			} else if (typing || ownKeys || s.locked || s.view.name !== "editor" || document.querySelector('[role="dialog"], [role="menu"]')) {
 				return;
 			} else if (mod && e.key.toLowerCase() === "z") {
 				e.preventDefault();

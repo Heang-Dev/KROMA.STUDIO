@@ -79,3 +79,18 @@ describe("timeline subtitle edits", () => {
 		expect(neighbourCue(lines, 1, -1)).toBeNull();
 	});
 });
+
+describe("dragging while lines fill in", async () => {
+	const { keepWhatArrived } = await import("@/components/Timeline");
+	it("moves the line but keeps text that arrived during the drag", () => {
+		const base = { clips: [{ id: "k", mediaId: "m", in: 0, out: 10 }], cues: [cue("a", 0, 1, ""), cue("b", 2, 3, "")] } as never as Parameters<typeof keepWhatArrived>[0];
+		const dragged = { ...base, cues: [{ ...base.cues[0], start: 0.5, end: 1.5 }, base.cues[1]] };
+		const current = { ...base, cues: [{ ...base.cues[0], text: "សួស្តី" }, { ...base.cues[1], text: "អរគុណ" }, cue("c", 5, 6, "ថ្មី")] };
+		const out = keepWhatArrived(base, dragged, current);
+		expect(out.cues.map((c) => [c.id, c.start, c.text])).toEqual([
+			["a", 0.5, "សួស្តី"],
+			["b", 2, "អរគុណ"],
+			["c", 5, "ថ្មី"],
+		]);
+	});
+});

@@ -315,7 +315,9 @@ async function download(item: DownloadItem): Promise<void> {
 	} catch (err) {
 		const raw = err instanceof Error ? err.message : String(err);
 		if (controller.signal.aborted) {
-			if (state.items.some((i) => i.id === item.id)) patch(item.id, { status: "cancelled", progress: 0, message: undefined, speed: undefined, secondsLeft: undefined });
+			// Cancelled: unless it was meanwhile put back to waiting (Retry pressed right away, or Kroma quitting so it
+			// resumes next time), which stays.
+			if (state.items.find((i) => i.id === item.id)?.status === "downloading") patch(item.id, { status: "cancelled", progress: 0, message: undefined, speed: undefined, secondsLeft: undefined });
 		} else {
 			patch(item.id, { status: "failed", progress: 0, error: downloadErrorMessage(raw), message: undefined, speed: undefined, secondsLeft: undefined });
 			finished(false, item.title, undefined, downloadErrorMessage(raw));

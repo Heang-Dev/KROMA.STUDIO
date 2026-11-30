@@ -43,6 +43,7 @@ Rules:
 - Use the dialogue to tell speakers apart: questions and answers, names and titles people call each other, how they speak. When you can't tell, give the line to whoever was most likely speaking around it; don't make up extra characters.
 - Describe each character (not the voice) in a few words: gender, age (child, young adult, adult, old) and role, e.g. "old man, the grandfather".
 - Choose a voice for each character from the voice list by its id: match gender and age first, then the mood. Never give a child's voice to an adult or an adult's voice to a child: an adult with no exact match gets the closest adult voice of the same gender. Different characters should get different voices when the list allows.
+- Lines marked "(said by X)" are certain: X said them. Use them to learn how each character speaks.
 - Return every numbered line with its speaker.`;
 
 const ResultSchema = z.object({
@@ -68,6 +69,10 @@ export async function findCharacters(
 	settings: Settings,
 	onProgress: (progress: number, message: string) => void,
 	signal?: AbortSignal,
+	/** Characters the project already has: their names are reused (running it again doesn't rename everyone). */
+	existing: FoundCharacter[] = [],
+	/** Lines whose speaker was chosen by hand (line id → name): kept, and shown to it as certain. */
+	fixed: Record<string, string> = {},
 ): Promise<CharactersResult> {
 	// Claude when it's the chosen translator (and has a key), otherwise Gemini; Google Translate can't do this.
 	const useClaude = settings.translateProvider === "claude" ? Boolean(settings.anthropicKey) : !settings.geminiKey && Boolean(settings.anthropicKey);
@@ -76,7 +81,9 @@ export async function findCharacters(
 	const anthropic = useClaude ? new Anthropic({ apiKey: settings.anthropicKey, maxRetries: 4 }) : null;
 
 	const characters = new Map<string, FoundCharacter>();
-	const speakers: Record<string, string> = {};
+	const ids0 = new Set(voices.map((v) => v.id));
+	for (const c of existing) if (c.name.trim()) characters.set(c.name.trim(), { name: c.name.trim(), description: c.description, voice: ids0.has(c.voice) ? c.voice : (voices[0]?.id ?? c.voice) });
+	const speakers: Record<string, string> = { ...fixed };
 	const batches = Math.ceil(lines.length / BATCH);
 	const voiceList = voices.map((v) => `- ${v.id}: ${v.label}, ${v.description}`).join("\n");
 
@@ -87,9 +94,9 @@ export async function findCharacters(
 		const prompt = [
 			notes.trim() ? `Notes about this video:\n${notes.trim()}\n` : "",
 			`Voices to choose from:\n${voiceList}\n`,
-			known.length ? `Characters found earlier in the video (reuse these names and voices):\n${known.map((c) => `- ${c.name}: ${c.description} (voice ${c.voice})`).join("\n")}\n` : "",
+			known.length ? `Characters already known (use exactly these names and voices for them; add a new character only for a clearly different person):\n${known.map((c) => `- ${c.name}: ${c.description} (voice ${c.voice})`).join("\n")}\n` : "",
 			"Subtitles:",
-			...items.map((l, k) => `${k + 1}. [${clock(l.start)}] ${l.text}`),
+			...items.map((l, k) => `${k + 1}. [${clock(l.start)}] ${l.text}${fixed[l.id] ? ` (said by ${fixed[l.id]})` : ""}`),
 		]
 			.filter(Boolean)
 			.join("\n");
@@ -112,7 +119,8 @@ export async function findCharacters(
 			if (!response.parsed_output) throw new Error(t("Claude's answer was cut off. Try again."));
 			answer = response.parsed_output;
 		} else {
-			answer = await gemini<z.infer<typeof ResultSchema>>(settings, { system: SYSTEM, prompt, schema: GEMINI_SCHEMA, signal, onRetry: (reason) => onProgress(b / batches, reason) });
+			// Temperature 0: the same subtitles give the same answer every time.
+			answer = await gemini<z.infer<typeof ResultSchema>>(settings, { system: SYSTEM, prompt, schema: GEMINI_SCHEMA, temperature: 0, signal, onRetry: (reason) => onProgress(b / batches, reason) });
 		}
 
 		const ids = new Set(voices.map((v) => v.id));
@@ -124,7 +132,7 @@ export async function findCharacters(
 		for (const l of answer.lines ?? []) {
 			const item = items[l.n - 1];
 			const who = l.speaker?.trim();
-			if (!item || !who) continue;
+			if (!item || !who || fixed[item.id]) continue;
 			if (!characters.has(who)) characters.set(who, { name: who, description: "", voice: voices[characters.size % voices.length].id });
 			speakers[item.id] = who;
 		}

@@ -149,7 +149,8 @@ export async function translateToKhmer(
 		try {
 			Object.assign(result, await googleTranslate(forGoogle(missing), (_done, _total, translated) => onLines(translated), signal, lang.code));
 			fallbackCount.set(lines, missing.length);
-			return result;
+			// Gemini's lines still get their mixed-script check below.
+			return repairing ? result : repairScript(result, lines, notes, settings, onProgress, signal, lang, glossary, onLines);
 		} catch {
 			// fall through to the Gemini error below
 		}

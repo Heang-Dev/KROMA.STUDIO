@@ -983,12 +983,27 @@ function PostTexts({ path, platforms }: { path: string; platforms: PublishPlatfo
 	const [project, setProject] = useState<Project | null>(null);
 	const [error, setError] = useState(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// Post texts typed but not saved yet: saved on top of the project file as it is then (posting may have changed it
+	// meanwhile: its exports, what was published), never over it with the copy read when the row opened.
+	const unsaved = useRef<PlatformCaption[] | null>(null);
+	const save = () => {
+		clearTimeout(timer.current);
+		const posts = unsaved.current;
+		unsaved.current = null;
+		if (!posts) return;
+		void window.kroma
+			.readProject(path)
+			.then((latest) => window.kroma.saveProject({ ...latest, posts }, path))
+			.catch(() => undefined);
+	};
 	useEffect(() => {
 		void window.kroma
 			.readProject(path)
 			.then(setProject)
 			.catch(() => setError(true));
-		return () => clearTimeout(timer.current);
+		// Closing the row saves what was typed in the last moment.
+		return save;
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [path]);
 	if (error) return <p className="border-t px-3.5 py-2 text-xs text-destructive">{t("The project file was moved or deleted.")}</p>;
 	if (!project) return <p className="border-t px-3.5 py-2 text-xs text-muted-foreground">{t("Loading…")}</p>;
@@ -998,8 +1013,9 @@ function PostTexts({ path, platforms }: { path: string; platforms: PublishPlatfo
 	const change = (platform: PlatformCaption["platform"], patch: Partial<PlatformCaption>) => {
 		const next = { ...project, posts: posts.map((p) => (p.platform === platform ? { ...p, ...patch } : p)) };
 		setProject(next);
+		unsaved.current = next.posts ?? [];
 		clearTimeout(timer.current);
-		timer.current = setTimeout(() => void window.kroma.saveProject(next, path), 600);
+		timer.current = setTimeout(save, 600);
 	};
 	return (
 		<div className="grid grid-cols-1 gap-2 border-t p-3 md:grid-cols-3">

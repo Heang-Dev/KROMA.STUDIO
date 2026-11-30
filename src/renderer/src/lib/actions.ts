@@ -283,14 +283,15 @@ export async function autoKhmer(language: string): Promise<void> {
  * Exports the video; returns the file (null when cancelled or failed). `quiet` skips revealing it in Finder (posting).
  * `outPath` saves it there (batch) instead of a free name in the export folder.
  */
-export async function exportVideo(quality: ExportQuality, quiet = false, outPath?: string): Promise<string | null> {
+/** Exports the video; `aspect` exports another format without changing the project's own (posting needs both). */
+export async function exportVideo(quality: ExportQuality, quiet = false, outPath?: string, aspect?: Project["aspect"]): Promise<string | null> {
 	if (!state().project.clips.length) {
 		state().showToast(t("The timeline is empty."), "error");
 		return null;
 	}
 	// A voice-over made before voices were removed automatically: remove them now, so no original speech is heard.
 	if (voiceCues(state().project).length) await removeVoicesUnlessOff();
-	const { project } = state();
+	const project = aspect && aspect !== state().project.aspect ? { ...state().project, aspect } : state().project;
 	const target = outPath ?? (await window.kroma.saveVideoDialog(`${project.name} (${project.aspect.replace(":", "x")})`));
 	if (!target) return null;
 	const frame = ASPECT_SIZE[project.aspect];
@@ -340,7 +341,7 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 		});
 		},
 		// Posting exports quietly and notifies once it's posted.
-		{ kind: "export", done: false, failed: quiet ? t("Export for posting failed") : t("Export failed"), retry: quiet ? undefined : () => exportVideo(quality, quiet) },
+		{ kind: "export", done: false, failed: quiet ? t("Export for posting failed") : t("Export failed"), retry: quiet ? undefined : () => exportVideo(quality, quiet, undefined, aspect) },
 	);
 	if (!result) return null;
 	// Remember it (per format), so posting can reuse this file while nothing in the video changes.
@@ -354,20 +355,14 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 
 /**
  * The video in one format: the current export of that format when nothing changed since, else exported now (the
- * project's format is switched for the export and back after). Returns the file, or null.
+ * project's own format stays as it is). Returns the file, or null.
  */
 export async function exportFormat(format: PostFormat, quality: ExportQuality, outPath?: string): Promise<string | null> {
-	const original = state().project.aspect;
-	const as = (aspect: Project["aspect"]) => state().update((p) => (p.aspect === aspect ? p : { ...p, aspect }), false);
-	as(format);
-	try {
-		const now = state().project;
-		const ready = currentExport(now, format, videoFingerprint(now));
-		if (ready && (!outPath || ready === outPath) && (await window.kroma.fileExists(ready))) return ready;
-		return await exportVideo(quality, true, outPath);
-	} finally {
-		as(original);
-	}
+	// The project keeps its own format; the export is made in this one (the preview doesn't switch meanwhile).
+	const now = { ...state().project, aspect: format };
+	const ready = currentExport(now, format, videoFingerprint(now));
+	if (ready && (!outPath || ready === outPath) && (await window.kroma.fileExists(ready))) return ready;
+	return exportVideo(quality, true, outPath, format);
 }
 
 /** Changes whenever anything that ends up in the exported video changes (not the posts or notes). */
@@ -579,7 +574,9 @@ export async function makeVoiceOver(only?: string[]): Promise<boolean> {
 		voiced += Object.keys(result).length;
 		state().update((p) => {
 			const current = voiceSettings(p);
-			const stamped = Object.fromEntries(Object.entries(result).map(([id, line]) => [id, { ...line, voice: voiceKey(p, p.cues.find((c) => c.id === id)!) }]));
+			// A line deleted (or merged away) while its voice was being made is skipped, not a crash.
+			const byId = new Map(p.cues.map((c) => [c.id, c]));
+			const stamped = Object.fromEntries(Object.entries(result).flatMap(([id, line]) => (byId.has(id) ? [[id, { ...line, voice: voiceKey(p, byId.get(id)!) }]] : [])));
 			return { ...p, voice: { ...current, enabled: true, lines: { ...current.lines, ...stamped } } };
 		});
 	}
@@ -645,7 +642,11 @@ export async function findCharacters(): Promise<boolean> {
 	const all = castableVoices(project.language);
 	const kvs = isKvsVoice(voiceSettings(project).voice) && all.some((v) => isKvsVoice(v.id));
 	const voices = all.filter((v) => isKvsVoice(v.id) === kvs);
-	const result = await runTask(`characters-${Date.now()}`, "Find characters", (id) => window.kroma.findCharacters(id, lines, voices, project.context), {
+	// The characters already in the project: their names are reused, so running it again doesn't rename everyone.
+	const existing = (voiceSettings(project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice }));
+	// Lines whose speaker you chose by hand are told to it as known (and kept as they are).
+	const fixed = Object.fromEntries(project.cues.filter((c) => c.speakerByHand && c.speaker).map((c) => [c.id, c.speaker!]));
+	const result = await runTask(`characters-${Date.now()}`, "Find characters", (id) => window.kroma.findCharacters(id, lines, voices, project.context, existing, fixed), {
 		kind: "voices",
 		done: false,
 		failed: t("Couldn't find the characters"),
@@ -656,7 +657,15 @@ export async function findCharacters(): Promise<boolean> {
 		const current = voiceSettings(p);
 		// Keep voices the creator already chose for characters with the same name.
 		const cast = result.characters.map((c) => ({ ...c, voice: current.cast?.find((x) => x.name === c.name)?.voice ?? c.voice }));
-		return { ...p, cues: p.cues.map((c) => ({ ...c, speaker: result.speakers[c.id] ?? c.speaker })), voice: { ...current, cast } };
+		// Hand-picked speakers stay; their characters stay in the cast too.
+		const kept = new Set(p.cues.filter((c) => c.speakerByHand && c.speaker).map((c) => c.speaker!));
+		const castNames = new Set(cast.map((c) => c.name));
+		const keptCast = (current.cast ?? []).filter((c) => kept.has(c.name) && !castNames.has(c.name));
+		return {
+			...p,
+			cues: p.cues.map((c) => (c.speakerByHand && c.speaker ? c : { ...c, speaker: result.speakers[c.id] ?? c.speaker })),
+			voice: { ...current, cast: [...cast, ...keptCast] },
+		};
 	});
 	notify({ kind: "voices", tone: "success", title: result.characters.length === 1 ? t("Found 1 character") : t("Found {n} characters", { n: result.characters.length }), detail: t("Each has a voice. Change any voice in the list, or who says a line in the subtitles.") });
 	return true;
@@ -695,8 +704,9 @@ export function addCharacter(): string {
 	return name;
 }
 
+/** Who says a line, chosen by hand: Find characters won't change it afterwards. */
 export function setSpeaker(cueId: string, speaker: string | undefined): void {
-	updateVoicing((p) => ({ ...p, cues: p.cues.map((c) => (c.id === cueId ? { ...c, speaker } : c)) }));
+	updateVoicing((p) => ({ ...p, cues: p.cues.map((c) => (c.id === cueId ? { ...c, speaker, speakerByHand: true } : c)) }));
 }
 
 export function startNewProject(): void {

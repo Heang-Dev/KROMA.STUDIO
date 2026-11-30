@@ -23,12 +23,29 @@ export interface Selection {
 	id: string;
 }
 
+const sortedCues = (cues: Project["cues"]): Project["cues"] => [...cues].sort((a, b) => a.start - b.start);
+
+/** Same content: every top-level field is the same object, or an array of the same objects. */
+function sameProject(a: Project, b: Project): boolean {
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Project>;
+	for (const key of keys) {
+		const x = a[key];
+		const y = b[key];
+		if (x === y) continue;
+		if (Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((item, i) => item === y[i])) continue;
+		return false;
+	}
+	return true;
+}
+
 interface EditorState {
 	project: Project;
 	projectPath: string | null;
 	dirty: boolean;
 	past: Project[];
 	future: Project[];
+	/** The project when a continuous edit began (see checkpoint), until its first real change. */
+	pending: Project | null;
 
 	time: number;
 	/** Bumped on every user seek, so the player knows to jump (playback updates `time` without it). */
@@ -88,6 +105,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 	dirty: false,
 	past: [],
 	future: [],
+	pending: null,
 	time: 0,
 	seekVersion: 0,
 	playing: false,
@@ -102,29 +120,37 @@ export const useEditor = create<EditorState>((set, get) => ({
 	update: (fn, history = true) =>
 		set((s) => {
 			const next = fn(s.project);
-			if (next === s.project) return s;
-			const sorted = next.cues === s.project.cues ? next : { ...next, cues: [...next.cues].sort((a, b) => a.start - b.start) };
+			// An edit that changes nothing (a split with nothing under the playhead…) leaves no empty undo step.
+			if (next === s.project || sameProject(next, s.project)) return s;
+			const sorted = next.cues === s.project.cues ? next : { ...next, cues: sortedCues(next.cues) };
+			// The undo step: the state before this edit, or before a continuous edit (typing, dragging) whose checkpoint
+			// is only kept now that something really changed.
+			const before = history ? s.project : s.pending;
 			return {
 				project: sorted,
 				dirty: true,
-				past: history ? [...s.past.slice(-HISTORY + 1), s.project] : s.past,
-				future: history ? [] : s.future,
+				past: before ? [...s.past.slice(-HISTORY + 1), before] : s.past,
+				future: before ? [] : s.future,
+				pending: null,
 			};
 		}),
-	checkpoint: () => set((s) => ({ past: [...s.past.slice(-HISTORY + 1), s.project], future: [] })),
+	// Marks where a continuous edit starts; it becomes an undo step at its first real change (so clicking into a line
+	// without typing doesn't add an empty step or clear redo).
+	checkpoint: () => set((s) => (s.pending ? s : { pending: s.project })),
 	undo: () =>
 		set((s) => {
 			const prev = s.past[s.past.length - 1];
 			if (!prev) return s;
-			return { project: prev, past: s.past.slice(0, -1), future: [s.project, ...s.future], dirty: true };
+			return { project: prev, past: s.past.slice(0, -1), future: [s.project, ...s.future], dirty: true, pending: null };
 		}),
 	redo: () =>
 		set((s) => {
 			const next = s.future[0];
 			if (!next) return s;
-			return { project: next, past: [...s.past, s.project], future: s.future.slice(1), dirty: true };
+			return { project: next, past: [...s.past, s.project], future: s.future.slice(1), dirty: true, pending: null };
 		}),
-	load: (project, path) => set({ project, projectPath: path, dirty: false, past: [], future: [], time: 0, seekVersion: get().seekVersion + 1, selection: null, playing: false }),
+	// Lines in time order (the preview finds the line on screen by it), whatever order an older file had them in.
+	load: (project, path) => set({ project: { ...project, cues: sortedCues(project.cues ?? []) }, projectPath: path, dirty: false, past: [], future: [], pending: null, time: 0, seekVersion: get().seekVersion + 1, selection: null, playing: false }),
 	markSaved: (path) => set({ projectPath: path, dirty: false }),
 
 	seek: (t) => set((s) => ({ time: Math.max(0, Math.min(t, totalDuration(s.project.clips))), seekVersion: s.seekVersion + 1 })),

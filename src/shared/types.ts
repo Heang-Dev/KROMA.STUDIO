@@ -40,6 +40,8 @@ export interface Cue {
 	text: string;
 	/** Who says it (a name from the project's cast); none means the default voice. */
 	speaker?: string;
+	/** The speaker was chosen by hand: Find characters keeps it. */
+	speakerByHand?: boolean;
 	/** How it's said by Kroma's voice engine: an id from shared/voicefit EMOTIONS ("happy") or any text; none = neutral. */
 	emotion?: string;
 }

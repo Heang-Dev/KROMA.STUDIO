@@ -89,22 +89,41 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
 		const onAbort = () => child.kill("SIGTERM");
 		options.signal?.addEventListener("abort", onAbort, { once: true });
 
-		const feed = (chunk: Buffer, keep: boolean) => {
-			const text = chunk.toString();
-			if (keep) stdout += text;
-			for (const line of text.split(/[\r\n]+/)) {
-				if (!line.trim()) continue;
+		// Lines from each stream: decoded as UTF-8 across chunks (a Chinese or Khmer letter can be split between two),
+		// and a line cut at the end of a chunk is kept until the rest of it arrives.
+		const lines = (keep: boolean) => {
+			let partial = "";
+			const emit = (line: string) => {
+				if (!line.trim()) return;
 				options.onLine?.(line);
 				if (!keep) {
 					tail.push(line);
 					if (tail.length > 30) tail.shift();
 				}
-			}
+			};
+			return {
+				feed: (text: string) => {
+					if (keep) stdout += text;
+					const parts = (partial + text).split(/\r\n|[\r\n]/);
+					partial = parts.pop() ?? "";
+					for (const line of parts) emit(line);
+				},
+				end: () => {
+					emit(partial);
+					partial = "";
+				},
+			};
 		};
-		child.stdout.on("data", (c: Buffer) => feed(c, true));
-		child.stderr.on("data", (c: Buffer) => feed(c, false));
+		const out = lines(true);
+		const err = lines(false);
+		child.stdout.setEncoding("utf8");
+		child.stderr.setEncoding("utf8");
+		child.stdout.on("data", (text: string) => out.feed(text));
+		child.stderr.on("data", (text: string) => err.feed(text));
 		child.on("error", reject);
 		child.on("close", (code) => {
+			out.end();
+			err.end();
 			options.signal?.removeEventListener("abort", onAbort);
 			if (options.signal?.aborted) reject(new Error("Cancelled"));
 			else if (code === 0) resolve(stdout);

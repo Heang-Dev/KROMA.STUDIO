@@ -2,6 +2,7 @@ import { ASPECT_SIZE, type Project, type VideoObject } from "@shared/types";
 import { runTask, useEditor } from "@/state/store";
 import { uid } from "./timeline";
 import { t } from "@shared/i18n";
+import { mediaUrl } from "@shared/media";
 
 // Objects over the video (blur boxes, logos, text), placed in fractions of the output frame so the preview and the
 // export line up exactly. Text is drawn by the editor (Chromium shapes Khmer) and exported as an image.
@@ -129,7 +130,8 @@ function imageSize(path: string): Promise<{ width: number; height: number }> {
 		const img = new Image();
 		img.onload = () => resolve({ width: img.naturalWidth || 1, height: img.naturalHeight || 1 });
 		img.onerror = () => reject(new Error(t("Couldn't open that image.")));
-		img.src = `kroma://media${path.split("/").map(encodeURIComponent).join("/")}`;
+		// The same address the preview uses (works for Windows paths like C:\\Users\\…).
+		img.src = mediaUrl(path);
 	});
 }
 

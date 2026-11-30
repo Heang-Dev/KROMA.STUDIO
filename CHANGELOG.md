@@ -4,6 +4,21 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.5.6 — 2026-11-30
+
+Fixes from a full check of the app: your keys are safe, characters stay put, and nothing you do gets lost.
+
+- **Your API keys can't be erased on a Mac.** If Kroma's settings file went missing or got damaged, the next start could save an empty set of keys over the ones in your keychain. Now the keychain is always read first, a key goes only when you remove it, and a damaged settings file is kept as `settings.broken.json` instead of lost.
+- **Find characters gives the same answer every time.** It no longer guesses differently on each run, it reuses the characters you already have instead of renaming them, and a line whose speaker you picked by hand stays as you set it.
+- **Batch waits for your work.** A batch (for example one started by **Then process them in Batch**) no longer takes the editor while your own translation, voice-over or export is running: it starts when that finishes. **Stop** stops only the batch.
+- **Nothing lost while you edit.** Dragging a line or trimming a clip while a translation or voice-over is filling in no longer drops the lines that arrive meanwhile. Deleting a line during **Make voice-over** no longer stops it.
+- **Exporting for posting leaves your format alone.** Exporting another format from **Post** no longer switches the project's format (and the preview) while it exports.
+- **Post texts in Ready to post are saved safely.** Editing a post text no longer overwrites what posting saved, and the last thing you typed is saved when you close the row.
+- **Undo does what you expect.** Clicking into a line or the title without changing anything no longer adds an empty undo step or clears **Redo**.
+- **The preview shows every line.** A long line with several short lines starting inside it no longer disappears from the preview.
+- **Downloads keep titles and files right.** Chinese and Khmer titles no longer come out with `�`, a download no longer fails with "no video file was found" because of a long file name, and **Retry** right after cancelling (or quitting mid-download) starts it again.
+- **More fixes.** Stopping and starting the voice engine quickly works; lines Gemini couldn't do (and Google Translate did) still get the mixed-script check; **Add image** works on Windows; arrow keys on a focused slider no longer move the playhead; projects are saved whole, so a crash while saving can't damage them.
+
 ## 0.5.5 — 2026-11-30
 
 A tidier update card.

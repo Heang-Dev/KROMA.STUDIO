@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session, shell, systemPreferences } from "electron";
@@ -27,7 +27,7 @@ import { removeVoices, type SeparationQuality } from "./separate";
 import { deleteStory, listStories, readStory, tellStory } from "./story";
 import { cannotStart, engineLog, engineStartedByKroma, installEngine, installState, isInstalling, isLocalEngine, removeEngine, startEngine, stopEngine } from "./engine";
 import { instantSample, synthesizeLines } from "./voice";
-import { type CharacterLine, type VoiceChoice, findCharacters } from "./characters";
+import { type CharacterLine, type FoundCharacter, type VoiceChoice, findCharacters } from "./characters";
 import { recapAI, writeRecap } from "./recap";
 import type { RecapRequest } from "@shared/recap";
 import { checkForUpdates, downloadUpdate, installUpdate, startUpdater, updateState } from "./updater";
@@ -254,6 +254,13 @@ function task<T>(taskId: string, work: (progress: (p: number, m: string) => void
 /** Named when the dialog opens, so the name follows the interface language. */
 const videoFilters = () => [{ name: t("Video"), extensions: ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "ts"] }];
 
+/** Writes a file whole or not at all (through a temporary file), so a crash mid-save can't leave half a project. */
+function writeWhole(target: string, content: string): void {
+	const temp = `${target}.saving`;
+	writeFileSync(temp, content);
+	renameSync(temp, target);
+}
+
 function registerIpc(): void {
 	ipcMain.handle("app:info", (e) => ({
 		slot: slotOf(e.sender),
@@ -390,7 +397,9 @@ function registerIpc(): void {
 	ipcMain.handle("glossary:get", (_e, projectPath: string | null) => loadGlossary(projectPath));
 	ipcMain.handle("glossary:set", (_e, projectPath: string, terms: GlossaryTerm[]) => saveGlossary(projectPath, terms));
 	ipcMain.handle("task:glossaryFind", (_e, taskId: string, pairs: { source: string; text: string }[], language?: string) => task(taskId, (_p, s) => findGlossaryTerms(pairs, language, loadSettings(), s)));
-	ipcMain.handle("task:characters", (_e, taskId: string, lines: CharacterLine[], voices: VoiceChoice[], notes: string) => task(taskId, (p, s) => findCharacters(lines, voices, notes, loadSettings(), p, s)));
+	ipcMain.handle("task:characters", (_e, taskId: string, lines: CharacterLine[], voices: VoiceChoice[], notes: string, existing?: FoundCharacter[], fixed?: Record<string, string>) =>
+		task(taskId, (p, s) => findCharacters(lines, voices, notes, loadSettings(), p, s, existing ?? [], fixed ?? {})),
+	);
 	// Recap narration: frames + subtitles → one narrator's lines (names from the series glossary).
 	ipcMain.handle("task:recap", (_e, taskId: string, request: RecapRequest) => task(taskId, async (p, s) => writeRecap(request, loadGlossary(request.projectPath), recapAI(loadSettings()), p, s)));
 	// Voice fit: shorter lines for lines that run too fast, and an emotion per line (Gemini or Claude).
@@ -463,7 +472,7 @@ function registerIpc(): void {
 			if (res.canceled || !res.filePath) return null;
 			target = res.filePath;
 		}
-		writeFileSync(target, JSON.stringify(project, null, "\t"));
+		writeWhole(target, JSON.stringify(project, null, "\t"));
 		return target;
 	});
 	// Opens a project by its path (the Download Center's "Open project").
@@ -504,7 +513,7 @@ function registerIpc(): void {
 
 	// Autosave: the editor writes the open project here a moment after every change, and reopens it at launch.
 	// Each window has its own autosave file (see slots).
-	ipcMain.handle("autosave:write", (e, project: Project, path: string | null) => writeFileSync(autosavePath(slotOf(e.sender)), JSON.stringify({ project, path })));
+	ipcMain.handle("autosave:write", (e, project: Project, path: string | null) => writeWhole(autosavePath(slotOf(e.sender)), JSON.stringify({ project, path })));
 	ipcMain.handle("autosave:read", (e) => {
 		try {
 			return JSON.parse(readFileSync(autosavePath(slotOf(e.sender)), "utf8")) as { project: Project; path: string | null };

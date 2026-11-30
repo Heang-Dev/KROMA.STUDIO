@@ -655,7 +655,7 @@ function dragHandler(onMove: (original: Project, dx: number) => Project, onDrag?
 				onDrag?.(true);
 			}
 			moved = true;
-			useEditor.getState().update(() => onMove(original, dx), false);
+			useEditor.getState().update((current) => keepWhatArrived(original, onMove(original, dx), current), false);
 		};
 		const up = () => {
 			window.removeEventListener("pointermove", move);
@@ -669,6 +669,24 @@ function dragHandler(onMove: (original: Project, dx: number) => Project, onDrag?
 		window.addEventListener("pointermove", move);
 		window.addEventListener("pointerup", up);
 	};
+}
+
+/**
+ * A drag is worked out from the project as it was when the drag began (so moves don't add up), but text, voices and
+ * lines that arrived during the drag (a translation filling in) must stay: only the times and the clips come from the
+ * drag; everything else, and any line added meanwhile, comes from the project as it is now.
+ */
+export function keepWhatArrived(original: Project, dragged: Project, current: Project): Project {
+	const now = new Map(current.cues.map((c) => [c.id, c]));
+	const before = new Set(original.cues.map((c) => c.id));
+	const draggedIds = new Set(dragged.cues.map((c) => c.id));
+	const cues = dragged.cues.map((c) => {
+		const cur = now.get(c.id);
+		return cur ? { ...cur, start: c.start, end: c.end } : c;
+	});
+	// Lines added while dragging (not in the project when the drag began).
+	for (const c of current.cues) if (!before.has(c.id) && !draggedIds.has(c.id)) cues.push(c);
+	return { ...current, clips: dragged.clips, cues };
 }
 
 /** Edges a dragged line can snap to: the other lines' edges and the playhead. */
