@@ -50,16 +50,31 @@ export function SubtitleList() {
 		return q ? cues.filter((c) => c.text.toLowerCase().includes(q) || c.source.toLowerCase().includes(q)) : cues;
 	}, [cues, query]);
 
-	// While playing, the list glides to keep the line being said in the middle (unless you've just scrolled it yourself).
+	// While playing, the list glides continuously toward the line being said (kept in the middle): a small step every
+	// frame, never a jump. Scrolling it yourself pauses that for a moment.
 	const touched = useRef(0);
 	useEffect(() => {
-		if (!playing || active < 0 || Date.now() - touched.current < 2500) return;
-		const list = listRef.current;
-		const el = list?.querySelector<HTMLElement>(`[data-cue="${cues[active]?.id}"]`);
-		if (!list || !el) return;
-		const target = el.offsetTop - list.clientHeight / 2 + el.clientHeight / 2;
-		list.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
-	}, [active, playing, cues]);
+		if (!playing) return;
+		let frame = 0;
+		const glide = () => {
+			frame = requestAnimationFrame(glide);
+			const list = listRef.current;
+			if (!list || Date.now() - touched.current < 2500) return;
+			const el = list.querySelector<HTMLElement>('[data-cue][aria-current="true"]');
+			if (!el) return;
+			// Like a teleprompter: through each line in step with how far it has played, so the list keeps moving
+			// gently instead of hopping a row each time the line changes.
+			const start = Number(el.dataset.start);
+			const end = Number(el.dataset.end);
+			const progress = end > start ? Math.min(1, Math.max(0, (useEditor.getState().time - start) / (end - start))) : 0.5;
+			const target = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, el.offsetTop + el.clientHeight * progress - list.clientHeight / 2));
+			const gap = target - list.scrollTop;
+			if (Math.abs(gap) < 0.5) return;
+			list.scrollTop += Math.abs(gap) < 1.5 ? gap : gap * 0.2;
+		};
+		frame = requestAnimationFrame(glide);
+		return () => cancelAnimationFrame(frame);
+	}, [playing]);
 
 	// Selecting a cue on the timeline scrolls it into view here.
 	useEffect(() => {
@@ -111,7 +126,7 @@ export function SubtitleList() {
 					</Button>
 				</div>
 			)}
-			<div ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto" onWheel={() => (touched.current = Date.now())}>
+			<div ref={listRef} className={`relative min-h-0 flex-1 overflow-y-auto ${playing ? "is-playing" : ""}`} onWheel={() => (touched.current = Date.now())} onPointerDown={() => (touched.current = Date.now())}>
 				{visible.map((cue) => (
 					<CueRow key={cue.id} cue={cue} cast={cast} active={cues[active]?.id === cue.id} selected={selectedId === cue.id} tempo={speeds[cue.id]} acts={acting.has(cue.id)} mixed={mixed.has(cue.id)} />
 				))}
@@ -163,18 +178,26 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts =
 	return (
 		<div
 			data-cue={cue.id}
-			className={`cue-row group border-b border-border/60 px-4 py-2.5 transition-colors duration-300 ${active ? "bg-primary/12 shadow-[inset_3px_0_0_var(--primary)]" : ""} ${selected && !active ? "shadow-[inset_3px_0_0_color-mix(in_oklab,var(--primary)_50%,transparent)]" : ""}`}
+			data-start={cue.start}
+			data-end={cue.end}
+			className={`cue-row group relative border-b border-border/60 px-4 py-2.5 transition-[background-color,opacity] duration-300 [.is-playing_&]:opacity-55 [.is-playing_&]:hover:opacity-100 ${active ? "bg-primary/12 shadow-[inset_3px_0_0_var(--primary)] [.is-playing_&]:opacity-100" : ""} ${selected && !active ? "shadow-[inset_3px_0_0_color-mix(in_oklab,var(--primary)_50%,transparent)]" : ""}`}
 			aria-current={active ? "true" : undefined}
 		>
-			<div className="mb-1 flex items-center gap-2">
-				<button type="button" className="font-mono text-[11px] tabular-nums text-muted-foreground hover:text-primary" onClick={focus}>
-					{formatTime(cue.start, true)} → {formatTime(cue.end, true)}
+			{/* One line whatever the width: the start and length (the end on hover), then the chips, wrapping neatly. */}
+			<div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+				<button
+					type="button"
+					className={`shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums hover:text-primary ${active ? "text-primary" : "text-muted-foreground"}`}
+					onClick={focus}
+					title={`${formatTime(cue.start, true)} → ${formatTime(cue.end, true)}`}
+				>
+					{formatTime(cue.start, true)} <span className="opacity-60">· {(cue.end - cue.start).toFixed(1)}s</span>
 				</button>
 				{cast && cast.length > 0 && <SpeakerChip cue={cue} cast={cast} />}
 				{cue.text.trim() && <EmotionChip cueId={cue.id} emotion={cue.emotion} acts={acts} />}
-				<span className="flex-1" />
 				<SpeedBadge tempo={tempo} />
-				<div className="flex items-center gap-0.5">
+				{/* Quick actions float over the row's corner (they take no room, so a narrow list never gets a blank row). */}
+				<div className={`absolute top-1.5 right-2 flex items-center gap-0.5 rounded-md bg-card/95 shadow-sm ${selected || busy ? "" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"}`}>
 					{cue.source.trim() && (
 						<button type="button" aria-label={t("Re-translate this line")} title={t("Re-translate this line")} className={actionClass} disabled={busy} onClick={() => void retranslate([cue.id])}>
 							{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Languages className="size-3.5" />}
