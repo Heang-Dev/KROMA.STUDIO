@@ -26,6 +26,7 @@ import { AppSelect, Card, Group, IconButton, Row, Section, Segmented } from "./c
 import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useMyStyles } from "@/state/myStyles";
+import { projectTitle } from "@shared/batch";
 
 // Batch: pick several projects, run every step on them one after another (like the Download Center's queue), then
 // choose per video where it's posted and in which format. Left: what to process and how. Right: the queue.
@@ -122,6 +123,7 @@ function ProcessSetup() {
 
 				<Section title={t("Steps")} hint={t("The same for every video. Saved with each project after every step, so nothing is lost if one fails.")}>
 					<Card>
+						<LookStep options={options} set={set} />
 						<StepRow label={t("Subtitles")} hint={t("The site's subtitles when the video has them, else speech to text.")} on={options.subtitles} onChange={(subtitles) => set({ subtitles })}>
 							<Field label={t("Spoken language")}>
 								<AppSelect label={t("Spoken language")} className="w-full" value={options.spokenLanguage} options={LANGUAGES.map((l) => ({ ...l, label: t(l.label) }))} onChange={(spokenLanguage) => set({ spokenLanguage })} />
@@ -195,6 +197,39 @@ function StepRow({ label, hint, on, onChange, children }: { label: string; hint?
 			<Row label={label} description={hint} control={<Switch checked={on} onCheckedChange={onChange} aria-label={label} />} />
 			{on && children && <div className="space-y-2.5 pb-3">{children}</div>}
 		</div>
+	);
+}
+
+/** Batch → "Copy the look from…": one project's look (shared/look) goes onto each video first. */
+function LookStep({ options, set }: { options: BatchOptions; set: (patch: Partial<BatchOptions>) => void }) {
+	const openPath = useEditor((s) => s.projectPath);
+	const choose = async () => {
+		const path = await window.kroma.pickLookProject(options.lookFrom || openPath || undefined);
+		if (path) set({ look: true, lookFrom: path });
+	};
+	const name = options.lookFrom ? projectTitle(options.lookFrom) : "";
+	return (
+		<StepRow
+			label={t("Copy the look from…")}
+			hint={t("First gives every video one project's subtitle style, whole-video logos and blur boxes, cover design, format, language and voice-over setup.")}
+			on={Boolean(options.look)}
+			onChange={(look) => {
+				// On: the open project, when it's saved, until you choose another.
+				if (look && !options.lookFrom && !openPath) void choose();
+				else set({ look, ...(look && !options.lookFrom && openPath ? { lookFrom: openPath } : {}) });
+			}}
+		>
+			<Field label={t("Project with the look")}>
+				<div className="flex min-w-0 items-center gap-2">
+					<span className={cn("flex h-control min-w-0 flex-1 items-center truncate rounded-md border px-2.5 text-[13px]", !name && "text-muted-foreground")} title={options.lookFrom}>
+						{name || t("No project chosen")}
+					</span>
+					<Button variant="outline" size="sm" onClick={() => void choose()}>
+						<FolderOpen /> {t("Choose…")}
+					</Button>
+				</div>
+			</Field>
+		</StepRow>
 	);
 }
 
@@ -290,7 +325,7 @@ const FILTERS: { value: BatchFilter; label: string }[] = [
 ];
 
 /** The panel a step is fixed by hand in. */
-const STEP_PANEL: Record<BatchStep, Panel> = { subtitles: "ai", translate: "ai", characters: "voice", removeVoices: "voice", voice: "voice", hideSubtitles: "objects", style: "style", covers: "post", "export-16:9": "post", "export-9:16": "post", posts: "post" };
+const STEP_PANEL: Record<BatchStep, Panel> = { look: "style", subtitles: "ai", translate: "ai", characters: "voice", removeVoices: "voice", voice: "voice", hideSubtitles: "objects", style: "style", covers: "post", "export-16:9": "post", "export-9:16": "post", posts: "post" };
 
 /** Opens the project in the editor, on the panel of the step to look at. */
 async function openAtStep(item: BatchItem, step: BatchStep | null): Promise<void> {
@@ -470,6 +505,7 @@ function StepIcon({ status }: { status: StepStatus }) {
 /** A video's chosen steps for the shared step track: ✓ done, spinner running, ✗ failed (click: run again from there). */
 /** Names short enough that a row's whole track fits on one line (the full names are in the hover text). */
 const ROW_LABEL: Record<BatchStep, string> = {
+	look: "Look",
 	subtitles: "Subtitles",
 	translate: "Translate",
 	characters: "Cast",

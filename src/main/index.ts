@@ -28,6 +28,8 @@ import { deleteStory, listStories, readStory, tellStory } from "./story";
 import { cannotStart, engineLog, engineStartedByKroma, installEngine, installState, isInstalling, isLocalEngine, removeEngine, startEngine, stopEngine } from "./engine";
 import { instantSample, synthesizeLines } from "./voice";
 import { type CharacterLine, type VoiceChoice, findCharacters } from "./characters";
+import { recapAI, writeRecap } from "./recap";
+import type { RecapRequest } from "@shared/recap";
 import { checkForUpdates, downloadUpdate, installUpdate, startUpdater, updateState } from "./updater";
 import { connectLink, ensureProfile, facebookPages, postAccount, postProfiles, publish } from "./publish";
 import { addDownloads, importProjects, pickImport, cancelDownload, clearFinished, downloadState, fetchTitles, listLinks, listPlatforms, listSource, removeDownload, retryDownload, retryFailed, setDownloadOptions, setDownloadsPaused, showDownload, startDownloadCenter, stopDownloads } from "./downloads";
@@ -36,6 +38,10 @@ import type { SystemNotice } from "@shared/notify";
 import { notificationsBlocked, openNotificationSettings, playNoticeSound, setUnreadBadge, showNotifyLog, showSystemNotice } from "./notify";
 import { batchExportPath, pickProjects, readBatch, writeBatch } from "./batch";
 import type { BatchState, PostFormat } from "@shared/batch";
+import { applyLookToFiles, listSeries, pickLookProject } from "./look";
+import type { Look } from "@shared/look";
+import { findEmotions, shortenLines } from "./voicefit";
+import type { ShortenLine } from "@shared/voicefit";
 
 // Media files are streamed to the editor through kroma://media/<path>, with Range support so long videos seek instantly.
 // The automated smoke test gets its own settings and autosave, so it never touches yours.
@@ -285,7 +291,7 @@ function registerIpc(): void {
 
 	ipcMain.handle("task:cancel", (_e, taskId: string) => tasks.get(taskId)?.abort());
 	ipcMain.handle("task:download", (_e, taskId: string, url: string) => task(taskId, (p, s) => downloadLink(url, loadSettings().cookiesBrowser, loadSettings().downloadDir, p, s)));
-	ipcMain.handle("task:voice", (_e, taskId: string, lines: { id: string; text: string }[], voice: string, rate: number) =>
+	ipcMain.handle("task:voice", (_e, taskId: string, lines: { id: string; text: string; style?: string }[], voice: string, rate: number) =>
 		task(taskId, async (p, s) => {
 			if (!isKvsVoice(voice)) return synthesizeLines(lines, voice, rate, p, s);
 			// A template without its saved sample gets one first, so every line (now and later) sounds the same.
@@ -376,6 +382,13 @@ function registerIpc(): void {
 	ipcMain.handle("glossary:set", (_e, projectPath: string, terms: GlossaryTerm[]) => saveGlossary(projectPath, terms));
 	ipcMain.handle("task:glossaryFind", (_e, taskId: string, pairs: { source: string; text: string }[], language?: string) => task(taskId, (_p, s) => findGlossaryTerms(pairs, language, loadSettings(), s)));
 	ipcMain.handle("task:characters", (_e, taskId: string, lines: CharacterLine[], voices: VoiceChoice[], notes: string) => task(taskId, (p, s) => findCharacters(lines, voices, notes, loadSettings(), p, s)));
+	// Recap narration: frames + subtitles → one narrator's lines (names from the series glossary).
+	ipcMain.handle("task:recap", (_e, taskId: string, request: RecapRequest) => task(taskId, async (p, s) => writeRecap(request, loadGlossary(request.projectPath), recapAI(loadSettings()), p, s)));
+	// Voice fit: shorter lines for lines that run too fast, and an emotion per line (Gemini or Claude).
+	ipcMain.handle("task:shortenLines", (_e, taskId: string, lines: ShortenLine[], notes: string, language?: string, projectPath?: string | null) =>
+		task(taskId, (p, s) => shortenLines(lines, notes, language, loadGlossary(projectPath), loadSettings(), p, s)),
+	);
+	ipcMain.handle("task:findEmotions", (_e, taskId: string, lines: { id: string; source: string; text: string }[], notes: string) => task(taskId, (p, s) => findEmotions(lines, notes, loadSettings(), p, s)));
 	// Posting through Upload-Post (key and profile from Settings → Posting).
 	ipcMain.handle("post:account", () => postAccount(loadSettings().postKey));
 	ipcMain.handle("post:profiles", () => postProfiles(loadSettings().postKey));
@@ -468,6 +481,10 @@ function registerIpc(): void {
 	ipcMain.handle("batch:write", (_e, state: BatchState) => writeBatch(state));
 	ipcMain.handle("batch:pickProjects", () => pickProjects(focused()));
 	ipcMain.handle("batch:exportPath", (_e, projectPath: string, format: PostFormat) => batchExportPath(projectPath, format));
+	// The series' look (src/main/look.ts): the other episodes in the project's folder, and giving them the look.
+	ipcMain.handle("look:series", (_e, projectPath: string, look: Look) => listSeries(projectPath, look));
+	ipcMain.handle("look:apply", (_e, paths: string[], look: Look, openPath: string | null) => applyLookToFiles(paths, look, openPath));
+	ipcMain.handle("look:pickProject", (_e, current?: string) => pickLookProject(focused(), current));
 	ipcMain.handle("project:open", async () => {
 		const res = await dialog.showOpenDialog(focused(), { properties: ["openFile"], defaultPath: LIBRARY_DIR, filters: [{ name: t("Kroma project"), extensions: ["kroma"] }] });
 		if (res.canceled) return null;

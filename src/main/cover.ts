@@ -11,7 +11,7 @@ import { t } from "@shared/i18n";
 // Episode covers: a full-size frame for the cover, a good moment picked automatically, and where a cover is saved
 // (next to the episode's exports: "05 - Title (16x9) cover.jpg").
 
-function ffmpegOut(args: string[], signal?: AbortSignal): Promise<Buffer> {
+export function ffmpegOut(args: string[], signal?: AbortSignal): Promise<Buffer> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(requireTool("ffmpeg"), args, { stdio: ["ignore", "pipe", "ignore"] });
 		const chunks: Buffer[] = [];

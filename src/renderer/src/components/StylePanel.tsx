@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, X } from "lucide-react";
+import { BookmarkPlus, Copy, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useEditor } from "@/state/store";
 import { AppSelect, Card, ChoiceTiles, Row, Section, Segmented, SliderField, SwitchRow } from "./common";
 import { t } from "@shared/i18n";
+import { LookDialog } from "./LookDialog";
 
 const ASPECTS: { value: Aspect; label: string; description: string }[] = [
 	{ value: "16:9", label: "16:9", description: "YouTube, Facebook" },
@@ -66,7 +67,32 @@ export function StylePanel() {
 					<SaveMyStyle style={style} />
 				</Card>
 			</Section>
+
+			<SeriesLook />
 		</>
+	);
+}
+
+/** "Use this look for other episodes…": the series' other projects get this one's look. */
+function SeriesLook() {
+	const saved = useEditor((s) => Boolean(s.projectPath));
+	const [open, setOpen] = useState(false);
+	return (
+		<Section title={t("Whole series")} hint={t("Styled this episode? Give the other episodes in its folder the same look.")}>
+			<Card>
+				<Row
+					stack
+					label={t("Other episodes")}
+					description={saved ? t("Subtitle style, whole-video logos, text and blur boxes, cover design, format, language and voice-over setup.") : t("Save this project first, in the series' folder.")}
+					control={
+						<Button variant="outline" size="sm" className="w-full min-w-0" disabled={!saved} onClick={() => setOpen(true)}>
+							<Copy /> {t("Use this look for other episodes…")}
+						</Button>
+					}
+				/>
+			</Card>
+			<LookDialog open={open} onOpenChange={setOpen} />
+		</Section>
 	);
 }
 

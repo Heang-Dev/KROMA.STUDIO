@@ -5,6 +5,7 @@ import type { KvsStatus, KvsVoice, Settings, VoiceLine } from "@shared/types";
 import { LIBRARY_DIR } from "./download";
 import { requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
+import { cleanStyle, storyScript } from "@shared/voicefit";
 
 // Client for Kroma's voice engine (engine/, installed and started by src/main/engine.ts): VoxCPM2 cloned and designed
 // Khmer voices. It runs on this computer or on a free Colab GPU (engine/colab prints a URL + token). The engine keeps no
@@ -274,7 +275,7 @@ export function voiceSpec(voice: string, presets: { name: string; description: s
  */
 export async function speakWithKvs(
 	settings: Settings,
-	lines: { id: string; text: string }[],
+	lines: { id: string; text: string; style?: string }[],
 	voice: string,
 	onProgress: (p: number, m: string) => void,
 	signal?: AbortSignal,
@@ -283,19 +284,23 @@ export async function speakWithKvs(
 	const status = await kvsStatus(settings);
 	if (!status.online) throw new Error(status.error);
 	const { spec, files, key } = voiceSpec(voice, status.presets);
-	const clipPath = (text: string) => join(CACHE_DIR, `kvs-${createHash("sha1").update(`${key}|${text}`).digest("hex").slice(0, 16)}.wav`);
+	// A line's emotion (style) is part of its recording; lines without one keep their old cache names.
+	const clipPath = (line: { text: string; style?: string }) => {
+		const style = cleanStyle(line.style ?? "");
+		return join(CACHE_DIR, `kvs-${createHash("sha1").update(style ? `${key}|${style}|${line.text}` : `${key}|${line.text}`).digest("hex").slice(0, 16)}.wav`);
+	};
 	const ffmpeg = requireTool("ffmpeg");
 
 	const result: Record<string, VoiceLine> = {};
 	const todo = lines.filter((l) => {
-		const path = clipPath(l.text);
+		const path = clipPath(l);
 		if (existsSync(path)) result[l.id] = { path, duration: wavSeconds(path), text: l.text };
 		return !existsSync(path);
 	});
 	if (!todo.length) return result;
 
 	// Speaker names can't contain colons and each line must stay on one line of the script.
-	const script = todo.map((l) => `V: ${l.text.replace(/[\r\n]+/g, " ")}`).join("\n");
+	const script = storyScript(todo);
 	onProgress(-1, t("Sending {n} lines to the voice engine", { n: todo.length }));
 	const job = await submit(settings, "story", { script, speakers: { V: { voice: spec, style: "" } } }, files, signal);
 	const done = await follow(settings, job.id, onProgress, signal);
@@ -307,7 +312,7 @@ export async function speakWithKvs(
 	try {
 		for (let i = 0; i < todo.length; i++) {
 			const [start, end] = cues[i];
-			const out = clipPath(todo[i].text);
+			const out = clipPath(todo[i]);
 			// Plain 44-byte WAV header (no metadata chunks), so wavSeconds can read the length later.
 			await run(ffmpeg, ["-y", "-v", "error", "-i", story, "-ss", start.toFixed(3), "-to", end.toFixed(3), "-map_metadata", "-1", "-fflags", "+bitexact", "-c:a", "pcm_s16le", out]);
 			result[todo[i].id] = { path: out, duration: end - start, text: todo[i].text };

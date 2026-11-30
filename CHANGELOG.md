@@ -4,6 +4,15 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.4.0 — 2026-11-30
+
+A narrator for story recaps, one look for a whole series, and voices with feeling.
+
+- **Recap narration.** In **Translate → Recap narration**, **Write a recap…** has Kroma watch the video (a frame every few seconds, set in **Look at the video every**) and read its subtitles, then write a Khmer narration that retells the story, timed to the picture. Choose the **Tone** (**Dramatic recap**, **Calm storyteller**, **Suspense**, **Funny**), **Nonstop** narration or only **Between the dialogue**, and the **Narrator voice**. Names follow the series glossary. Kroma replaces the subtitles with the narration (undo brings them back), lowers or removes the original voices, and the finished notice offers **Make the voice-over**. Needs Gemini or Claude.
+- **One look for the whole series.** In **Style → Whole series**, **Use this look for other episodes…** gives the other episodes in the same folder this episode's look: the subtitle style, logo, text and blur boxes, the cover design, the format, the language and the voice-over settings. Each episode keeps its own subtitles and voice lines. **Batch** has the same as its first step: **Copy the look from…**.
+- **An emotion for each line.** Each subtitle line has an emotion chip: **Happy**, **Sad**, **Angry**, **Scared**, **Surprised**, **Whisper**, **Shouting**, **Crying**, **Laughing**, **Calm**, **Excited**, or your own word. Kroma's voice engine speaks the line that way, and changing it re-voices only that line. Microsoft's instant voices can't do emotions; their chip says so.
+- **See which lines run too fast, and fix them.** Each voiced line shows how much it's sped up (for example **1.41×**), amber when it's quick and red at the limit. In **Voice → Timing and emotion**, **Fix long lines** rewrites only the lines that are too long into shorter ones that mean the same, then re-voices them, and **Find emotions** suggests an emotion for each line. Both need Gemini or Claude, and undo works.
+
 ## 0.3.0 — 2026-11-28
 
 Kroma in Khmer.

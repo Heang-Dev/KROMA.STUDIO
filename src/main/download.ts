@@ -9,7 +9,11 @@ import { findTool, requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
 
 // The Movies folder on a Mac, Videos on Windows and Linux.
-export const LIBRARY_DIR = join(videosDir(), "Kroma Studio");
+/**
+ * Kroma's library (downloads, exports, the Batch list, stories, voices). KROMA_LIBRARY_DIR points test runs at a
+ * temporary folder, so they never touch the real library (like KROMA_USER_DATA for the settings).
+ */
+export const LIBRARY_DIR = process.env.KROMA_LIBRARY_DIR || join(videosDir(), "Kroma Studio");
 
 function videosDir(): string {
 	try {

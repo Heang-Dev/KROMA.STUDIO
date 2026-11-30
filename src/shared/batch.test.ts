@@ -48,6 +48,11 @@ describe("planSteps", () => {
 			"posts",
 		]);
 	});
+	it("copies the look first, and only when a project to copy it from is chosen", () => {
+		expect(planSteps({ ...DEFAULT_BATCH_OPTIONS, look: true, lookFrom: "/p/Show/01 - EP1.kroma", writePosts: false, formats: [] })).toEqual(["look", "subtitles", "translate"]);
+		expect(planSteps({ ...DEFAULT_BATCH_OPTIONS, look: true, writePosts: false, formats: [] })).toEqual(["subtitles", "translate"]);
+		expect(planSteps({ ...DEFAULT_BATCH_OPTIONS, look: false, lookFrom: "/p/x.kroma", writePosts: false, formats: [] })).toEqual(["subtitles", "translate"]);
+	});
 	it("leaves out what's off", () => {
 		expect(planSteps({ ...DEFAULT_BATCH_OPTIONS, subtitles: false, translate: false, writePosts: false, formats: ["9:16"] })).toEqual(["export-9:16"]);
 	});

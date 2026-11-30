@@ -12,6 +12,7 @@ import { motionFrames, wordShares } from "@shared/captionMotion";
 import { placeClips, placeSourceCues, totalDuration, uid } from "./timeline";
 import { useGlossary } from "@/state/glossary";
 import { t } from "@shared/i18n";
+import { emotionStyle } from "@shared/voicefit";
 
 const state = () => useEditor.getState();
 
@@ -357,7 +358,9 @@ export function voiceOf(project: Project, cue: Cue): string {
 /** What a recording depends on besides the text: the voice, and the speed for instant voices. */
 export function voiceKey(project: Project, cue: Cue): string {
 	const v = voiceOf(project, cue);
-	return isKvsVoice(v) ? v : `${v}@${voiceSettings(project).rate}`;
+	// The voice engine acts a line's emotion (instant voices can't), so a new emotion re-voices that line.
+	const style = emotionStyle(cue.emotion);
+	return isKvsVoice(v) ? (style ? `${v}~${style}` : v) : `${v}@${voiceSettings(project).rate}`;
 }
 
 /** A recording is current when its text and voice still match the line (older recordings have no voice: they match). */
@@ -367,8 +370,8 @@ const isCurrent = (project: Project, cue: Cue): boolean => {
 };
 
 /** Lines whose Khmer text has no up-to-date voice recording. */
-export function linesNeedingVoice(project: Project): { id: string; text: string }[] {
-	return project.cues.filter((c) => c.text.trim() && !isCurrent(project, c)).map((c) => ({ id: c.id, text: c.text.trim() }));
+export function linesNeedingVoice(project: Project): { id: string; text: string; style?: string }[] {
+	return project.cues.filter((c) => c.text.trim() && !isCurrent(project, c)).map((c) => ({ id: c.id, text: c.text.trim(), ...(emotionStyle(c.emotion) ? { style: emotionStyle(c.emotion) } : {}) }));
 }
 
 /** The voice lines to play or export, each allowed to run until the next line starts. */
@@ -398,7 +401,7 @@ function stamped(p: Project): Project {
 }
 
 /** Changes anything that decides which voice speaks a line (voices, cast, speakers). */
-const updateVoicing = (fn: (p: Project) => Project) => state().update((p) => fn(stamped(p)));
+export const updateVoicing = (fn: (p: Project) => Project) => state().update((p) => fn(stamped(p)));
 
 /** After deleting a voice: the project and any character that used it move to the language's first instant voice. */
 export function forgetVoice(voice: string): void {
@@ -438,10 +441,10 @@ export async function removeOriginalVoices(quality: "fast" | "best"): Promise<bo
 	return true;
 }
 
-/** Speaks every line that has no current recording. True when every line has its voice. */
-export async function makeVoiceOver(): Promise<boolean> {
+/** Speaks every line that has no current recording (or only the `only` ones). True when every line has its voice. */
+export async function makeVoiceOver(only?: string[]): Promise<boolean> {
 	const { project } = state();
-	const lines = linesNeedingVoice(project);
+	const lines = linesNeedingVoice(project).filter((l) => !only || only.includes(l.id));
 	if (!lines.length) {
 		const has = project.cues.some((c) => c.text.trim());
 		// Nothing left to voice is success for a batch (a retry after the voice-over finished).
@@ -450,7 +453,7 @@ export async function makeVoiceOver(): Promise<boolean> {
 		return false;
 	}
 	// One run per voice: each character's lines are spoken together, so the voice stays the same.
-	const groups = new Map<string, { id: string; text: string }[]>();
+	const groups = new Map<string, { id: string; text: string; style?: string }[]>();
 	for (const line of lines) {
 		const v = voiceOf(project, project.cues.find((c) => c.id === line.id)!);
 		groups.set(v, [...(groups.get(v) ?? []), line]);
@@ -462,7 +465,7 @@ export async function makeVoiceOver(): Promise<boolean> {
 		k += 1;
 		const who = voice.cast?.filter((c) => c.voice === v).map((c) => c.name).join(", ");
 		const label = groups.size > 1 ? (who ? t("Voice-over {k}/{total}: {who}", { k, total: groups.size, who }) : t("Voice-over {k}/{total}", { k, total: groups.size })) : t("Voice-over");
-		const result = await runTask(`voice-${Date.now()}`, label, (id) => window.kroma.voiceOver(id, group, v, voice.rate), { kind: "voices", done: false, failed: t("{label} failed", { label }), retry: () => makeVoiceOver() });
+		const result = await runTask(`voice-${Date.now()}`, label, (id) => window.kroma.voiceOver(id, group, v, voice.rate), { kind: "voices", done: false, failed: t("{label} failed", { label }), retry: () => makeVoiceOver(only) });
 		if (!result) break;
 		voiced += Object.keys(result).length;
 		state().update((p) => {
@@ -475,7 +478,7 @@ export async function makeVoiceOver(): Promise<boolean> {
 	const missed = lines.length - voiced;
 	notify(
 		missed
-			? { kind: "voices", tone: "error", title: t("Voiced {done} of {total} lines", { done: voiced, total: lines.length }), detail: t("{n} not done yet.", { n: missed }), action: { label: t("Finish them"), run: () => makeVoiceOver() } }
+			? { kind: "voices", tone: "error", title: t("Voiced {done} of {total} lines", { done: voiced, total: lines.length }), detail: t("{n} not done yet.", { n: missed }), action: { label: t("Finish them"), run: () => makeVoiceOver(only) } }
 			: { kind: "voices", tone: "success", title: t("Voice-over ready · {n} lines", { n: voiced }), detail: short(project.name) },
 	);
 	await removeVoicesUnlessOff();

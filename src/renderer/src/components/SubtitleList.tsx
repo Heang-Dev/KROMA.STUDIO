@@ -14,6 +14,10 @@ import { Input } from "@/components/ui/input";
 import { IconButton } from "./common";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { t } from "@shared/i18n";
+import { EmotionChip, SpeedBadge } from "./VoiceFit";
+import { voicedSpeeds } from "@/lib/voicefit";
+import { voiceOf } from "@/lib/actions";
+import { isKvsVoice } from "@shared/types";
 
 export function SubtitleList() {
 	const cues = useEditor((s) => s.project.cues);
@@ -27,6 +31,11 @@ export function SubtitleList() {
 	const [replacing, setReplacing] = useState(false);
 	const listRef = useRef<HTMLDivElement>(null);
 	const translated = cues.filter((c) => c.text.trim()).length;
+	// Each voiced line's speed-up, and whether its voice acts emotions (only the voice engine's voices do).
+	const voiceSetup = useEditor((s) => s.project.voice);
+	const clips = useEditor((s) => s.project.clips);
+	const speeds = useMemo(() => voicedSpeeds(useEditor.getState().project), [cues, voiceSetup, clips]);
+	const acting = useMemo(() => new Set(cues.filter((c) => isKvsVoice(voiceOf(useEditor.getState().project, c))).map((c) => c.id)), [cues, voiceSetup]);
 
 	const visible = useMemo(() => {
 		const q = query.trim().toLowerCase();
@@ -83,7 +92,7 @@ export function SubtitleList() {
 			)}
 			<div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
 				{visible.map((cue) => (
-					<CueRow key={cue.id} cue={cue} cast={cast} active={cues[active]?.id === cue.id} selected={selectedId === cue.id} />
+					<CueRow key={cue.id} cue={cue} cast={cast} active={cues[active]?.id === cue.id} selected={selectedId === cue.id} tempo={speeds[cue.id]} acts={acting.has(cue.id)} />
 				))}
 				{cues.length === 0 && <EmptyState compact fill={false} scene="subtitles" title={t("No subtitles yet")} description={t(`They appear here after "Make {language} subtitles". You can fix any line by typing in it.`, { language: t(languageOf(language).name) })} />}
 			</div>
@@ -92,7 +101,7 @@ export function SubtitleList() {
 	);
 }
 
-const CueRow = memo(function CueRow({ cue, cast, active, selected }: { cue: Cue; cast?: CastMember[]; active: boolean; selected: boolean }) {
+const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts = false }: { cue: Cue; cast?: CastMember[]; active: boolean; selected: boolean; tempo?: number; acts?: boolean }) {
 	const update = useEditor((s) => s.update);
 	const setText = (text: string) => update((p) => ({ ...p, cues: p.cues.map((c) => (c.id === cue.id ? { ...c, text } : c)) }), false);
 	const focus = () => {
@@ -112,7 +121,9 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected }: { cue: Cue;
 					{formatTime(cue.start, true)} → {formatTime(cue.end, true)}
 				</button>
 				{cast && cast.length > 0 && <SpeakerChip cue={cue} cast={cast} />}
+				{cue.text.trim() && <EmotionChip cueId={cue.id} emotion={cue.emotion} acts={acts} />}
 				<span className="flex-1" />
+				<SpeedBadge tempo={tempo} />
 				<button
 					type="button"
 					aria-label={t("Delete line")}
