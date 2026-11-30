@@ -36,11 +36,12 @@ export function AIPanel() {
 	const target = languageOf(project.language);
 	const targetName = t(target.name);
 
+	const hasLines = useEditor((s) => s.project.cues.length > 0);
 	return (
 		<>
 			<Section
 				title={t("Auto {language} subtitles", { language: targetName })}
-				hint={t("Gets the original lines (from the site, or cloud speech-to-text), then translates them to {language} (Gemini, Google Translate or Claude, set in Settings). Long movies take a minute or two.", { language: targetName })}
+				hint={t("Gets every original line (the site's subtitles, or speech-to-text), then translates them to {language}.", { language: targetName })}
 				action={
 					<Button variant="ghost" size="icon-xs" aria-label={t("API keys and models")} onClick={() => useEditor.getState().openSettings("translation")}>
 						<Settings />
@@ -57,8 +58,9 @@ export function AIPanel() {
 						<AppSelect label={t("Translate to")} value={target.code} options={TARGET_LANGUAGES.map((l) => ({ value: l.code, label: l.code === l.native || (t(l.name) !== l.name && t(l.name) === l.native) ? t(l.name) : `${t(l.name)} · ${l.native}` }))} onChange={setTargetLanguage} />
 					</div>
 				</div>
-				<Button className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!media || busy} onClick={() => void autoKhmer(language)}>
-					<Zap /> {t("Make {language} subtitles", { language: targetName })}
+				{/* Once there are subtitles, doing it again replaces them (after asking): no longer the main button. */}
+				<Button variant={hasLines ? "outline" : "default"} className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!media || busy} onClick={() => void autoKhmer(language)}>
+					<Zap /> {hasLines ? t("Redo {language} subtitles…", { language: targetName }) : t("Make {language} subtitles", { language: targetName })}
 				</Button>
 				{!media && <p className="text-xs text-muted-foreground">{t("Add a video to the timeline first.")}</p>}
 				{media && site && <p className="text-xs text-muted-foreground">{t("This video has the site's own subtitles, so speech-to-text is skipped.")}</p>}

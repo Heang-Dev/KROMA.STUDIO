@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileAudio, Loader2, Play, Plus, Square, Trash2, Volume2, Wand2 } from "lucide-react";
-import { KVS_TEMPLATES, type KvsStatus, type KvsVoice, isKvsVoice } from "@shared/types";
+import { FileAudio, Loader2, Play, Plus, Square, Volume2, Wand2 } from "lucide-react";
+import { type KvsStatus, type KvsVoice, isKvsVoice } from "@shared/types";
 import { languageOf } from "@shared/languages";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { linesNeedingVoice, makeVoiceOver, removeOriginalVoices, setVoice, voiceSettings, forgetVoice } from "@/lib/actions";
+import { linesNeedingVoice, makeVoiceOver, removeOriginalVoices, setVoice, voiceSettings } from "@/lib/actions";
 import { runTask, useEditor } from "@/state/store";
-import { CharactersSection } from "./CharactersSection";
+import { CharactersSection, VoiceSelect } from "./CharactersSection";
+import { Switch } from "@/components/ui/switch";
 import { VoiceRecorder } from "./VoiceRecorder";
 import { VoiceFitSection } from "./VoiceFit";
 import { startEngine } from "./EngineStatus";
@@ -38,7 +39,6 @@ export function VoicePanel() {
 	const voice = voiceSettings(project);
 	const lang = languageOf(project.language);
 	const langName = t(lang.name);
-	const instant = lang.voices;
 	const busy = useBusy("voice");
 	const kvs = useKvs();
 	const player = usePlayer();
@@ -59,154 +59,69 @@ export function VoicePanel() {
 		void sample.current.play();
 	};
 
-	const chooseSource = (next: Source) => {
-		if (next === source) return;
-		if (next === "microsoft") setVoice({ voice: instant[0].id });
-		else if (next === "designed") setVoice({ voice: `kvs-design:${(kvs.status?.presets[0] ?? KVS_TEMPLATES[0]).name}` });
-		else if (next === "cloned" && kvs.voices.some((v) => !v.preset)) setVoice({ voice: `kvs-clone:${kvs.voices.find((v) => !v.preset)!.id}` });
-		else if (next === "cloned") setCloneOpen(true);
-	};
-
 	const engineOffline = kvs.status !== null && !kvs.status.online;
+
+	const clones = kvs.voices.filter((v) => !v.preset);
+	/** ▶ for a voice: plays its sample, or makes it first (a designed voice that has none yet). */
+	const sampleFor = (id: string) => {
+		const preset = id.startsWith("kvs-design:") ? id.slice("kvs-design:".length) : null;
+		if (preset && !kvs.voices.some((v) => v.preset === preset)) return <MakeSample name={preset} onMade={kvs.refresh} disabled={engineOffline} />;
+		return <PlaySample voice={id} rate={source === "microsoft" && id === voice.voice ? voice.rate : 0} player={player} />;
+	};
 
 	return (
 		<>
-			<CharactersSection clones={kvs.voices.filter((v) => !v.preset)} sample={(v) => <PlaySample voice={v} rate={voice.rate} player={player} />} />
 			<Section
 				title={voice.cast?.length ? t("Default voice") : t("{language} voice-over", { language: langName })}
 				hint={t("Reads the {language} subtitles aloud, timed to each line, over the original sound turned down.", { language: langName })}
+				action={<Switch checked={voice.enabled} onCheckedChange={(on) => setVoice({ enabled: on })} aria-label={t("Use the voice-over")} title={voice.enabled ? t("The voice-over is on (preview and export)") : t("The voice-over is off")} />}
 			>
-				<Segmented<Source>
-					label={t("Voice type")}
-					equalWidth
-					value={source}
-					options={[
-						{ value: "microsoft", label: t("Instant") },
-						{ value: "designed", label: t("Designed") },
-						{ value: "cloned", label: t("Cloned") },
-					]}
-					onChange={chooseSource}
-				/>
+				{/* One picker for every voice (yours, designed, instant), searchable, with ▶ on each to hear it first. */}
+				<div className="flex items-center gap-1">
+					<VoiceSelect value={voice.voice} clones={clones} onChange={(v) => setVoice({ voice: v })} label={t("Voice")} preview={sampleFor} />
+					{sampleFor(voice.voice)}
+				</div>
+				<div className="flex items-center justify-between text-xs">
+					<button type="button" className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => useEditor.getState().openVoices()}>
+						{t("Browse all voices →")}
+					</button>
+					<button type="button" className="flex items-center gap-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50" disabled={engineOffline} onClick={() => setCloneOpen(true)}>
+						<Plus className="size-3.5" /> {t("Clone a voice")}
+					</button>
+				</div>
 
 				{source === "microsoft" && (
-					<>
-						<Card className="px-0">
-							{instant.map((v) => (
-								<VoiceRow
-									key={v.id}
-									selected={voice.voice === v.id}
-									title={v.label.split(" ")[0]}
-									subtitle={v.label.includes("female") ? t("Female · Microsoft") : t("Male · Microsoft")}
-									onSelect={() => setVoice({ voice: v.id })}
-									sample={<PlaySample voice={v.id} rate={voice.rate} player={player} />}
-								/>
-							))}
-						</Card>
-						<Card>
-							<SliderField label={t("Speed")} value={voice.rate} min={-30} max={50} step={5} format={(v) => `${v > 0 ? "+" : ""}${v}%`} onChange={(v) => setVoice({ rate: v })} />
-						</Card>
-						<p className="text-xs text-muted-foreground">{lang.code === "km" ? t("Free Microsoft {language} voices: ready in seconds, good for drafts and checking timing.", { language: langName }) : t("Free Microsoft {language} voices: ready in seconds.", { language: langName })}</p>
-					</>
+					<Card>
+						<SliderField label={t("Speed")} value={voice.rate} min={-30} max={50} step={5} format={(v) => `${v > 0 ? "+" : ""}${v}%`} onChange={(v) => setVoice({ rate: v })} />
+					</Card>
 				)}
-
-				{source !== "microsoft" && (
-					<>
-						{lang.code !== "km" && (
-							<p className="rounded-md border border-dashed p-2.5 text-xs leading-relaxed text-muted-foreground">
-								{t("These voices are made for Khmer. For {language}, the Instant voices sound right; these may read {language} with a Khmer accent.", { language: langName })}
-							</p>
-						)}
-						{engineOffline ? (
-							<div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs leading-relaxed text-destructive">
-								{kvs.status?.local && kvs.status.installed === "missing"
-									? t("These voices need the voice engine. Install it once in Settings (about 2 GB).")
-									: kvs.status?.local
-										? t("The voice engine is off.")
-										: t("Kroma can't reach your Colab voice engine. {error}", { error: kvs.status?.error ?? "" })}
-								<div className="mt-2 flex gap-1.5">
-									{kvs.status?.local && kvs.status.installed !== "missing" && !kvs.status.cannotStart ? (
-										<Button size="xs" variant="outline" onClick={() => void startEngine().then(kvs.refresh)}>
-											{t("Start engine")}
-										</Button>
-									) : (
-										<Button size="xs" variant="outline" onClick={() => useEditor.getState().openSettings("voice-engine")}>
-											{kvs.status?.local && kvs.status.installed === "missing" ? t("Install the engine") : t("Set up the engine")}
-										</Button>
-									)}
-									<Button size="xs" variant="ghost" onClick={kvs.refresh}>
-										{t("Try again")}
-									</Button>
-								</div>
-							</div>
-						) : (
-							<p className="text-xs text-muted-foreground">
-								{t("The voice engine{device}: natural, expressive voices. Slower than Instant, so voice once the subtitles are final.", { device: kvs.status?.device ? ` (${kvs.status.device === "cuda" ? "GPU" : kvs.status.device === "mps" ? t("this computer, slower") : kvs.status.device})` : "" })}
-							</p>
-						)}
-
-						{source === "designed" && (
-							<p className="text-xs text-muted-foreground">
-								{t("▶ plays a sample.")} <Wand2 className="inline size-3" /> {t("makes one (once per voice): it also keeps that voice exactly the same in every video.")}
-							</p>
-						)}
-						{source === "designed" && (
-							<Card className="px-0">
-								{(kvs.status?.presets.length ? kvs.status.presets : KVS_TEMPLATES).map((p) => {
-									const id = `kvs-design:${p.name}`;
-									const saved = kvs.voices.some((v) => v.preset === p.name);
-									return (
-										<VoiceRow
-											key={p.name}
-											selected={voice.voice === id}
-											title={p.name}
-											subtitle={p.description}
-											onSelect={() => setVoice({ voice: id })}
-											sample={saved ? <PlaySample voice={id} rate={0} player={player} /> : <MakeSample name={p.name} onMade={kvs.refresh} disabled={engineOffline} />}
-										/>
-									);
-								})}
-							</Card>
-						)}
-
-						{source === "cloned" && (
-							<Card className="px-0">
-								{kvs.voices.filter((v) => !v.preset).map((v) => {
-									const id = `kvs-clone:${v.id}`;
-									const on = voice.voice === id;
-									return (
-										<div key={v.id} className={`flex items-center gap-2 px-3 py-2 ${on ? "bg-accent/50" : ""}`}>
-											<button type="button" className="min-w-0 flex-1 text-left" onClick={() => setVoice({ voice: id })} aria-pressed={on}>
-												<span className="block truncate text-[13px] font-medium">
-													{v.name} {on && <span className="text-xs font-normal text-muted-foreground">{t("· in use")}</span>}
-												</span>
-												<span className="block truncate text-[11px] text-muted-foreground">
-													{t("{seconds} s sample", { seconds: v.seconds.toFixed(0) })}{v.transcript ? ` · “${v.transcript}”` : ""}
-												</span>
-											</button>
-											<PlaySample voice={id} rate={0} player={player} />
-											<Button
-												variant="ghost"
-												size="icon-xs"
-												aria-label={t("Delete {name}", { name: v.name })}
-												onClick={() => {
-													if (!window.confirm(t(`Delete the voice "{name}"?`, { name: v.name }))) return;
-													void window.kroma.kvsDelete(v.id).then(() => {
-														forgetVoice(id);
-														kvs.refresh();
-													});
-												}}
-											>
-												<Trash2 />
-											</Button>
-										</div>
-									);
-								})}
-								<button type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] text-muted-foreground hover:bg-accent/40 hover:text-foreground" onClick={() => setCloneOpen(true)} disabled={engineOffline}>
-									<Plus className="size-4" /> {t("Clone a voice")}
-								</button>
-							</Card>
-						)}
-					</>
+				{source !== "microsoft" && lang.code !== "km" && (
+					<p className="rounded-md border border-dashed p-2.5 text-xs leading-relaxed text-muted-foreground">
+						{t("These voices are made for Khmer. For {language}, the Instant voices sound right; these may read {language} with a Khmer accent.", { language: langName })}
+					</p>
+				)}
+				{source !== "microsoft" && engineOffline && (
+					<div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs leading-relaxed text-destructive">
+						{kvs.status?.local && kvs.status.installed === "missing"
+							? t("These voices need the voice engine. Install it once in Settings (about 2 GB).")
+							: kvs.status?.local
+								? t("The voice engine is off.")
+								: t("Kroma can't reach your Colab voice engine. {error}", { error: kvs.status?.error ?? "" })}
+						<div className="mt-2 flex gap-1.5">
+							{kvs.status?.local && kvs.status.installed !== "missing" && !kvs.status.cannotStart ? (
+								<Button size="xs" variant="outline" onClick={() => void startEngine().then(kvs.refresh)}>
+									{t("Start engine")}
+								</Button>
+							) : (
+								<Button size="xs" variant="outline" onClick={() => useEditor.getState().openSettings("voice-engine")}>
+									{kvs.status?.local && kvs.status.installed === "missing" ? t("Install the engine") : t("Set up the engine")}
+								</Button>
+							)}
+							<Button size="xs" variant="ghost" onClick={kvs.refresh}>
+								{t("Try again")}
+							</Button>
+						</div>
+					</div>
 				)}
 
 				<Button className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!translated || busy || (isKvsVoice(voice.voice) && engineOffline)} onClick={() => void makeVoiceOver()}>
@@ -214,14 +129,18 @@ export function VoicePanel() {
 				</Button>
 				{translated > 0 ? (
 					<div className="space-y-2">
-						<div className="flex justify-between text-xs">
+						<div className="flex items-center justify-between gap-2 text-xs">
 							<span className="text-muted-foreground">{t("Lines voiced")}</span>
-							<span className="tabular-nums">
+							<span className="ml-auto tabular-nums">
 								{voiced} / {translated}
 							</span>
+							{voiced > 0 && (
+								<Button variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-xs" onClick={playSample}>
+									<Play className="size-3" /> {t("Hear the first line")}
+								</Button>
+							)}
 						</div>
 						<ProgressBar value={voiced / translated} />
-						{voiced > 0 && <p className="text-xs text-muted-foreground">{t("Changing a voice re-voices only the lines it speaks; editing a subtitle re-voices only that line.")}</p>}
 					</div>
 				) : (
 					<p className="text-xs text-muted-foreground">{t("Make the {language} subtitles first.", { language: langName })}</p>
@@ -229,62 +148,62 @@ export function VoicePanel() {
 				<TaskProgress prefix="voice" />
 			</Section>
 
-			<VoiceFitSection />
+			<CharactersSection clones={clones} sample={sampleFor} />
 
-			<Section title={t("Mix")}>
-				<Card>
-					<SwitchRow label={t("Use the voice-over")} description={t("In the preview and the export.")} checked={voice.enabled} onChange={(v) => setVoice({ enabled: v })} />
-					<SwitchRow
-						label={t("Remove the original voices")}
-						description={
-							removing
-								? t("Removing…")
-								: voice.removeVoices === undefined
-									? t("On: done automatically with the voice-over (or at export). Keeps the music and sound effects, drops the original speech.")
-									: t("Keeps the music and sound effects, drops the original speech. Runs on this computer: about 40 s per 5 minutes on a recent Mac or PC.")
-						}
-						checked={voice.removeVoices !== false}
-						onChange={(on) => {
-							if (!on) return setVoice({ removeVoices: false });
-							const ready = project.clips.every((c) => voice.backgrounds?.[c.mediaId] && voice.separation === quality);
-							if (ready) setVoice({ removeVoices: true, enabled: true });
-							else void removeOriginalVoices(quality);
-						}}
-					/>
-					{voice.removeVoices !== false || removing ? (
-						<>
-							<Row
-								stack
-								label={t("Quality")}
-								description={quality === "best" ? t("Cleanest, but slower than the video's length without a strong GPU.") : t("Fast and removes speech well.")}
-								control={
-									<Segmented<"fast" | "best">
-										equalWidth
-										label={t("Voice removal quality")}
-										size="sm"
-										value={quality}
-										options={[
-											{ value: "fast", label: t("Fast") },
-											{ value: "best", label: t("Best") },
-										]}
-										onChange={(q) => {
-											setQuality(q);
-											if (voice.removeVoices && q !== voice.separation) void removeOriginalVoices(q);
-										}}
-									/>
-								}
-							/>
-							<SliderField label={t("Music & effects")} value={voice.backgroundVolume ?? 1} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setVoice({ backgroundVolume: v })} />
-						</>
-					) : (
-						<SliderField label={t("Original sound")} value={voice.originalVolume} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setVoice({ originalVolume: v })} />
-					)}
-				</Card>
-				<TaskProgress prefix="separate" />
-				<Button variant="outline" size="sm" className="h-auto min-h-control w-full whitespace-normal py-1.5 leading-snug" disabled={!voiced} onClick={playSample}>
-					<Play /> {t("Hear the first line")}
-				</Button>
-			</Section>
+			{voice.enabled && (
+				<Section title={t("Mix")}>
+					<Card>
+						<SwitchRow
+							label={t("Remove the original voices")}
+							description={
+								removing
+									? t("Removing…")
+									: voice.removeVoices === undefined
+										? t("On: done automatically with the voice-over (or at export). Keeps the music and sound effects, drops the original speech.")
+										: t("Keeps the music and sound effects, drops the original speech. Runs on this computer: about 40 s per 5 minutes on a recent Mac or PC.")
+							}
+							checked={voice.removeVoices !== false}
+							onChange={(on) => {
+								if (!on) return setVoice({ removeVoices: false });
+								const ready = project.clips.every((c) => voice.backgrounds?.[c.mediaId] && voice.separation === quality);
+								if (ready) setVoice({ removeVoices: true, enabled: true });
+								else void removeOriginalVoices(quality);
+							}}
+						/>
+						{voice.removeVoices !== false || removing ? (
+							<>
+								<Row
+									stack
+									label={t("Quality")}
+									description={quality === "best" ? t("Cleanest, but slower than the video's length without a strong GPU.") : t("Fast and removes speech well.")}
+									control={
+										<Segmented<"fast" | "best">
+											equalWidth
+											label={t("Voice removal quality")}
+											size="sm"
+											value={quality}
+											options={[
+												{ value: "fast", label: t("Fast") },
+												{ value: "best", label: t("Best") },
+											]}
+											onChange={(q) => {
+												setQuality(q);
+												if (voice.removeVoices && q !== voice.separation) void removeOriginalVoices(q);
+											}}
+										/>
+									}
+								/>
+								<SliderField label={t("Music & effects")} value={voice.backgroundVolume ?? 1} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setVoice({ backgroundVolume: v })} />
+							</>
+						) : (
+							<SliderField label={t("Original sound")} value={voice.originalVolume} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setVoice({ originalVolume: v })} />
+						)}
+					</Card>
+					<TaskProgress prefix="separate" />
+				</Section>
+			)}
+
+			<VoiceFitSection />
 
 			<CloneDialog
 				open={cloneOpen}
@@ -365,21 +284,6 @@ function MakeSample({ name, onMade, disabled }: { name: string; onMade: () => vo
 		>
 			{busy ? <Loader2 className="animate-spin" /> : <Wand2 />}
 		</Button>
-	);
-}
-
-function VoiceRow({ selected, title, subtitle, onSelect, sample }: { selected: boolean; title: string; subtitle?: string; onSelect: () => void; sample: React.ReactNode }) {
-	return (
-		<div className={`flex items-center gap-2 px-3 py-2 ${selected ? "bg-accent/50" : "hover:bg-accent/25"}`}>
-			<button type="button" role="radio" aria-checked={selected} className="flex min-w-0 flex-1 items-start gap-2.5 text-left" onClick={onSelect}>
-				<span className={`mt-1 flex size-3.5 shrink-0 items-center justify-center rounded-full border ${selected ? "border-foreground" : "border-input"}`}>{selected && <span className="size-1.5 rounded-full bg-foreground" />}</span>
-				<span className="min-w-0">
-					<span className="block text-[13px] leading-snug font-medium">{title}</span>
-					{subtitle && <span className="block text-[11px] leading-snug text-muted-foreground">{subtitle}</span>}
-				</span>
-			</button>
-			<div className="shrink-0">{sample}</div>
-		</div>
 	);
 }
 

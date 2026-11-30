@@ -56,6 +56,8 @@ export function StepBar() {
 	const project = useEditor((s) => s.project);
 	const panel = useEditor((s) => s.panel);
 	const locked = useEditor((s) => Boolean(s.locked));
+	// The editing steps belong to the editor; other pages keep only "Next", which takes you back to it.
+	const inEditor = useEditor((s) => s.view.name === "editor");
 	// Exported = the saved project's last export still matches the video (survives a restart), or an export just finished.
 	const exported = useEditor((s) => latestTask(s.tasks, "export")?.status === "done" || (!!s.project.lastExport && s.project.lastExport.fingerprint === videoFingerprint(s.project)));
 	const steps = stepsOf(project, exported);
@@ -74,7 +76,7 @@ export function StepBar() {
 		<nav aria-label={t("Steps")} className="flex h-7 shrink-0 items-center gap-0.5 overflow-x-auto border-t bg-sidebar px-2 text-[11px] [scrollbar-width:none]">
 			{/* While a batch borrows the editor its project isn't yours to work on: no steps for it. */}
 			{locked && <span className="px-1.5 text-muted-foreground">{t("The steps are back when the batch is done.")}</span>}
-			{!locked && steps.map((step, i) => {
+			{!locked && inEditor && steps.map((step, i) => {
 				const current = step.id === currentId;
 				const content = (
 					<>
@@ -107,7 +109,7 @@ export function StepBar() {
 					</div>
 				);
 			})}
-			<span className={cn("ml-2 flex shrink-0 items-center", locked && "hidden")}>
+			<span className={cn("flex shrink-0 items-center", inEditor && "ml-2", locked && "hidden")}>
 				{next ? (
 					next.id === "export" ? (
 						<ExportMenu>

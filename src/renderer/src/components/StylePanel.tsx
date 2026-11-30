@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, Copy, X } from "lucide-react";
+import { BookmarkPlus, ChevronRight, Copy, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMyStyles } from "@/state/myStyles";
-import { CAPTION_ANIMATIONS } from "@shared/captionMotion";
+import { CAPTION_ANIMATIONS, motionAt, wordShares } from "@shared/captionMotion";
 import { type Aspect, type FitMode, SUBTITLE_FONTS, type SubtitleFont, type SubtitleStyle } from "@shared/types";
 import { PRESET_OPTIONS, type Preset, currentPreset, lookOf } from "@/lib/stylePresets";
-import { drawCue, ensureFonts } from "@/lib/subtitleRender";
+import { captionWords, drawCue, ensureFonts } from "@/lib/subtitleRender";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/state/store";
 import { AppSelect, Card, ChoiceTiles, Row, Section, Segmented, SliderField, SwitchRow } from "./common";
@@ -35,6 +35,70 @@ export function StylePanel() {
 
 	return (
 		<>
+			<Section title={t("Subtitle style")}>
+				{/* What people change most comes first: size, position, both languages. */}
+				<Card>
+					<SliderField label={t("Size")} value={style.size} min={0.025} max={0.1} step={0.002} format={(v) => `${Math.round(v * 1000) / 10}%`} onStart={begin} onChange={(v) => setStyle({ size: v }, false)} />
+					<SliderField label={t("Position")} value={style.position} min={0.2} max={0.98} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onStart={begin} onChange={(v) => setStyle({ position: v }, false)} />
+					<SwitchRow label={t("Bilingual")} description={t("The original line above the translation.")} checked={style.showSource} onChange={(v) => setStyle({ showSource: v })} />
+				</Card>
+				<Card>
+					<Row stack label={t("Preset")} control={<PresetGrid style={style} onPick={(v) => setStyle(lookOf(v))} onPickMine={(mine) => setStyle({ ...mine, showSource: style.showSource })} />} />
+					<Row
+						stack
+						label={t("Animation")}
+						description={t("How each line comes in, or follows the voice word by word.")}
+						control={
+							<div className="space-y-2">
+								<AppSelect label={t("Animation")} value={style.animation ?? "none"} options={CAPTION_ANIMATIONS.map((a) => ({ ...a, label: t(a.label), description: t(a.description) }))} onChange={(animation) => setStyle({ animation })} />
+								<AnimationPreview style={style} />
+							</div>
+						}
+					/>
+					{(style.animation === "words" || style.animation === "karaoke") && <Row label={t("Spoken word colour")} control={<ColorSwatch label={t("Spoken word colour")} value={style.highlightColor || "#ffe14d"} onChange={(v) => setStyle({ highlightColor: v })} />} />}
+					<Row
+						stack
+						label={t("Font")}
+						control={
+							<AppSelect
+								label={t("Font")}
+								value={style.font ?? "kantumruy"}
+								options={FONT_OPTIONS.map((f) => ({ ...f, label: `${f.label} · សួស្តី`, description: t(f.description) }))}
+								onChange={(font) => setStyle({ font })}
+								labelStyle={(font) => ({ fontFamily: `"${SUBTITLE_FONTS[font].family}", sans-serif`, fontSize: 14 })}
+							/>
+						}
+					/>
+				</Card>
+				<details className="group rounded-lg border bg-card/50">
+					<summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-[13px] select-none [&::-webkit-details-marker]:hidden">
+						<ChevronRight className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
+						<span className="min-w-0 flex-1">
+							{t("Fine-tune the look")}
+							<span className="block text-[11px] text-muted-foreground">{t("Outline, shadow, colours")}</span>
+						</span>
+					</summary>
+					<div className="border-t px-3.5 [&>*+*]:border-t">
+						<SliderField label={t("Outline")} value={style.outline} min={0} max={0.25} step={0.01} format={(v) => (v ? `${Math.round(v * 100)}` : t("Off"))} onStart={begin} onChange={(v) => setStyle({ outline: v }, false)} />
+						<SliderField label={t("Shadow")} value={style.shadow ?? 0} min={0} max={0.5} step={0.01} format={(v) => (v ? `${Math.round(v * 100)}` : t("Off"))} onStart={begin} onChange={(v) => setStyle({ shadow: v }, false)} />
+						{(style.shadow ?? 0) > 0 && (
+							<Row
+								label={t("Shadow colour")}
+								description={t("Dark drops a shadow; a bright colour makes a glow.")}
+								control={<ColorSwatch label={t("Shadow colour")} value={style.shadowColor || "#000000"} onChange={(v) => setStyle({ shadowColor: v === "#000000" ? "" : v })} />}
+							/>
+						)}
+						<Row label={t("Text colour")} control={<ColorSwatch label={t("Text colour")} value={style.color} onChange={(v) => setStyle({ color: v })} />} />
+						<Row label={t("Outline colour")} control={<ColorSwatch label={t("Outline colour")} value={style.outlineColor} onChange={(v) => setStyle({ outlineColor: v })} />} />
+						<SwitchRow label={t("Bold")} checked={style.bold} onChange={(v) => setStyle({ bold: v })} />
+						<SwitchRow label={t("Dark box behind the text")} checked={style.box} onChange={(v) => setStyle({ box: v })} />
+					</div>
+				</details>
+				<Card>
+					<SaveMyStyle style={style} />
+				</Card>
+			</Section>
+
 			<Section title={t("Format")} hint={t("Where the video is going. Export the same project in each format.")}>
 				<ChoiceTiles label={t("Format")} columns={3} value={project.aspect} options={ASPECTS.map((a) => ({ ...a, description: t(a.description) }))} onChange={(v) => update((p) => ({ ...p, aspect: v }))} />
 				<Card>
@@ -42,35 +106,55 @@ export function StylePanel() {
 				</Card>
 			</Section>
 
-			<Section title={t("Subtitle style")}>
-				<Card>
-					<Row stack label={t("Preset")} control={<PresetGrid style={style} onPick={(v) => setStyle(lookOf(v))} onPickMine={(mine) => setStyle({ ...mine, showSource: style.showSource })} />} />
-					<Row stack label={t("Animation")} description={t("How each line comes in, or follows the voice word by word.")} control={<AppSelect label={t("Animation")} value={style.animation ?? "none"} options={CAPTION_ANIMATIONS.map((a) => ({ ...a, label: t(a.label), description: t(a.description) }))} onChange={(animation) => setStyle({ animation })} />} />
-					{(style.animation === "words" || style.animation === "karaoke") && <Row label={t("Spoken word colour")} control={<ColorSwatch label={t("Spoken word colour")} value={style.highlightColor || "#ffe14d"} onChange={(v) => setStyle({ highlightColor: v })} />} />}
-					<Row stack label={t("Font")} control={<AppSelect label={t("Font")} value={style.font ?? "kantumruy"} options={FONT_OPTIONS.map((f) => ({ ...f, description: t(f.description) }))} onChange={(font) => setStyle({ font })} />} />
-					<SliderField label={t("Size")} value={style.size} min={0.025} max={0.1} step={0.002} format={(v) => `${Math.round(v * 1000) / 10}%`} onStart={begin} onChange={(v) => setStyle({ size: v }, false)} />
-					<SliderField label={t("Position")} value={style.position} min={0.2} max={0.98} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onStart={begin} onChange={(v) => setStyle({ position: v }, false)} />
-					<SliderField label={t("Outline")} value={style.outline} min={0} max={0.25} step={0.01} format={(v) => (v ? `${Math.round(v * 100)}` : t("Off"))} onStart={begin} onChange={(v) => setStyle({ outline: v }, false)} />
-					<SliderField label={t("Shadow")} value={style.shadow ?? 0} min={0} max={0.5} step={0.01} format={(v) => (v ? `${Math.round(v * 100)}` : t("Off"))} onStart={begin} onChange={(v) => setStyle({ shadow: v }, false)} />
-					{(style.shadow ?? 0) > 0 && (
-						<Row
-							label={t("Shadow colour")}
-							description={t("Dark drops a shadow; a bright colour makes a glow.")}
-							control={<ColorSwatch label={t("Shadow colour")} value={style.shadowColor || "#000000"} onChange={(v) => setStyle({ shadowColor: v === "#000000" ? "" : v })} />}
-						/>
-					)}
-					<Row label={t("Text colour")} control={<ColorSwatch label={t("Text colour")} value={style.color} onChange={(v) => setStyle({ color: v })} />} />
-					<Row label={t("Outline colour")} control={<ColorSwatch label={t("Outline colour")} value={style.outlineColor} onChange={(v) => setStyle({ outlineColor: v })} />} />
-					<SwitchRow label={t("Bold")} checked={style.bold} onChange={(v) => setStyle({ bold: v })} />
-					<SwitchRow label={t("Dark box behind the text")} checked={style.box} onChange={(v) => setStyle({ box: v })} />
-					<SwitchRow label={t("Bilingual")} description={t("The original line above the translation.")} checked={style.showSource} onChange={(v) => setStyle({ showSource: v })} />
-					<SaveMyStyle style={style} />
-				</Card>
-			</Section>
-
 			<SeriesLook />
 		</>
 	);
+}
+
+/**
+ * A sample line playing the chosen animation, drawn exactly as the video will be (same renderer), on a loop: what
+ * "Karaoke" or "Pop" looks like before choosing it.
+ */
+function AnimationPreview({ style }: { style: SubtitleStyle }) {
+	const ref = useRef<HTMLCanvasElement>(null);
+	const animation = style.animation ?? "none";
+	// A line in the language the subtitles are in (the Khmer fonts show best on Khmer).
+	const khmer = useEditor((s) => (s.project.language ?? "km") === "km");
+	useEffect(() => {
+		const canvas = ref.current;
+		if (!canvas) return;
+		let frame = 0;
+		let stopped = false;
+		const W = 640;
+		const H = 120;
+		const dpr = window.devicePixelRatio || 1;
+		canvas.width = W * dpr;
+		canvas.height = H * dpr;
+		const ctx = canvas.getContext("2d")!;
+		const look: SubtitleStyle = { ...style, size: 0.3, position: 0.72, showSource: false };
+		const cue = { text: khmer ? "សួស្តី សូមស្វាគមន៍មកកាន់ឆានែលខ្ញុំ" : "Hello, welcome to my channel", source: "" };
+		const layout = { width: W, height: H };
+		const shares = wordShares(captionWords(cue, look, layout));
+		const LINE = 2.4;
+		const PAUSE = 0.8;
+		const start = performance.now();
+		void ensureFonts().then(() => {
+			const draw = () => {
+				if (stopped) return;
+				const elapsed = ((performance.now() - start) / 1000) % (LINE + PAUSE);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				ctx.clearRect(0, 0, W, H);
+				if (elapsed < LINE) drawCue(ctx, cue, look, layout, motionAt(look.animation, shares, LINE, elapsed));
+				frame = requestAnimationFrame(draw);
+			};
+			draw();
+		});
+		return () => {
+			stopped = true;
+			cancelAnimationFrame(frame);
+		};
+	}, [style, animation, khmer]);
+	return <canvas ref={ref} aria-hidden className="aspect-[16/3] w-full rounded-md border bg-[repeating-conic-gradient(#1a1a1a_0_25%,#222_0_50%)] bg-[length:16px_16px]" />;
 }
 
 /** "Use this look for other episodes…": the series' other projects get this one's look. */
@@ -117,6 +201,7 @@ const labelClass = (on: boolean) => cn("truncate px-2 py-1 text-[11px]", on ? "f
  */
 function PresetGrid({ style, onPick, onPickMine }: { style: SubtitleStyle; onPick: (preset: Preset) => void; onPickMine: (style: SubtitleStyle) => void }) {
 	const current = currentPreset(style);
+	const [all, setAll] = useState(false);
 	const mine = useMyStyles((s) => s.list);
 	const load = useMyStyles((s) => s.load);
 	useEffect(() => void load(), [load]);
@@ -151,7 +236,24 @@ function PresetGrid({ style, onPick, onPickMine }: { style: SubtitleStyle; onPic
 					</div>
 				</div>
 			)}
-			{GROUPS.map((group) => (
+			{!all && (
+				// A short row first (the one in use and the favourites); the whole collection is one click away.
+				<div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1.5">
+					{[...new Set([...(current ? [current] : []), ...PRESET_OPTIONS.map((o) => o.value)])].slice(0, 6).map((value) => {
+						const o = PRESET_OPTIONS.find((x) => x.value === value)!;
+						return (
+							<button key={o.value} type="button" role="radio" aria-checked={current === o.value} title={t(o.label)} onClick={() => onPick(o.value)} className={tileClass(current === o.value)}>
+								<PresetTile look={{ ...style, ...lookOf(o.value) }} />
+								<span className={labelClass(current === o.value)}>{t(o.label)}</span>
+							</button>
+						);
+					})}
+				</div>
+			)}
+			<Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => setAll((v) => !v)}>
+				{all ? t("Fewer styles") : t("More styles ({n})", { n: PRESET_OPTIONS.length })}
+			</Button>
+			{all && GROUPS.map((group) => (
 				<div key={group} className="space-y-1.5">
 					<p className="text-[11px] text-muted-foreground">{t(group)}</p>
 					<div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1.5">

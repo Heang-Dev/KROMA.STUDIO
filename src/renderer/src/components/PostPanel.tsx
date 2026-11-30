@@ -209,6 +209,14 @@ export function PostPanel() {
 							{busy ? <Loader2 className="animate-spin" /> : <Send />}{" "}
 							{selected.length ? t("Post to {platforms}", { platforms: selected.map((s) => PLATFORM_NAMES[s]).join(", ") }) : t("Choose where to post")}
 						</Button>
+						{/* Why the button is greyed out, when it is. */}
+						{!busy && (!project.clips.length ? (
+							<p className="text-xs text-muted-foreground">{t("Add a video first.")}</p>
+						) : !translated.length ? (
+							<p className="text-xs text-muted-foreground">{t("Translate the subtitles first.")}</p>
+						) : !selected.length ? (
+							<p className="text-xs text-muted-foreground">{t("Tick at least one platform above.")}</p>
+						) : null)}
 						<TaskProgress prefix="export" />
 						<TaskProgress prefix="publish" />
 					</>

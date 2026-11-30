@@ -73,7 +73,7 @@ function RecapDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 				<div className="@container space-y-4">
 					<div className="space-y-2">
 						<p className="text-[13px]">{t("Tone")}</p>
-						<ChoiceTiles<RecapTone> label={t("Tone")} value={tone} onChange={setTone} options={RECAP_TONES.map((o) => ({ value: o.value, label: t(o.label), description: t(o.description) }))} />
+						<ChoiceTiles<RecapTone> label={t("Tone")} value={tone} onChange={setTone} options={RECAP_TONES.map((o) => ({ value: o.value, label: t(o.label), description: `${t(o.description)} · “${o.example}”` }))} />
 					</div>
 					<div className="space-y-2">
 						<p className="text-[13px]">{t("Narration")}</p>

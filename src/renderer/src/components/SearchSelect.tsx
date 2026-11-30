@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -51,6 +51,8 @@ export function SearchSelect<T extends string>({
 	icon,
 	className,
 	disabled,
+	trailing,
+	labelStyle,
 }: {
 	value: T | null;
 	options: SearchSelectOption<T>[];
@@ -64,6 +66,10 @@ export function SearchSelect<T extends string>({
 	icon?: ReactNode;
 	className?: string;
 	disabled?: boolean;
+	/** Something at the end of each option, like ▶ to hear a voice before choosing it (clicking it doesn't choose). */
+	trailing?: (value: T) => ReactNode;
+	/** How an option's name is drawn, e.g. a font's name in that font. */
+	labelStyle?: (value: T) => CSSProperties | undefined;
 }) {
 	const [open, setOpen] = useState(false);
 	const selected = options.find((o) => o.value === value);
@@ -90,7 +96,9 @@ export function SearchSelect<T extends string>({
 					)}
 				>
 					{icon && <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">{icon}</span>}
-					<span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")}>{selected?.label ?? placeholder}</span>
+					<span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")} style={selected ? labelStyle?.(selected.value) : undefined}>
+						{selected?.label ?? placeholder}
+					</span>
 					<ChevronDown className="size-4 shrink-0 text-muted-foreground opacity-70" />
 				</button>
 			</PopoverTrigger>
@@ -117,9 +125,17 @@ export function SearchSelect<T extends string>({
 										>
 											<span className="absolute left-2 flex size-4 items-center justify-center">{isSelected && <Check className="size-3.5" />}</span>
 											<span className="flex min-w-0 flex-1 flex-col">
-												<span className={cn("truncate", isSelected && "font-medium")}>{o.label}</span>
+												<span className={cn("truncate", isSelected && "font-medium")} style={labelStyle?.(o.value)}>
+													{o.label}
+												</span>
 												{o.description && <span className="truncate text-[11px] text-muted-foreground">{o.description}</span>}
 											</span>
+											{trailing && (
+												// Its own clicks stay its own: listening to an option doesn't pick it or close the list.
+												<span className="shrink-0" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+													{trailing(o.value)}
+												</span>
+											)}
 										</CommandItem>
 									);
 								})}

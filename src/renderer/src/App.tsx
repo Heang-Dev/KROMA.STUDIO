@@ -149,7 +149,8 @@ export function App() {
 							) : (
 								<>
 									<div className="relative shrink-0 border-r bg-sidebar" style={{ width: leftWidth }}>
-										<aside className="@container h-full divide-y overflow-y-auto">
+										{/* Keyed by panel: each opens at its top, not scrolled to where the last one was. */}
+										<aside key={panel} className="@container h-full divide-y overflow-y-auto">
 											{panel === "media" && <MediaPanel />}
 											{panel === "ai" && <AIPanel />}
 											{panel === "voice" && <VoicePanel />}
@@ -288,6 +289,7 @@ function stepLine(item: Parameters<typeof stepText>[0]): string {
 const setZoomVar = (zoom: number) => document.documentElement.style.setProperty("--ui-zoom", String(zoom));
 
 function TopBar() {
+	const inEditor = useEditor((s) => s.view.name === "editor");
 	const name = useEditor((s) => s.project.name);
 	const dirty = useEditor((s) => s.dirty);
 	const canUndo = useEditor((s) => s.past.length > 0);
@@ -344,7 +346,8 @@ function TopBar() {
 				</IconButton>
 				<NotificationBell />
 				<Separator orientation="vertical" className="mx-1.5 h-4!" />
-				{exporting ? (
+				{/* Exporting belongs to the editor (other pages have nothing to export). */}
+				{!inEditor ? null : exporting ? (
 					<Button variant="outline" size="sm" onClick={() => exportTask && void window.kroma.cancel(exportTask.id)}>
 						{t("Cancel export")}
 					</Button>

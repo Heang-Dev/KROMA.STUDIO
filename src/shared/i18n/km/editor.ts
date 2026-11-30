@@ -475,6 +475,27 @@ const km: Record<string, string> = {
 	"Press the red button and start reading": "ចុចប៊ូតុងក្រហម ហើយចាប់ផ្តើមអាន",
 	"Microphone: {device}": "មីក្រូហ្វូន៖ {device}",
 	"Open Microphone settings": "បើកការកំណត់មីក្រូហ្វូន",
+	// 0.6: the voice panel, style panel, translate panel and other pages
+	"Gets every original line (the site's subtitles, or speech-to-text), then translates them to {language}.": "យកឃ្លាដើមទាំងអស់ (អក្សររត់របស់គេហទំព័រ ឬការបំប្លែងសំឡេងទៅជាអក្សរ) បន្ទាប់មកបកប្រែពួកវាទៅជា{language}។",
+	"Redo {language} subtitles…": "ធ្វើអក្សររត់{language}ឡើងវិញ…",
+	"Each character speaks with their own voice. To change who says a line, click the coloured name on that line in the subtitles.": "តួអង្គនីមួយៗនិយាយដោយសំឡេងរបស់ខ្លួន។ ដើម្បីប្តូរអ្នកនិយាយឃ្លាមួយ ចុចលើឈ្មោះពណ៌នៅលើឃ្លានោះក្នុងអក្សររត់។",
+	"Optional: a different voice for each person who speaks.": "ជាជម្រើស៖ សំឡេងខុសៗគ្នាសម្រាប់មនុស្សម្នាក់ៗដែលនិយាយ។",
+	"Tick the videos you want.": "ធីកវីដេអូដែលអ្នកចង់បាន។",
+	"1 Paste links  →  2 Find videos  →  3 Tick  →  4 Download": "1 បិទភ្ជាប់តំណ  →  2 រកវីដេអូ  →  3 ធីក  →  4 ទាញយក",
+	"Translate the subtitles first.": "សូមបកប្រែអក្សររត់ជាមុនសិន។",
+	"Tick at least one platform above.": "ធីកយ៉ាងហោចណាស់វេទិកាមួយនៅខាងលើ។",
+	"Fine-tune the look": "កែរូបរាងលម្អិត",
+	"Outline, shadow, colours": "គែម ស្រមោល ពណ៌",
+	"Fewer styles": "រចនាប័ទ្មតិចជាងនេះ",
+	"More styles ({n})": "រចនាប័ទ្មច្រើនទៀត ({n})",
+	"1 line too fast": "1 ឃ្លាលឿនពេក",
+	"{n} lines too fast": "{n} ឃ្លាលឿនពេក",
+	"Every line fits its time": "គ្រប់ឃ្លាសមនឹងពេលវេលារបស់វា",
+	"Fine-tune: timing and emotion": "កែលម្អិត៖ ពេលវេលា និងអារម្មណ៍",
+	"Fix 1 long line": "កែ 1 ឃ្លាវែង",
+	"The voice-over is on (preview and export)": "ការដាក់សំឡេងកំពុងបើក (ការមើលជាមុន និងការនាំចេញ)",
+	"The voice-over is off": "ការដាក់សំឡេងកំពុងបិទ",
+	"Browse all voices →": "មើលសំឡេងទាំងអស់ →",
 };
 
 export default km;
