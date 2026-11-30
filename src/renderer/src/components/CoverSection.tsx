@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Crosshair, FolderOpen, ImageDown, Loader2, RectangleHorizontal, RectangleVertical, Sparkles } from "lucide-react";
+import { Crosshair, FolderOpen, ImageDown, Languages, Loader2, RectangleHorizontal, RectangleVertical, Sparkles } from "lucide-react";
+import { hasWrongScript, languageOf } from "@shared/languages";
+import { Slider } from "@/components/ui/slider";
+import { formatTime } from "@/lib/timeline";
+import { coverOriginalSubtitles } from "@/lib/objects";
 import type { PostFormat } from "@shared/batch";
 import { COVER_LABELS, COVER_SIZE, COVER_TEMPLATES, type CoverLabel, type CoverSettings, type CoverTemplate } from "@shared/cover";
 import { Button } from "@/components/ui/button";
@@ -21,6 +25,16 @@ const SIZES: { value: PostFormat; label: string }[] = [
 type Frame = ImageBitmap | null;
 
 /** Draws a cover into a canvas (full size for the preview, small for the design tiles). */
+/** The value, `ms` after it stops changing (so dragging doesn't load a frame for every step). */
+function useDebounced<T>(value: T, ms: number): [T] {
+	const [settled, setSettled] = useState(value);
+	useEffect(() => {
+		const timer = setTimeout(() => setSettled(value), ms);
+		return () => clearTimeout(timer);
+	}, [value, ms]);
+	return [settled];
+}
+
 function useCoverCanvas(frame: Frame, width: number, height: number, settings: CoverSettings, label: string, title: string, blurs: ReturnType<typeof coverBlurs>) {
 	const ref = useRef<HTMLCanvasElement>(null);
 	const key = JSON.stringify([width, height, settings, label, title, blurs]);
@@ -51,6 +65,9 @@ export function CoverSection() {
 	const [format, setFormat] = useState<PostFormat>("16:9");
 	const [busy, setBusy] = useState<"" | "pick" | "save">("");
 	const [frame, setFrame] = useState<Frame>(null);
+	// The moment being dragged to (the preview follows it), until it's let go and kept.
+	const [scrub, setScrub] = useState<number | null>(null);
+	const [scrubbed] = useDebounced(scrub, 120);
 
 	// The frame: the chosen moment (Kroma picks a good one the first time).
 	useEffect(() => {
@@ -58,14 +75,29 @@ export function CoverSection() {
 		let cancelled = false;
 		void (async () => {
 			await ensureFonts();
-			const at = await coverTime().catch(() => 0);
+			const at = scrubbed ?? (await coverTime().catch(() => 0));
 			const image = await coverFrame(media.path, at).catch(() => null);
 			if (!cancelled) setFrame(image);
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [media?.path, settings.time]);
+	}, [media?.path, settings.time, scrubbed]);
+
+	// A title in another language (the Chinese series name) is translated once, here, unless one is typed.
+	useEffect(() => {
+		if (settings.title || !words.title || !hasWrongScript(words.title, languageOf(project.language).code)) return;
+		let cancelled = false;
+		void window.kroma.getSettings().then(async (view) => {
+			if (view.translateTitles === false) return;
+			const title = await window.kroma.translateTitle(words.title, languageOf(project.language).code).catch(() => "");
+			if (title && !cancelled && !coverSettingsOf(useEditor.getState().project).title) setCover({ title }, false);
+		});
+		return () => {
+			cancelled = true;
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [words.title, settings.title]);
 
 	const size = COVER_SIZE[format];
 	const preview = useCoverCanvas(frame, size.width, size.height, settings, words.label, words.title, blurs);
@@ -84,6 +116,19 @@ export function CoverSection() {
 		} finally {
 			setBusy("");
 		}
+	};
+	const hide = async () => {
+		setBusy("pick");
+		try {
+			await coverOriginalSubtitles();
+		} finally {
+			setBusy("");
+		}
+	};
+	const translate = async () => {
+		const title = await window.kroma.translateTitle(settings.title || words.title, languageOf(project.language).code).catch(() => "");
+		if (title) setCover({ title });
+		else useEditor.getState().showToast(t("Couldn't translate the title. Check the translator in Settings."), "error");
 	};
 	const save = async () => {
 		setBusy("save");
@@ -121,6 +166,34 @@ export function CoverSection() {
 							<Crosshair /> {t("Use the playhead")}
 						</Button>
 					</div>
+					{/* Or choose the moment yourself: the preview follows while you drag. */}
+					<div className="space-y-1.5 pt-1">
+						<div className="flex items-center justify-between text-[11px] text-muted-foreground">
+							<span>{t("Or drag to choose the frame")}</span>
+							<span className="font-mono tabular-nums">{formatTime(scrub ?? settings.time ?? 0, true)}</span>
+						</div>
+						<Slider
+							min={0}
+							max={Math.max(0.1, media.duration - 0.1)}
+							step={0.1}
+							value={[scrub ?? settings.time ?? 0]}
+							onValueChange={(v) => setScrub(v[0])}
+							onValueCommit={(v) => {
+								setScrub(null);
+								setCover({ time: v[0] });
+							}}
+							aria-label={t("Cover frame")}
+						/>
+					</div>
+					{blurs.length === 0 && (
+						<p className="text-[11px] leading-relaxed text-muted-foreground">
+							{t("Subtitles burned into the video show on the cover too.")}{" "}
+							<button type="button" className="font-medium text-foreground underline-offset-2 hover:underline disabled:opacity-50" disabled={busy !== ""} onClick={() => void hide()}>
+								{t("Hide original subtitles")}
+							</button>{" "}
+							{t("(on the video too)")}
+						</p>
+					)}
 				</Card>
 
 				{/* Design: each one drawn on this episode's frame */}
@@ -155,7 +228,19 @@ export function CoverSection() {
 							</div>
 						}
 					/>
-					<Row stack label={t("Title")} description={settings.title ? undefined : t("The series folder's name, unless you type one.")} control={<Input aria-label={t("Cover title")} lang="km" placeholder={words.title || t("The series name")} value={settings.title ?? ""} onChange={(e) => setCover({ title: e.target.value }, false)} />} />
+					<Row
+						stack
+						label={t("Title")}
+						description={settings.title ? undefined : t("The series folder's name, unless you type one.")}
+						control={
+							<div className="flex gap-1.5">
+								<Input aria-label={t("Cover title")} lang="km" className="min-w-0 flex-1" placeholder={words.title || t("The series name")} value={settings.title ?? ""} onChange={(e) => setCover({ title: e.target.value }, false)} />
+								<Button variant="outline" size="sm" className="shrink-0" onClick={() => void translate()} title={t("Translate the title")}>
+									<Languages /> {t("Translate")}
+								</Button>
+							</div>
+						}
+					/>
 					<Row
 						stack
 						label={t("Colour")}

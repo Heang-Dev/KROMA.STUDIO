@@ -5,6 +5,8 @@
 
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { hasWrongScript } from "@shared/languages";
+import { translateTitles } from "./ai";
 import { basename, dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BrowserWindow, dialog, shell } from "electron";
@@ -195,7 +197,43 @@ export function addDownloads(videos: ListedVideo[], group: string, groupSize: nu
 	state = { ...state, items: [...state.items.filter((i) => !urls.has(i.url)), ...fresh] };
 	changed(true);
 	pump();
+	void translateItemTitles(fresh.filter((i) => !i.untitled));
 	return fresh.length;
+}
+
+/**
+ * Titles in another language (most dramas are Chinese) get a translation, shown with the original and given to the
+ * video's project (its cover and posts use it). Off in Settings → Downloads; quietly skipped when no translator works.
+ */
+async function translateItemTitles(items: DownloadItem[]): Promise<void> {
+	const settings = loadSettings();
+	if (settings.translateTitles === false) return;
+	const todo = items.filter((i) => !i.titleTranslated && hasWrongScript(i.title, "km"));
+	if (!todo.length) return;
+	let found: string[];
+	try {
+		found = await translateTitles(todo.map((i) => i.title), "km", settings);
+	} catch {
+		return;
+	}
+	todo.forEach((item, k) => {
+		const title = found[k];
+		if (!title || !state.items.some((i) => i.id === item.id)) return;
+		patch(item.id, { titleTranslated: title });
+		const path = state.items.find((i) => i.id === item.id)?.projectPath;
+		if (path) giveProjectTitle(path, title);
+	});
+}
+
+/** Writes a translated title into a project file (made before the translation came back). */
+function giveProjectTitle(path: string, title: string): void {
+	try {
+		const project = JSON.parse(readFileSync(path, "utf8")) as { titleTranslated?: string };
+		if (project.titleTranslated) return;
+		writeFileSync(path, JSON.stringify({ ...project, titleTranslated: title }, null, "\t"));
+	} catch {
+		// the project was moved or isn't readable: the translation stays on the download
+	}
 }
 
 /** Marks downloads as handed to Batch (the renderer runs Batch). */
@@ -302,6 +340,9 @@ async function download(item: DownloadItem): Promise<void> {
 			patch(item.id, { progress: -1, message: t("Making the project…") });
 			projectPath = ensureProject({ ...item, title: result.title }, result.media);
 		} else projectPath = findProject(item);
+		// A video listed without its title (a Bilibili channel) has one now: translate it too.
+		const now = state.items.find((i) => i.id === item.id);
+		if (now && !now.titleTranslated && result.title) void translateItemTitles([{ ...now, title: result.title }]);
 		if (!result.skipped) finished(true, result.title || item.title, projectPath ? { kind: "openProject", path: projectPath } : result.media ? { kind: "showFile", path: result.media.path } : undefined);
 		patch(item.id, {
 			status: result.skipped ? "skipped" : "done",
@@ -506,7 +547,8 @@ function ensureProject(item: DownloadItem, media: MediaItem): string {
 	const stem = numbered(item.index, item.groupSize, item.title);
 	let path = join(dir, `${stem}.kroma`);
 	for (let n = 2; existsSync(path); n++) path = join(dir, `${stem} (${n}).kroma`);
-	writeFileSync(path, JSON.stringify(buildProject(media, item.title, randomUUID), null, "\t"));
+	const fresh = buildProject(media, item.title, randomUUID);
+	writeFileSync(path, JSON.stringify(item.titleTranslated ? { ...fresh, titleTranslated: item.titleTranslated } : fresh, null, "\t"));
 	projects().set(item.url, path);
 	return path;
 }

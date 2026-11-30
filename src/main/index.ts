@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session, shell, systemPreferences } from "electron";
 import { parseSubtitles } from "@shared/srt";
 import { type CaptionRequest, type ExportRequest, type MediaItem, type MyStyle, type Project, type PublishRequest, type Settings, type StoryRequest, UI_ZOOM_STEPS, isKvsVoice } from "@shared/types";
-import { fallbackCount, findGlossaryTerms, translateToKhmer, writeCaptions, type TranslateLine } from "./ai";
+import { fallbackCount, findGlossaryTerms, translateToKhmer, writeCaptions, type TranslateLine, translateTitles } from "./ai";
 import { loadGlossary, saveGlossary } from "./glossary";
 import { detectBurnedSubtitles } from "./hardsubs";
 import { coverFrame, pickCoverTime, saveCover } from "./cover";
@@ -384,6 +384,14 @@ function registerIpc(): void {
 	ipcMain.handle("task:listenWindows", (_e, taskId: string, path: string, windows: { start: number; end: number }[], language: string) =>
 		task(taskId, (p, s) => transcribeWindows(path, windows, language, loadSettings(), p, s)),
 	);
+	// A video title in the subtitles' language (empty when the translator isn't set up or fails).
+	ipcMain.handle("title:translate", async (_e, title: string, language?: string) => {
+		try {
+			return (await translateTitles([title], language ?? "km", loadSettings()))[0] ?? "";
+		} catch {
+			return "";
+		}
+	});
 	ipcMain.handle("task:translate", (_e, taskId: string, lines: TranslateLine[], notes: string, language?: string, projectPath?: string | null) =>
 		task(taskId, async (p, s, partial) => {
 			const translations = await translateToKhmer(lines, notes, loadSettings(), p, s, language, false, loadGlossary(projectPath), (batch) => partial(batch));

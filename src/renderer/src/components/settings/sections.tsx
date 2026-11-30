@@ -557,6 +557,12 @@ const BROWSERS = [
 
 function DownloadsSection({ settings, save }: SectionProps) {
 	return (
+		<>
+		<Group title={t("Titles")} description={t("Video titles in another language, translated for you.")}>
+			<Card>
+				<SwitchRow label={t("Translate video titles")} description={t("Chinese (and other) titles get a Khmer translation, shown with the original: in the Download Center, the media list and on covers. Uses your translator.")} checked={settings.translateTitles !== false} onChange={(v) => void save({ translateTitles: v })} />
+			</Card>
+		</Group>
 		<Group title={t("Logins")} description={t("Sites like Bilibili only give 1080p, and some videos only play, when you're signed in.")}>
 			<Card>
 				<Row
@@ -566,6 +572,7 @@ function DownloadsSection({ settings, save }: SectionProps) {
 				/>
 			</Card>
 		</Group>
+		</>
 	);
 }
 

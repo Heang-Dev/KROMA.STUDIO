@@ -33,6 +33,25 @@ export function addMedia(items: MediaItem[]): void {
 		const name = p.name === "Untitled" ? playable[0].name.replace(/\.[^.]+$/, "").slice(0, 60) : p.name;
 		return { ...p, media, clips, aspect, name };
 	});
+	void translateTitle();
+}
+
+/**
+ * The project's title in the subtitles' language (a Chinese video title → Khmer), kept next to its name: the cover
+ * and the media list use it. Done once, in the background; off in Settings → Downloads.
+ */
+export async function translateTitle(force = false): Promise<string | null> {
+	const project = state().project;
+	const lang = languageOf(project.language);
+	const media = project.media.find((m) => m.id === project.clips[0]?.mediaId) ?? project.media[0];
+	const original = (project.name === "Untitled" ? media?.name.replace(/\.[^.]+$/, "") : project.name)?.trim();
+	if (!original || (!force && project.titleTranslated) || !hasWrongScript(original, lang.code)) return project.titleTranslated ?? null;
+	const view = force ? null : await window.kroma.getSettings().catch(() => null);
+	if (view && view.translateTitles === false) return null;
+	const title = await window.kroma.translateTitle(original, lang.code).catch(() => "");
+	if (!title) return null;
+	state().update((p) => ({ ...p, titleTranslated: title }), false);
+	return title;
 }
 
 export function appendToTimeline(media: MediaItem): void {

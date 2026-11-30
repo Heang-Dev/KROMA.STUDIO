@@ -55,6 +55,8 @@ export interface DownloadItem {
 	quality: DownloadQuality;
 	subtitles: boolean;
 	makeProjects: boolean;
+	/** The title translated (Khmer…), shown with the original. */
+	titleTranslated?: string;
 	/** Goes to Batch once downloaded (the option when it was added). */
 	thenBatch?: boolean;
 	/** Already handed to Batch, so it isn't added twice. */

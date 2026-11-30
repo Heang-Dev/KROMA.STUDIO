@@ -109,6 +109,8 @@ export interface Project {
 	voice?: VoiceSettings;
 	/** Things on top of the video: blur boxes (to hide burned-in subtitles), logos, text. */
 	objects?: VideoObject[];
+	/** The video's title in the language the subtitles are translated into (the name stays the original). */
+	titleTranslated?: string;
 	/** The language the subtitles are translated into (see shared/languages). Khmer when missing. */
 	language?: string;
 	/** The social posts written for this video (kept so they can be edited and posted later). */
@@ -299,6 +301,8 @@ export interface Settings {
 	notifySound: boolean;
 	/** Work that fails for a passing reason (busy, a dropped connection) is tried again this many times (0 = never). */
 	autoRetry: number;
+	/** Video titles (downloads, added videos) are translated too, shown next to the original. */
+	translateTitles: boolean;
 	/** The sound for finished work, and for a failure: a macOS system sound name (other systems use their own). */
 	notifySoundDone: string;
 	notifySoundFailed: string;
@@ -481,6 +485,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	uiLanguage: "auto",
 	notifySound: true,
 	autoRetry: 2,
+	translateTitles: true,
 	notifySoundDone: "Glass",
 	notifySoundFailed: "Basso",
 	notifyDownloads: true,
