@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.7.2 — 2026-11-30
+
+Khmer titles, any frame for your cover, and a subtitle list that follows along.
+
+- **Titles in Khmer.** Chinese (and other) video titles now get a Khmer translation, shown with the original: in the Download Center's queue, in **Media**, and as the cover's title. Turn it off in **Settings → Downloads → Translate video titles**. The cover's **Title** also has a **Translate** button.
+- **Choose any frame for the cover.** In **Post → Cover**, drag **Or drag to choose the frame** to any moment of the video and the preview follows, next to **Auto-pick a frame** and **Use the playhead**. If the video has subtitles burned into it, the cover offers **Hide original subtitles** to blur them.
+- **The subtitle list follows the video.** While it plays, the **Subtitles** list glides to keep the line being said in the middle, clearly highlighted. Scroll it yourself and it waits a moment before following again.
+
 ## 0.7.1 — 2026-11-30
 
 A fuller player, and an undo for format changes.
