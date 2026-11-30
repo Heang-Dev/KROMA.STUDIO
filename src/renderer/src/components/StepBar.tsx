@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { requestExport } from "@/lib/exportCheck";
 import { ArrowRight, Check, Minimize2, Sparkles, Zap } from "lucide-react";
 import { languageOf } from "@shared/languages";
 import { ASPECT_SIZE, DEFAULT_STYLE, type ExportQuality, type Project, estimateSize } from "@shared/types";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { exportVideo, linesNeedingVoice, videoFingerprint, voiceSettings } from "@/lib/actions";
+import { linesNeedingVoice, videoFingerprint, voiceSettings } from "@/lib/actions";
 import { totalDuration } from "@/lib/timeline";
 import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -155,7 +156,7 @@ export function ExportMenu({ children }: { children: ReactNode }) {
 			<DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-72">
 				{EXPORT_SIZES.map((o) => (
-					<DropdownMenuItem key={o.quality} onClick={() => void exportVideo(o.quality)} className="items-start">
+					<DropdownMenuItem key={o.quality} onClick={() => requestExport(o.quality)} className="items-start">
 						{o.icon}
 						<span className="min-w-0 flex-1">
 							<span className="flex justify-between gap-2">

@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
-import { AlertTriangle, AudioLines, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, AudioLines, Timer, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import type { Cue, MediaItem, MediaVisuals, Project } from "@shared/types";
 import { planVoice } from "@shared/voice";
 import { type PlacedClip, deleteClip, formatTime, moveClip, placeClips, rulerLabel, rulerScale, splitAt, totalDuration, trimClip } from "@/lib/timeline";
 import { MIN_CUE, readableZoom, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, sortCues, splitCue, type CueIssue } from "@/lib/cueEdit";
-import { findMissedLines, importFiles, isCurrent, missedSpeechGaps, translateCues, voiceCues, voiceSettings } from "@/lib/actions";
+import { findMissedLines, fixLongTimings, importFiles, isCurrent, longTimingIds, missedSpeechGaps, translateCues, voiceCues, voiceSettings } from "@/lib/actions";
 import { hasWrongScript, languageOf } from "@shared/languages";
 import { castColor } from "@/lib/cast";
 import { cn } from "@/lib/utils";
@@ -524,8 +524,15 @@ function TimelineMenu({ selectedCue, mixed, voiceOn, hasCues, hasClips, hasVoice
 	const view = useTimelineView();
 	// Stretches of the video with no lines (worked out when the menu opens).
 	const [gaps, setGaps] = useState(0);
+	const [longTimings, setLongTimings] = useState(0);
 	return (
-		<DropdownMenu onOpenChange={(open) => open && setGaps(hasCues ? (missedSpeechGaps()?.gaps.length ?? 0) : 0)}>
+		<DropdownMenu
+			onOpenChange={(open) => {
+				if (!open) return;
+				setGaps(hasCues ? (missedSpeechGaps()?.gaps.length ?? 0) : 0);
+				setLongTimings(longTimingIds(useEditor.getState().project).length);
+			}}
+		>
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<DropdownMenuTrigger asChild>
@@ -555,12 +562,17 @@ function TimelineMenu({ selectedCue, mixed, voiceOn, hasCues, hasClips, hasVoice
 					</>
 				)}
 				<DropdownMenuSeparator />
-				{(mixed.length > 0 || gaps > 0) && (
+				{(mixed.length > 0 || gaps > 0 || longTimings > 0) && (
 					<>
 						<DropdownMenuLabel className="text-xs text-muted-foreground">{t("Fix")}</DropdownMenuLabel>
 						{gaps > 0 && (
 							<DropdownMenuItem onSelect={() => void findMissedLines()}>
 								<AudioLines /> {gaps === 1 ? t("Find missed lines (1 stretch without lines)") : t("Find missed lines ({n} stretches without lines)", { n: gaps })}
+							</DropdownMenuItem>
+						)}
+						{longTimings > 0 && (
+							<DropdownMenuItem onSelect={() => void fixLongTimings()}>
+								<Timer /> {longTimings === 1 ? t("Fit 1 too-long line to its speech") : t("Fit {n} too-long lines to their speech", { n: longTimings })}
 							</DropdownMenuItem>
 						)}
 						{mixed.length > 0 && (

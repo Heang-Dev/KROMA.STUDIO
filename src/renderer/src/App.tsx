@@ -19,6 +19,7 @@ import { BatchPage } from "./components/BatchPage";
 import * as batch from "./lib/batch";
 import { loadBatch, stopBatch, useBatch } from "./lib/batch";
 import { startAutoBatch } from "./lib/autoBatch";
+import { ExportCheckDialog } from "./components/ExportCheck";
 import { neighbourCue } from "./lib/cueEdit";
 import { STEP_LABEL, stepText } from "@shared/batch";
 import { t } from "@shared/i18n";
@@ -172,6 +173,7 @@ export function App() {
 				)}
 				{/* The status bar is on every page: the steps, the voice engine and updates are always in reach. */}
 				<StepBar />
+				<ExportCheckDialog />
 				<AppToaster />
 				<UpdateNotice />
 			</div>

@@ -21,13 +21,13 @@ import { resolveUiLanguage, setUiLanguage, t, uiLanguage } from "@shared/i18n";
 import { loadMyStyles, saveMyStyles } from "./styles";
 import { findTool, installHint } from "./tools";
 import { mediaPath } from "@shared/media";
-import { transcribe, transcribeGaps } from "./transcribe";
+import { transcribe, transcribeGaps, transcribeWindows } from "./transcribe";
 import { cloneVoice, deleteKvsVoice, kvsSamplePath, kvsStatus, listKvsVoices, makePresetVoice, presetVoice, saveRecording, speakWithKvs } from "./kvs";
 import { removeVoices, type SeparationQuality } from "./separate";
 import { deleteStory, listStories, readStory, tellStory } from "./story";
 import { cannotStart, engineLog, engineStartedByKroma, installEngine, installState, isInstalling, isLocalEngine, removeEngine, startEngine, stopEngine } from "./engine";
 import { instantSample, synthesizeLines } from "./voice";
-import { type CharacterLine, type FoundCharacter, type VoiceChoice, findCharacters } from "./characters";
+import { type CharacterLine, type FoundCharacter, type TimedLine, type VoiceChoice, findCharacters, findCharactersByListening } from "./characters";
 import { recapAI, writeRecap } from "./recap";
 import type { RecapRequest } from "@shared/recap";
 import { checkForUpdates, downloadUpdate, installUpdate, startUpdater, updateState } from "./updater";
@@ -381,6 +381,9 @@ function registerIpc(): void {
 	ipcMain.handle("task:transcribeGaps", (_e, taskId: string, path: string, duration: number, gaps: { start: number; end: number }[], language: string) =>
 		task(taskId, (p, s) => transcribeGaps(path, duration, gaps, language, loadSettings(), p, s)),
 	);
+	ipcMain.handle("task:listenWindows", (_e, taskId: string, path: string, windows: { start: number; end: number }[], language: string) =>
+		task(taskId, (p, s) => transcribeWindows(path, windows, language, loadSettings(), p, s)),
+	);
 	ipcMain.handle("task:translate", (_e, taskId: string, lines: TranslateLine[], notes: string, language?: string, projectPath?: string | null) =>
 		task(taskId, async (p, s, partial) => {
 			const translations = await translateToKhmer(lines, notes, loadSettings(), p, s, language, false, loadGlossary(projectPath), (batch) => partial(batch));
@@ -397,6 +400,9 @@ function registerIpc(): void {
 	ipcMain.handle("glossary:get", (_e, projectPath: string | null) => loadGlossary(projectPath));
 	ipcMain.handle("glossary:set", (_e, projectPath: string, terms: GlossaryTerm[]) => saveGlossary(projectPath, terms));
 	ipcMain.handle("task:glossaryFind", (_e, taskId: string, pairs: { source: string; text: string }[], language?: string) => task(taskId, (_p, s) => findGlossaryTerms(pairs, language, loadSettings(), s)));
+	ipcMain.handle("task:charactersListen", (_e, taskId: string, mediaPath: string, lines: TimedLine[], voices: VoiceChoice[], notes: string, existing?: FoundCharacter[], fixed?: Record<string, string>) =>
+		task(taskId, (p, s) => findCharactersByListening(mediaPath, lines, voices, notes, loadSettings(), p, s, existing ?? [], fixed ?? {})),
+	);
 	ipcMain.handle("task:characters", (_e, taskId: string, lines: CharacterLine[], voices: VoiceChoice[], notes: string, existing?: FoundCharacter[], fixed?: Record<string, string>) =>
 		task(taskId, (p, s) => findCharacters(lines, voices, notes, loadSettings(), p, s, existing ?? [], fixed ?? {})),
 	);

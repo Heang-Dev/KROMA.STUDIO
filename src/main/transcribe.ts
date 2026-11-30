@@ -88,6 +88,14 @@ export async function transcribeGaps(mediaPath: string, duration: number, gaps: 
 	return listenToGaps(mediaPath, duration, gaps, language, settings, signal, (done, total) => onProgress(done / total, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done, total })));
 }
 
+/** What's said in these stretches of the video (media time): to fit lines whose timing is wrong to their speech. */
+export async function transcribeWindows(mediaPath: string, windows: Span[], language: string, settings: Settings, onProgress: (progress: number, message: string) => void, signal?: AbortSignal): Promise<SourceCue[]> {
+	checkKeys(settings);
+	const report = (done: number, total: number) => onProgress(done / total, total === 1 ? t("Listening to 1 line again") : t("Listening to {n} lines again · {done}/{total}", { n: total, done, total }));
+	const heard = await listen(mediaPath, windows, language, settings, signal, report);
+	return clean(heard.segments);
+}
+
 function checkKeys(settings: Settings): void {
 	if (settings.asrProvider === "gemini" && !settings.geminiKey) throw new Error(t("Add your free Gemini key in Settings → Translation (speech to text uses it too), or choose Groq in Settings → Speech to Text."));
 	if (settings.asrProvider !== "gemini" && !settings.asrKey) throw new Error(t("Add your speech-to-text API key in Settings → Speech to Text (Groq is free to start)."));
