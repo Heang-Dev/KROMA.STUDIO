@@ -4,6 +4,17 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.8.0 — 2026-11-30
+
+Channel presets: set up your channel once, then use it for every video.
+
+- **Channel presets.** Save your channel's whole setup under a name, like "Drama Khmer": the subtitle style, logos and blur boxes, cover design, format, language and voice-over setup, together with Batch's steps (which steps run, the voices, the export formats and size). In **Style → Channel presets**, press **Save…**. Click a preset to give the open video its look (with **Undo**).
+- **Presets in Batch.** **Batch** has a **Channel preset** section above the steps: one click sets every step and copies the preset's look first. Change a step and **Update …** saves it into the preset, or **Save these steps as a preset…** makes a new one.
+- **See a look before you copy it.** **Use this look for other episodes** and Batch's **Copy the look from…** show a picture of the look on the video, with its format, language, voice and objects.
+- **Hear an emotion before choosing it.** In a line's emotion menu, point at an emotion and press ▶ to hear the line said that way (Designed and Cloned voices). The recording is kept, so choosing it afterwards voices the line at once.
+- **See everything working in the background.** The bar along the bottom shows how much is running (**2 running**), on every page. Click it for a short list: each job with its progress and where it belongs (Translate, Voice, Downloads, Batch…). Click a row to go there, or × to cancel it. Work that finished in the last 15 minutes stays listed, with what went wrong if it failed.
+- **New docs for 0.8**, which also cover everything from the 0.7 updates: the player controls, Khmer titles, choosing the cover frame and the subtitle list that follows the video.
+
 ## 0.7.3 — 2026-11-30
 
 A smoother subtitle list, and a tidier Style panel.

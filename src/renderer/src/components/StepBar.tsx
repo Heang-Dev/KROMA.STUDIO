@@ -13,6 +13,7 @@ import { type Panel, useEditor } from "@/state/store";
 import { latestTask } from "./common";
 import { UpdateStatus } from "./UpdateButton";
 import { EngineStatusItem } from "./EngineStatus";
+import { BackgroundWork } from "./BackgroundWork";
 import { useBatch } from "@/lib/batch";
 import { STEP_LABEL } from "@shared/batch";
 import { t, uiLanguage } from "@shared/i18n";
@@ -131,6 +132,7 @@ export function StepBar() {
 			</span>
 			<span className="flex-1" />
 			<span className="flex shrink-0 items-center gap-1">
+				<BackgroundWork />
 				<BatchStatusItem />
 				<EngineStatusItem />
 				<span className="h-3 w-px bg-border" aria-hidden />
