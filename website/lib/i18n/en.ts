@@ -10,7 +10,7 @@ export const en = {
 	},
 	nav: { features: "Features", voices: "Voices", docs: "Docs", changelog: "Changelog", faq: "FAQ", download: "Download", github: "GitHub", menuOpen: "Open menu", menuClose: "Close menu", theme: "Switch light / dark", language: "Language" },
 	hero: {
-		pill: "Whole series in one go: Download Center and Batch",
+		pill: "New in 0.4: story recaps, one look for a whole series, voices with feeling",
 		pillTag: "New",
 		eyebrow: "Open source · MIT · macOS · Windows · Linux",
 		titleBefore: "Turn any video into a",
@@ -44,13 +44,13 @@ export const en = {
 			{
 				title: "Khmer that sounds like Khmer",
 				text: "Gemini (free), Google Translate (free) or Claude translate the meaning the way people talk, with the right politeness, common spellings for foreign words, and every line kept to the time it's on screen.",
-				points: ["A series glossary: every name spelled the same in every episode", "Notes for the translator: who's who, the tone", "Lines in the wrong script are caught and translated again"],
+				points: ["A series glossary: every name spelled the same in every episode", "Notes for the translator: who's who, the tone", "Lines in the wrong script are caught and translated again", "Recap narration: a narrator retells the story, timed to the picture"],
 				alt: "The Translate panel with the spoken language and the target language, and Khmer subtitle lines.",
 			},
 			{
 				title: "Every character gets a voice",
 				text: "A drama has a narrator, a king, a hero and a mother. Kroma reads the dialogue, finds who says each line and suggests a voice for each one. Change any voice, or who says a line, with one click.",
-				points: ["Find characters automatically, or add them yourself", "The original voices removed; music and effects stay", "Clone your own voice by reading a short text in the app"],
+				points: ["Find characters automatically, or add them yourself", "The original voices removed; music and effects stay", "Clone your own voice by reading a short text in the app", "An emotion for each line, and lines that run too fast rewritten shorter"],
 				alt: "The Characters panel: the Narrator and the Young man with their own voices, and coloured speaker names on the subtitles.",
 			},
 			{
@@ -125,7 +125,8 @@ export const en = {
 			["Is Kroma Studio free?", "Yes, free and open source (MIT). It uses AI services with your own keys: Gemini and Groq have free tiers, Google Translate and the instant voices need no key. One-click posting uses Upload-Post: free for YouTube and Facebook (10 posts a month); TikTok needs their paid plan."],
 			["Is Kroma in Khmer?", "Yes. Choose ខ្មែរ in Settings → Appearance → Language and the whole app switches: every panel, page, setting, button, notification and the Mac menu bar. Automatic uses Khmer when your computer is set to Khmer."],
 			["Do I need a powerful computer?", "No. Speech-to-text, translation and the instant voices run in the cloud. Removing the original voices runs on your computer and takes about 40 seconds per 5 minutes on a recent machine. The designed and cloned Khmer voices use Kroma's own voice engine, installed in one click, on your computer or a free Google Colab GPU."],
-			["Can it do a whole series?", "Yes. Paste the series' link in Downloads: every episode becomes its own numbered project. Then Batch runs the steps you choose (subtitles, translation, voice-over, hiding the original subtitles, style, export, covers) on each one, and stops before posting so you can check them."],
+			["Can it do a whole series?", "Yes. Paste the series' link in Downloads: every episode becomes its own numbered project. Style one episode and give the others its look in one click. Then Batch runs the steps you choose (copying that look, subtitles, translation, voice-over, hiding the original subtitles, style, export, covers) on each one, and stops before posting so you can check them."],
+			["Can it make story recaps?", "Yes. Recap narration watches the video and reads its subtitles, then writes a narration that retells the story in Khmer (or your language), timed to the picture: dramatic, calm, suspenseful or funny, nonstop or only between the dialogue. It needs a Gemini or Claude key."],
 			["How do updates work?", "Kroma checks for new versions on start and every few hours, downloads them in the background, and shows a “Restart to update” card in the bottom-right corner. One click and you're on the new version."],
 			["Which sites can I download from?", "Anything yt-dlp supports: YouTube, Bilibili, Douyin, Youku, iQiyi, Facebook, TikTok and over 1,000 more. Videos protected with DRM can't be downloaded."],
 			["Which languages?", "From almost any spoken language (Chinese, English, Korean, Japanese…) into Khmer, Thai, Vietnamese, Lao, English, Indonesian or Malay. The 36 designed voices speak Khmer; the other languages use free instant voices."],
