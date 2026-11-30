@@ -32,7 +32,7 @@ import { recapAI, writeRecap } from "./recap";
 import type { RecapRequest } from "@shared/recap";
 import { checkForUpdates, downloadUpdate, installUpdate, startUpdater, updateState } from "./updater";
 import { connectLink, ensureProfile, facebookPages, postAccount, postProfiles, publish } from "./publish";
-import { addDownloads, importProjects, pickImport, cancelDownload, clearFinished, downloadState, fetchTitles, listLinks, listPlatforms, listSource, removeDownload, retryDownload, retryFailed, setDownloadOptions, setDownloadsPaused, showDownload, startDownloadCenter, stopDownloads } from "./downloads";
+import { addDownloads, markSentToBatch, importProjects, pickImport, cancelDownload, clearFinished, downloadState, fetchTitles, listLinks, listPlatforms, listSource, removeDownload, retryDownload, retryFailed, setDownloadOptions, setDownloadsPaused, showDownload, startDownloadCenter, stopDownloads } from "./downloads";
 import type { DownloadOptions, ListedVideo } from "@shared/downloads";
 import type { SystemNotice } from "@shared/notify";
 import { notificationsBlocked, openNotificationSettings, playNoticeSound, setUnreadBadge, showNotifyLog, showSystemNotice } from "./notify";
@@ -470,6 +470,7 @@ function registerIpc(): void {
 	ipcMain.handle("downloads:cancel", (_e, id: string) => cancelDownload(id));
 	ipcMain.handle("downloads:remove", (_e, id: string) => removeDownload(id));
 	ipcMain.handle("downloads:clearFinished", () => clearFinished());
+	ipcMain.handle("downloads:sentToBatch", (_e, ids: string[]) => markSentToBatch(ids));
 	ipcMain.handle("downloads:setOptions", (_e, options: Partial<DownloadOptions>) => setDownloadOptions(options));
 	ipcMain.handle("downloads:pause", (_e, paused: boolean) => setDownloadsPaused(paused));
 	ipcMain.handle("downloads:show", (_e, id: string) => showDownload(id));

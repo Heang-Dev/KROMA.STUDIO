@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.5.1 — 2026-11-30
+
+The newest videos of a channel in one go, processed as they download.
+
+- **Pick the latest videos.** When you list a channel, profile or playlist in **Downloads**, **Pick the latest [10] videos** ticks just the newest ones (Kroma lists more pages when it needs to). Videos you downloaded before are still skipped, so listing the same channel again later fetches only the new ones.
+- **Process them as they download.** Turn on **Then process them in Batch** in the Download Center's **Options**: each video goes to Batch as soon as it's downloaded, runs the Batch steps (for example subtitles, translation, the Khmer voice-over and export), and waits in **Ready to post**. The steps are listed under the switch; **Choose the steps** changes them. It needs **Make a project for each video**.
+- **Douyin profiles explained.** Douyin only shows a profile's videos to logged-in accounts, so a Douyin profile link can't be listed. It now says so, and suggests pasting the videos' share links (one per line) or using the creator's TikTok, YouTube or Bilibili page.
+
 ## 0.5.0 — 2026-11-30
 
 Karaoke captions that follow the voice, a timeline you can really edit, and no more keychain question after updates.

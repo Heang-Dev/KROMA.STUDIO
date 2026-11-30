@@ -18,6 +18,7 @@ import { DownloadsPage } from "./components/DownloadsPage";
 import { BatchPage } from "./components/BatchPage";
 import * as batch from "./lib/batch";
 import { loadBatch, stopBatch, useBatch } from "./lib/batch";
+import { startAutoBatch } from "./lib/autoBatch";
 import { STEP_LABEL, stepText } from "@shared/batch";
 import { t } from "@shared/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip";
@@ -63,6 +64,8 @@ export function App() {
 
 	useEffect(() => subscribeProgress(), []);
 	useEffect(() => void loadBatch(), []);
+	// Downloads marked "Then process them in Batch" go to Batch as they finish.
+	useEffect(() => startAutoBatch(), []);
 	useEffect(() => startNotifications(), []);
 	useEffect(() => {
 		let stop: (() => void) | undefined;
