@@ -28,6 +28,8 @@ import { deleteStory, listStories, readStory, tellStory } from "./story";
 import { cannotStart, engineLog, engineStartedByKroma, installEngine, installState, isInstalling, isLocalEngine, removeEngine, startEngine, stopEngine } from "./engine";
 import { instantSample, synthesizeLines } from "./voice";
 import { type CharacterLine, type VoiceChoice, findCharacters } from "./characters";
+import { recapAI, writeRecap } from "./recap";
+import type { RecapRequest } from "@shared/recap";
 import { checkForUpdates, downloadUpdate, installUpdate, startUpdater, updateState } from "./updater";
 import { connectLink, ensureProfile, facebookPages, postAccount, postProfiles, publish } from "./publish";
 import { addDownloads, importProjects, pickImport, cancelDownload, clearFinished, downloadState, fetchTitles, listLinks, listPlatforms, listSource, removeDownload, retryDownload, retryFailed, setDownloadOptions, setDownloadsPaused, showDownload, startDownloadCenter, stopDownloads } from "./downloads";
@@ -378,6 +380,8 @@ function registerIpc(): void {
 	ipcMain.handle("glossary:set", (_e, projectPath: string, terms: GlossaryTerm[]) => saveGlossary(projectPath, terms));
 	ipcMain.handle("task:glossaryFind", (_e, taskId: string, pairs: { source: string; text: string }[], language?: string) => task(taskId, (_p, s) => findGlossaryTerms(pairs, language, loadSettings(), s)));
 	ipcMain.handle("task:characters", (_e, taskId: string, lines: CharacterLine[], voices: VoiceChoice[], notes: string) => task(taskId, (p, s) => findCharacters(lines, voices, notes, loadSettings(), p, s)));
+	// Recap narration: frames + subtitles → one narrator's lines (names from the series glossary).
+	ipcMain.handle("task:recap", (_e, taskId: string, request: RecapRequest) => task(taskId, async (p, s) => writeRecap(request, loadGlossary(request.projectPath), recapAI(loadSettings()), p, s)));
 	// Posting through Upload-Post (key and profile from Settings → Posting).
 	ipcMain.handle("post:account", () => postAccount(loadSettings().postKey));
 	ipcMain.handle("post:profiles", () => postProfiles(loadSettings().postKey));
