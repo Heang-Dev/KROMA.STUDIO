@@ -50,7 +50,7 @@ export function HeaderBar({ stars }: { stars: number | null }) {
 				<div className="ml-auto flex items-center gap-2">
 					<div className="flex h-8 items-center rounded-md border bg-background p-0.5">
 						{communityLinks().map((c) => (
-							<Button key={c.name} asChild variant="ghost" size="icon-sm" className={cn(TOOL, "hidden w-7 sm:inline-flex")}>
+							<Button key={c.name} asChild variant="ghost" size="icon-sm" className={cn(TOOL, "hidden w-7 lg:inline-flex")}>
 								<a href={c.href} target="_blank" rel="noreferrer" aria-label={c.label} title={c.label}>
 									<BrandIcon name={c.name} />
 								</a>
@@ -89,7 +89,7 @@ export function Logo({ size = 28, href = "/" }: { size?: number; href?: string }
 		<Link href={href} className="inline-flex items-center gap-2.5 font-semibold tracking-tight no-underline">
 			{/* eslint-disable-next-line @next/next/no-img-element */}
 			<img src={asset("/assets/kroma-icon.png")} alt="" width={size} height={size} className="rounded-md" />
-			<span>Kroma Studio</span>
+			<span className="whitespace-nowrap">Kroma Studio</span>
 		</Link>
 	);
 }
