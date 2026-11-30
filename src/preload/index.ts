@@ -85,7 +85,9 @@ const api = {
 		lines: { id: string; text: string; start: number }[],
 		voices: { id: string; label: string; description: string }[],
 		notes: string,
-	): Promise<{ characters: { name: string; description: string; voice: string }[]; speakers: Record<string, string> }> => ipcRenderer.invoke("task:characters", taskId, lines, voices, notes),
+		existing?: { name: string; description: string; voice: string }[],
+		fixed?: Record<string, string>,
+	): Promise<{ characters: { name: string; description: string; voice: string }[]; speakers: Record<string, string> }> => ipcRenderer.invoke("task:characters", taskId, lines, voices, notes, existing, fixed),
 	recap: (taskId: string, request: RecapRequest): Promise<{ lines: RecapLine[]; failed: number; error?: string }> => ipcRenderer.invoke("task:recap", taskId, request),
 	voiceOver: (taskId: string, lines: { id: string; text: string; style?: string }[], voice: string, rate: number): Promise<Record<string, VoiceLine>> =>
 		ipcRenderer.invoke("task:voice", taskId, lines, voice, rate),

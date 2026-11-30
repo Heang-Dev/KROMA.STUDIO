@@ -118,6 +118,9 @@ export function placeSourceCues(source: SourceCue[], mediaId: string, clips: Cli
 	return out.sort((x, y) => x.start - y.start);
 }
 
+/** No subtitle line lasts longer than this (seconds); the preview looks this far back for overlapping lines. */
+const MAX_LINE_SECONDS = 120;
+
 /** Index of the cue showing at t (cues sorted by start), or -1. */
 export function cueAt(cues: Cue[], t: number): number {
 	let lo = 0;
@@ -130,8 +133,9 @@ export function cueAt(cues: Cue[], t: number): number {
 			lo = mid + 1;
 		} else hi = mid - 1;
 	}
-	// Overlapping cues are rare; check a few back.
-	for (let i = found; i >= 0 && i > found - 4; i--) if (t >= cues[i].start && t < cues[i].end) return i;
+	// Lines can overlap (a long line with short ones starting inside it): look back through every line that started in
+	// the last two minutes (no subtitle line is longer), newest first.
+	for (let i = found; i >= 0 && t - cues[i].start <= MAX_LINE_SECONDS; i--) if (t >= cues[i].start && t < cues[i].end) return i;
 	return -1;
 }
 

@@ -91,3 +91,15 @@ describe("the ruler", async () => {
 		expect(rulerLabel(2.9999, 0.1, false)).toBe("00:03.0");
 	});
 });
+
+describe("the line on screen", () => {
+	it("finds a long line under several short ones that start inside it", () => {
+		const lines = [
+			{ id: "long", start: 0, end: 20, source: "", text: "" },
+			...Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, start: 1 + i, end: 1.5 + i, source: "", text: "" })),
+		];
+		expect(cueAt(lines, 10)).toBe(0); // past the short ones: the long line
+		expect(cueAt(lines, 3.2)).toBe(3); // inside a short one: the newest
+		expect(cueAt(lines, 25)).toBe(-1);
+	});
+});

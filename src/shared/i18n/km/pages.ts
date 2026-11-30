@@ -478,6 +478,7 @@ const km: Record<string, string> = {
 	"{n} downloaded video went to Batch": "វីដេអូដែលបានទាញយក {n} បានទៅ Batch",
 	"{n} downloaded videos went to Batch": "វីដេអូដែលបានទាញយក {n} បានទៅ Batch",
 	"Batch runs its steps on them now.": "Batch កំពុងដំណើរការជំហានរបស់វាលើពួកវាឥឡូវនេះ។",
+	"Batch starts when your current task finishes.": "Batch នឹងចាប់ផ្តើមពេលការងារបច្ចុប្បន្នរបស់អ្នកចប់។",
 };
 
 export default km;

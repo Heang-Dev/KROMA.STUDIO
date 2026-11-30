@@ -165,6 +165,8 @@ export function removeEngine(): void {
 
 /** Starts the engine and waits (up to 2 minutes) until it answers. */
 export async function startEngine(settings: Settings): Promise<KvsStatus> {
+	// An engine just stopped may still be shutting down (and still answering): wait for it to be gone first.
+	await stopping;
 	const already = await kvsStatus(settings);
 	if (already.online) return already;
 	const reason = cannotStart(settings);
@@ -176,15 +178,17 @@ export async function startEngine(settings: Settings): Promise<KvsStatus> {
 		// Kroma's own ffmpeg first, then Homebrew's (an app opened from Finder has a bare PATH).
 		const ffmpeg = findTool("ffmpeg");
 		const path = [...(ffmpeg ? [dirname(ffmpeg)] : []), "/opt/homebrew/opt/ffmpeg-full/bin", "/opt/homebrew/bin", "/usr/local/bin", process.env.PATH ?? "/usr/bin:/bin"].join(isWindows ? ";" : ":");
-		child = spawn(python(), ["server.py", ...(port && port !== "7861" ? ["--port", port] : [])], {
+		const proc = spawn(python(), ["server.py", ...(port && port !== "7861" ? ["--port", port] : [])], {
 			cwd: engineDir(),
 			env: { ...process.env, PATH: path, PYTORCH_ENABLE_MPS_FALLBACK: "1", VIRTUAL_ENV: venv(), KVS_OUTPUTS_DIR: join(dataDir(), "outputs"), KVS_VOICES_DIR: join(dataDir(), "voices") },
 			stdio: ["ignore", log, log],
 			windowsHide: true,
 		});
 		closeSync(log);
-		child.on("exit", () => {
-			child = null;
+		child = proc;
+		// Only this process's own exit clears it: an older engine finishing late must not drop a newer one.
+		proc.on("exit", () => {
+			if (child === proc) child = null;
 		});
 	}
 	const until = Date.now() + 120_000;
@@ -199,6 +203,19 @@ export async function startEngine(settings: Settings): Promise<KvsStatus> {
 
 /** Stops the engine Kroma started (an engine started another way isn't Kroma's to stop). */
 export function stopEngine(): void {
-	child?.kill("SIGTERM");
+	const proc = child;
 	child = null;
+	if (!proc || proc.exitCode !== null) return;
+	// Starting again waits until this one has really exited (at most 10 seconds).
+	stopping = new Promise<void>((resolve) => {
+		const done = setTimeout(resolve, 10_000);
+		proc.once("exit", () => {
+			clearTimeout(done);
+			resolve();
+		});
+	});
+	proc.kill("SIGTERM");
 }
+
+/** Settles when the engine last stopped has exited. */
+let stopping: Promise<void> = Promise.resolve();

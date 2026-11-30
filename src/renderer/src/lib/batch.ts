@@ -129,6 +129,8 @@ export function retryBatchFrom(id: string, step: BatchStep): void {
 export function stopBatch(): void {
 	if (!useBatch.getState().busy) return;
 	useBatch.setState({ stopping: true });
+	// Only the batch's own step is cancelled: while it's still waiting for your task, that task goes on.
+	if (!batchMode.on) return;
 	for (const task of Object.values(useEditor.getState().tasks)) if (task.status === "running") void window.kroma.cancel(task.id);
 }
 
@@ -137,8 +139,10 @@ export function stopBatch(): void {
  * the editor can't be used, and the autosave keeps your project.
  */
 async function borrowEditor<T>(reason: string, work: () => Promise<T>): Promise<T> {
+	// Your own translation, voice-over or export finishes first: a batch never takes the editor from under it.
+	await editorIdle();
 	const e = useEditor.getState();
-	const saved = { project: e.project, projectPath: e.projectPath, dirty: e.dirty, past: e.past, future: e.future, time: e.time, selection: e.selection };
+	const saved = { project: e.project, projectPath: e.projectPath, dirty: e.dirty, past: e.past, future: e.future, pending: e.pending, time: e.time, selection: e.selection };
 	useEditor.setState({ locked: reason, playing: false, selection: null });
 	if (e.view.name === "editor") e.openBatch(useBatch.getState().busy === "post" ? "ready" : "process");
 	batchMode.on = true;
@@ -150,6 +154,24 @@ async function borrowEditor<T>(reason: string, work: () => Promise<T>): Promise<
 		batchMode.lastError = null;
 		useEditor.setState({ ...saved, locked: null, seekVersion: useEditor.getState().seekVersion + 1 });
 	}
+}
+
+const editorBusy = () => Object.values(useEditor.getState().tasks).some((task) => task.status === "running");
+
+/** Resolves once no task of yours is running in the editor (or the batch is stopped meanwhile). */
+function editorIdle(): Promise<void> {
+	if (!editorBusy()) return Promise.resolve();
+	useEditor.getState().showToast(t("Batch starts when your current task finishes."));
+	return new Promise((resolve) => {
+		const check = () => {
+			if (editorBusy() && !useBatch.getState().stopping) return;
+			offEditor();
+			offBatch();
+			resolve();
+		};
+		const offEditor = useEditor.subscribe(check);
+		const offBatch = useBatch.subscribe(check);
+	});
 }
 
 async function runQueue(): Promise<void> {
