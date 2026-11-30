@@ -4,6 +4,17 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.7.0 — 2026-11-30
+
+Catch problems before you export, fix lines that stay on too long, and characters told apart by their voices.
+
+- **A check before you export.** **Export** first shows **Before you export** when something could still be better: lines not translated, lines mixed with another script, lines with no voice-over or spoken too fast, lines that stay on screen far too long, and long stretches with no subtitles. Each has its own fix button (**Translate them**, **Re-translate them**, **Voice them**, **Shorten them**, **Fit them to the speech**, **Find missed lines**), the list updates as you fix things, and **Export anyway** always goes ahead. When nothing's wrong, export starts straight away.
+- **Fix lines that stay on too long.** Speech-to-text sometimes stretches a short line's end over the music after it (a few words lasting 24 seconds). Kroma now spots these lines, listens to them again, and moves their end to where the speech stops. It's in the export check and in the timeline's **⋯** menu (**Fit … too-long lines to their speech**).
+- **Find characters listens to the voices.** With a Gemini key, **Find characters** hears the video's sound with its lines and tells speakers apart by their voices (man or woman, child or adult, the same voice coming back), not only by the words, so it's much more accurate. One voice keeps one name all through the video. Without a Gemini key it reads the words, as before.
+- **Subtitles follow the voice.** With the voice-over on, each subtitle now shows while its voice-over line plays and hides when it stops, so nothing stays on screen while nobody speaks (in the preview and the export). Turn it off in **Voice → Mix → Subtitles follow the voice**.
+- **The timeline glides while playing.** Instead of jumping a screen at a time, it scrolls smoothly with the playhead held a third of the way across.
+- **Kroma tries again by itself.** When a voice-over, translation or download fails for a passing reason (the engine busy, a dropped connection), Kroma waits a few seconds and tries again before telling you. Choose how often in **Settings → Notifications → Try again automatically** (twice by default). A missing key or setting is still told straight away.
+
 ## 0.6.0 — 2026-11-30
 
 Easier to use: one voice picker you can listen to, shorter panels, and previews before you choose.
