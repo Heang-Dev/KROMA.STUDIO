@@ -1,7 +1,7 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { Readable } from "node:stream";
-import { BrowserWindow, Menu, app, dialog, ipcMain, protocol, session, shell, systemPreferences } from "electron";
+import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session, shell, systemPreferences } from "electron";
 import { parseSubtitles } from "@shared/srt";
 import { type CaptionRequest, type ExportRequest, type MediaItem, type MyStyle, type Project, type PublishRequest, type Settings, type StoryRequest, UI_ZOOM_STEPS, isKvsVoice } from "@shared/types";
 import { fallbackCount, findGlossaryTerms, translateToKhmer, writeCaptions, type TranslateLine } from "./ai";
@@ -365,6 +365,8 @@ function registerIpc(): void {
 		if (status === "not-determined") return (await systemPreferences.askForMediaAccess("microphone")) ? "granted" : "denied";
 		return status;
 	});
+	// Copying text (works whether or not the window has focus, unlike the browser's clipboard).
+	ipcMain.handle("clipboard:write", (_e, text: string) => clipboard.writeText(String(text)));
 	ipcMain.handle("mic:settings", () => shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"));
 	ipcMain.handle("task:transcribe", (_e, taskId: string, path: string, duration: number, language: string) =>
 		task(taskId, (p, s) => transcribe(path, duration, language, loadSettings(), p, s)),

@@ -316,7 +316,7 @@ function CopyButton({ text }: { text: string }) {
 			variant="ghost"
 			size="xs"
 			onClick={() => {
-				void navigator.clipboard.writeText(text);
+				void window.kroma.copyText(text);
 				setCopied(true);
 				setTimeout(() => setCopied(false), 1500);
 			}}

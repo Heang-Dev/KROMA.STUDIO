@@ -1,5 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { FileUp, Plus, Replace, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Copy, FileUp, Languages, Loader2, Plus, Replace, Search, Trash2 } from "lucide-react";
+import { create } from "zustand";
+import { hasWrongScript } from "@shared/languages";
+import { translateCues } from "@/lib/actions";
+import { Button } from "@/components/ui/button";
 import type { CastMember, Cue } from "@shared/types";
 import { languageOf } from "@shared/languages";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -31,6 +35,10 @@ export function SubtitleList() {
 	const [replacing, setReplacing] = useState(false);
 	const listRef = useRef<HTMLDivElement>(null);
 	const translated = cues.filter((c) => c.text.trim()).length;
+	// Lines whose translation mixes in another script (Chinese left in, Thai letters in Khmer).
+	const languageCode = languageOf(language).code;
+	const mixed = useMemo(() => new Set(cues.filter((c) => c.text.trim() && hasWrongScript(c.text, languageCode)).map((c) => c.id)), [cues, languageCode]);
+	const fixing = useRetranslating((s) => s.ids.size > 0);
 	// Each voiced line's speed-up, and whether its voice acts emotions (only the voice engine's voices do).
 	const voiceSetup = useEditor((s) => s.project.voice);
 	const clips = useEditor((s) => s.project.clips);
@@ -90,9 +98,18 @@ export function SubtitleList() {
 					<Input className="pl-8" aria-label={t("Find in subtitles")} placeholder={t("Find in subtitles")} value={query} onChange={(e) => setQuery(e.target.value)} />
 				</div>
 			)}
+			{mixed.size > 0 && (
+				<div className="flex items-center gap-2 border-b border-orange-500/30 bg-orange-500/10 px-4 py-2 text-xs text-orange-600 dark:text-orange-400">
+					<AlertTriangle className="size-3.5 shrink-0" />
+					<span className="min-w-0 flex-1">{mixed.size === 1 ? t("1 line is mixed with another script") : t("{n} lines are mixed with another script", { n: mixed.size })}</span>
+					<Button size="xs" variant="outline" className="shrink-0 border-orange-500/40" disabled={fixing} onClick={() => void retranslate([...mixed])}>
+						{fixing ? <Loader2 className="animate-spin" /> : <Languages />} {t("Fix all")}
+					</Button>
+				</div>
+			)}
 			<div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
 				{visible.map((cue) => (
-					<CueRow key={cue.id} cue={cue} cast={cast} active={cues[active]?.id === cue.id} selected={selectedId === cue.id} tempo={speeds[cue.id]} acts={acting.has(cue.id)} />
+					<CueRow key={cue.id} cue={cue} cast={cast} active={cues[active]?.id === cue.id} selected={selectedId === cue.id} tempo={speeds[cue.id]} acts={acting.has(cue.id)} mixed={mixed.has(cue.id)} />
 				))}
 				{cues.length === 0 && <EmptyState compact fill={false} scene="subtitles" title={t("No subtitles yet")} description={t(`They appear here after "Make {language} subtitles". You can fix any line by typing in it.`, { language: t(languageOf(language).name) })} />}
 			</div>
@@ -101,8 +118,36 @@ export function SubtitleList() {
 	);
 }
 
-const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts = false }: { cue: Cue; cast?: CastMember[]; active: boolean; selected: boolean; tempo?: number; acts?: boolean }) {
+/** Lines being translated again, so their buttons show it and can't be pressed twice. */
+const useRetranslating = create<{ ids: Set<string> }>(() => ({ ids: new Set() }));
+
+/** Translates these lines again (Gemini or Claude, with Google Translate fixing any line that comes back mixed). */
+async function retranslate(ids: string[]): Promise<void> {
+	const busy = useRetranslating.getState().ids;
+	const fresh = ids.filter((id) => !busy.has(id));
+	if (!fresh.length) return;
+	useRetranslating.setState({ ids: new Set([...busy, ...fresh]) });
+	try {
+		await translateCues(false, fresh);
+	} finally {
+		const left = new Set(useRetranslating.getState().ids);
+		for (const id of fresh) left.delete(id);
+		useRetranslating.setState({ ids: left });
+	}
+}
+
+const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts = false, mixed = false }: { cue: Cue; cast?: CastMember[]; active: boolean; selected: boolean; tempo?: number; acts?: boolean; mixed?: boolean }) {
 	const update = useEditor((s) => s.update);
+	const busy = useRetranslating((s) => s.ids.has(cue.id));
+	const [copied, setCopied] = useState(false);
+	const copy = () => {
+		void window.kroma.copyText(cue.text.trim() || cue.source).then(() => {
+			setCopied(true);
+			setTimeout(() => setCopied(false), 1200);
+		});
+	};
+	// The quick actions show on hover, and stay on the selected line.
+	const actionClass = `flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-foreground/5 hover:text-foreground ${selected || busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`;
 	const setText = (text: string) => update((p) => ({ ...p, cues: p.cues.map((c) => (c.id === cue.id ? { ...c, text } : c)) }), false);
 	const focus = () => {
 		const s = useEditor.getState();
@@ -124,16 +169,31 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts =
 				{cue.text.trim() && <EmotionChip cueId={cue.id} emotion={cue.emotion} acts={acts} />}
 				<span className="flex-1" />
 				<SpeedBadge tempo={tempo} />
-				<button
-					type="button"
-					aria-label={t("Delete line")}
-					title={t("Delete line")}
-					className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
-					onClick={() => update((p) => ({ ...p, cues: p.cues.filter((c) => c.id !== cue.id) }))}
-				>
-					<Trash2 className="size-3.5" />
-				</button>
+				<div className="flex items-center gap-0.5">
+					{cue.source.trim() && (
+						<button type="button" aria-label={t("Re-translate this line")} title={t("Re-translate this line")} className={actionClass} disabled={busy} onClick={() => void retranslate([cue.id])}>
+							{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Languages className="size-3.5" />}
+						</button>
+					)}
+					{(cue.text.trim() || cue.source.trim()) && (
+						<button type="button" aria-label={cue.text.trim() ? t("Copy the translation") : t("Copy the original")} title={cue.text.trim() ? t("Copy the translation") : t("Copy the original")} className={actionClass} onClick={copy}>
+							{copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+						</button>
+					)}
+					<button type="button" aria-label={t("Delete line")} title={t("Delete line")} className={`${actionClass} hover:text-destructive`} onClick={() => update((p) => ({ ...p, cues: p.cues.filter((c) => c.id !== cue.id) }))}>
+						<Trash2 className="size-3.5" />
+					</button>
+				</div>
 			</div>
+			{mixed && (
+				<div className="mb-1 flex items-center gap-1.5 text-[11px] text-orange-600 dark:text-orange-400">
+					<span className="rounded-sm bg-orange-500/15 px-1.5 py-px font-medium">{t("Mixed script")}</span>
+					<span className="min-w-0 flex-1 truncate text-muted-foreground">{t("Letters of another language are mixed in.")}</span>
+					<button type="button" disabled={busy} className="shrink-0 font-medium underline-offset-2 hover:underline disabled:opacity-60" onClick={() => void retranslate([cue.id])}>
+						{busy ? t("Fixing…") : t("Fix")}
+					</button>
+				</div>
+			)}
 			{cue.source && <p className="mb-1 text-[12.5px] leading-snug text-muted-foreground select-text">{cue.source}</p>}
 			<textarea
 				rows={1}
