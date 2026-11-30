@@ -59,3 +59,35 @@ describe("cues", () => {
 		expect(cueAt(cues, 3)).toBe(2);
 	});
 });
+
+describe("typing a time", async () => {
+	const { parseTime } = await import("./timeline");
+	it("reads seconds, minutes and hours", () => {
+		expect(parseTime("90")).toBe(90);
+		expect(parseTime("1:30")).toBe(90);
+		expect(parseTime(" 12:30.5 ")).toBe(750.5);
+		expect(parseTime("1:02:03")).toBe(3723);
+		expect(parseTime("12:30,25")).toBe(750.25);
+		expect(parseTime("1:75")).toBeNull();
+		expect(parseTime("abc")).toBeNull();
+		expect(parseTime("")).toBeNull();
+	});
+});
+
+describe("the ruler", async () => {
+	const { rulerScale, rulerLabel } = await import("./timeline");
+	it("labels at a step that leaves room, with smaller marks between", () => {
+		expect(rulerScale(80)).toEqual({ step: 1, minor: 10 }); // a label a second, a mark every 0.1 s
+		expect(rulerScale(40)).toEqual({ step: 2, minor: 4 });
+		expect(rulerScale(1)).toEqual({ step: 120, minor: 4 }); // a 30-minute video fitted on screen
+		expect(rulerScale(1000).step).toBe(0.1);
+		expect(rulerScale(0.01).step).toBe(3600);
+	});
+	it("writes times the way the zoom needs", () => {
+		expect(rulerLabel(65, 5, false)).toBe("01:05");
+		expect(rulerLabel(12.5, 0.5, false)).toBe("00:12.5");
+		expect(rulerLabel(3725, 60, true)).toBe("1:02:05");
+		expect(rulerLabel(4000, 60, false)).toBe("66:40");
+		expect(rulerLabel(2.9999, 0.1, false)).toBe("00:03.0");
+	});
+});

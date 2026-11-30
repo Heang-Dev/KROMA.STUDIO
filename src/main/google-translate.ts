@@ -48,7 +48,8 @@ async function request(text: string, signal: AbortSignal | undefined, target: st
 	}
 }
 
-export async function googleTranslate(lines: Line[], onBatch: (done: number, total: number) => void, signal?: AbortSignal, target = "km"): Promise<Record<string, string>> {
+/** `onBatch` also gets that batch's translations, so they can be shown while the rest is still being translated. */
+export async function googleTranslate(lines: Line[], onBatch: (done: number, total: number, translated: Record<string, string>) => void, signal?: AbortSignal, target = "km"): Promise<Record<string, string>> {
 	const result: Record<string, string> = {};
 	const batches = batchLines(lines);
 	for (let i = 0; i < batches.length; i++) {
@@ -57,7 +58,7 @@ export async function googleTranslate(lines: Line[], onBatch: (done: number, tot
 		const parts = (await request(joined, signal, target)).split("\n").map((t) => t.trim());
 		if (parts.length === batch.length) batch.forEach((l, k) => (result[l.id] = parts[k]));
 		else for (const l of batch) result[l.id] = (await request(l.text, signal, target)).trim();
-		onBatch(i + 1, batches.length);
+		onBatch(i + 1, batches.length, Object.fromEntries(batch.filter((l) => result[l.id] !== undefined).map((l) => [l.id, result[l.id]])));
 		// One request at a time, gently spaced: the free endpoint blocks bursts.
 		if (i < batches.length - 1) await new Promise((r) => setTimeout(r, 400));
 	}

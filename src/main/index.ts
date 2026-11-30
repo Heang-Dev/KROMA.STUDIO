@@ -237,14 +237,18 @@ function buildDockMenu(): void {
 }
 
 /** Runs a long task with progress events and cancellation by task id. */
-function task<T>(taskId: string, work: (progress: (p: number, m: string) => void, signal: AbortSignal) => Promise<T>): Promise<T> {
+function task<T>(taskId: string, work: (progress: (p: number, m: string) => void, signal: AbortSignal, partial: (data: unknown) => void) => Promise<T>): Promise<T> {
 	const controller = new AbortController();
 	tasks.set(taskId, controller);
 	// Every window hears it; only the one that started the task (it knows the id) shows it.
 	const progress = (p: number, message: string) => {
 		for (const w of BrowserWindow.getAllWindows()) w.webContents.send("task:progress", { taskId, progress: p, message });
 	};
-	return work(progress, controller.signal).finally(() => tasks.delete(taskId));
+	// Results that come in before the task ends (translated lines, batch by batch).
+	const partial = (data: unknown) => {
+		for (const w of BrowserWindow.getAllWindows()) w.webContents.send("task:partial", { taskId, data });
+	};
+	return work(progress, controller.signal, partial).finally(() => tasks.delete(taskId));
 }
 
 /** Named when the dialog opens, so the name follows the interface language. */
@@ -366,8 +370,8 @@ function registerIpc(): void {
 		task(taskId, (p, s) => transcribe(path, duration, language, loadSettings(), p, s)),
 	);
 	ipcMain.handle("task:translate", (_e, taskId: string, lines: TranslateLine[], notes: string, language?: string, projectPath?: string | null) =>
-		task(taskId, async (p, s) => {
-			const translations = await translateToKhmer(lines, notes, loadSettings(), p, s, language, false, loadGlossary(projectPath));
+		task(taskId, async (p, s, partial) => {
+			const translations = await translateToKhmer(lines, notes, loadSettings(), p, s, language, false, loadGlossary(projectPath), (batch) => partial(batch));
 			return { translations, fallback: fallbackCount.get(lines) ?? 0 };
 		}),
 	);

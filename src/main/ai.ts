@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { type TargetLanguage, hasWrongScript, languageOf } from "@shared/languages";
+import { OWN_SCRIPT_LANGUAGES, type TargetLanguage, hasWrongScript, languageOf } from "@shared/languages";
 import type { CaptionRequest, PlatformCaption, Settings } from "@shared/types";
 import { type GlossaryTerm, applyGlossary, cleanGlossary, glossaryPrompt } from "@shared/glossary";
 import { geminiWithFallback as gemini } from "./gemini";
@@ -28,7 +28,7 @@ Rules:
 - Keep each line separate: return exactly one ${lang.name} line for every numbered input line, with the same number.
 - Use the earlier lines only to understand the scene; do not translate them again.
 - Keep names consistent across the whole video, unless the notes give a spelling.
-${lang.notes ? `- ${lang.notes}\n` : ""}- No quotes, no notes, no romanisation.
+${OWN_SCRIPT_LANGUAGES.has(lang.code) ? `- Write every line only in ${lang.name} script, names too (people, places, shows, brands): sound them out the way ${lang.audience} would say them, or use their usual ${lang.name} name. Never leave Chinese characters, and never mix in letters of another language such as ${lang.code === "th" ? "Khmer" : "Thai"}.\n` : ""}${lang.notes ? `- ${lang.notes}\n` : ""}- No quotes, no notes, no romanisation.
 - If a line is only a sound or music, return an empty string for it.
 - The ${lang.name} is also read aloud as a voice-over. Each line shows how long it's on screen, like [2.1s]: keep it short enough to say naturally in about that time (${lang.pace}). Shorten wordy phrasing, keep the meaning. Never put the [time] in your answer.`;
 }
@@ -56,6 +56,8 @@ export async function translateToKhmer(
 	repairing = false,
 	/** The series glossary: names and terms every episode translates the same way. */
 	glossary: GlossaryTerm[] = [],
+	/** Hears each batch's translations as soon as they're in (the editor shows them line by line). */
+	onLines: (lines: Record<string, string>) => void = () => undefined,
 ): Promise<Record<string, string>> {
 	// Google Translate can't follow instructions, so it gets the names already swapped in.
 	const forGoogle = (ls: TranslateLine[]) => (glossary.length ? ls.map((l) => ({ ...l, text: applyGlossary(l.text, glossary) })) : ls);
@@ -63,7 +65,15 @@ export async function translateToKhmer(
 	const TRANSLATE_SYSTEM = translateSystem(lang);
 	if (settings.translateProvider === "google") {
 		onProgress(0, t("Translating with {name}", { name: "Google Translate" }));
-		return googleTranslate(forGoogle(lines), (done, total) => onProgress(done / total, t("Translating with Google Translate · {done}/{total}", { done, total })), signal, lang.code);
+		return googleTranslate(
+			forGoogle(lines),
+			(done, total, translated) => {
+				onLines(translated);
+				onProgress(done / total, t("Translating with Google Translate · {done}/{total}", { done, total }));
+			},
+			signal,
+			lang.code,
+		);
 	}
 
 	const useGemini = settings.translateProvider === "gemini";
@@ -118,10 +128,12 @@ export async function translateToKhmer(
 				if (response.stop_reason === "refusal") throw new Error(t("Claude declined this part"));
 				translated = response.parsed_output?.lines ?? [];
 			}
+			const batch: Record<string, string> = {};
 			for (const line of translated) {
 				const item = items[line.n - 1];
-				if (item) result[item.id] = line.km.trim();
+				if (item) batch[item.id] = result[item.id] = line.km.trim();
 			}
+			onLines(batch);
 		} catch (err) {
 			if (signal?.aborted) throw err;
 			failures.push(errorText(err));
@@ -135,7 +147,7 @@ export async function translateToKhmer(
 	if (useGemini && missing.length) {
 		onProgress(-1, t("Gemini is busy: translating {n} lines with Google Translate", { n: missing.length }));
 		try {
-			Object.assign(result, await googleTranslate(forGoogle(missing), () => undefined, signal, lang.code));
+			Object.assign(result, await googleTranslate(forGoogle(missing), (_done, _total, translated) => onLines(translated), signal, lang.code));
 			fallbackCount.set(lines, missing.length);
 			return result;
 		} catch {
@@ -143,7 +155,7 @@ export async function translateToKhmer(
 		}
 	}
 	if (failures.length === batches.length) throw new Error(failures[0]);
-	return repairing ? result : repairScript(result, lines, notes, settings, onProgress, signal, lang, glossary);
+	return repairing ? result : repairScript(result, lines, notes, settings, onProgress, signal, lang, glossary, onLines);
 }
 
 /** Lines that came back with letters of another script (a Thai word in Khmer, Chinese left as is) get one more try. */
@@ -156,6 +168,7 @@ async function repairScript(
 	signal: AbortSignal | undefined,
 	lang: TargetLanguage,
 	glossary: GlossaryTerm[],
+	onLines: (lines: Record<string, string>) => void,
 ): Promise<Record<string, string>> {
 	const wrong = lines.filter((l) => result[l.id] && hasWrongScript(result[l.id], lang.code));
 	if (!wrong.length) return result;
@@ -163,11 +176,51 @@ async function repairScript(
 	const note = `${notes}\nThese lines must be written only in ${lang.name} script: an earlier answer mixed in letters of another language.`.trim();
 	try {
 		const again = await translateToKhmer(wrong, note, settings, () => undefined, signal, lang.code, true, glossary);
-		for (const l of wrong) if (again[l.id] && !hasWrongScript(again[l.id], lang.code)) result[l.id] = again[l.id];
+		const fixed: Record<string, string> = {};
+		for (const l of wrong) if (again[l.id] && !hasWrongScript(again[l.id], lang.code)) fixed[l.id] = result[l.id] = again[l.id];
+		onLines(fixed);
 	} catch {
-		// keep the first answer; the line can be fixed by hand
+		// the last resort below still runs
+	}
+	const still = wrong.filter((l) => result[l.id] && hasWrongScript(result[l.id], lang.code));
+	if (still.length) {
+		onProgress(-1, still.length === 1 ? t("Fixing 1 line with Google Translate") : t("Fixing {n} lines with Google Translate", { n: still.length }));
+		try {
+			onLines(await lastResort(still, result, lang, glossary, signal));
+		} catch {
+			// keep the answer; the timeline marks the line as mixed, to fix by hand or translate again
+		}
 	}
 	return result;
+}
+
+/** Chinese, Japanese or Korean letters left in a line (usually a name the translator didn't write out). */
+const CJK_RUN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
+
+/**
+ * Lines still in a mixed script after the second try. Chinese left in a line (usually a name) is swapped for Google
+ * Translate's version of just that part, so the rest of the translator's wording stays; a line with letters of
+ * another script in it (Thai inside Khmer) is translated again whole by Google Translate. Returns what it fixed
+ * (also written into `result`).
+ */
+async function lastResort(still: TranslateLine[], result: Record<string, string>, lang: TargetLanguage, glossary: GlossaryTerm[], signal: AbortSignal | undefined): Promise<Record<string, string>> {
+	const fixed: Record<string, string> = {};
+	const onlyCjk = (text: string) => !hasWrongScript(text.replace(CJK_RUN, ""), lang.code);
+	const cjkLines = still.filter((l) => onlyCjk(result[l.id]));
+	const others = still.filter((l) => !onlyCjk(result[l.id]));
+	const runs = [...new Set(cjkLines.flatMap((l) => result[l.id].match(CJK_RUN) ?? []))];
+	if (runs.length) {
+		const swapped = await googleTranslate(runs.map((r, i) => ({ id: String(i), text: applyGlossary(r, glossary) })), () => undefined, signal, lang.code);
+		for (const l of cjkLines) {
+			const line = result[l.id].replace(CJK_RUN, (r) => swapped[String(runs.indexOf(r))]?.trim() || r);
+			if (!hasWrongScript(line, lang.code)) fixed[l.id] = result[l.id] = line;
+		}
+	}
+	if (others.length) {
+		const again = await googleTranslate(others.map((l) => ({ ...l, text: applyGlossary(l.text, glossary) })), () => undefined, signal, lang.code);
+		for (const l of others) if (again[l.id]?.trim() && !hasWrongScript(again[l.id], lang.code)) fixed[l.id] = result[l.id] = again[l.id].trim();
+	}
+	return fixed;
 }
 
 const GlossarySchema = z.object({ terms: z.array(z.object({ source: z.string(), target: z.string(), note: z.string() })) });

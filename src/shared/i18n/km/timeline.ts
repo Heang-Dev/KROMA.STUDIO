@@ -39,6 +39,22 @@ const km: Record<string, string> = {
 	"played at {speed}× to fit": "ចាក់ {speed}× ដើម្បីឱ្យសម",
 	"runs past the next line": "លើសដល់ឃ្លាបន្ទាប់",
 	"No voice-over yet": "មិនទាន់មានការដាក់សំឡេង",
+	// Mixed scripts, the overview bar, going to a time
+	"Fixing 1 line with Google Translate": "កំពុងកែ 1 ឃ្លាដោយ Google Translate",
+	"Fixing {n} lines with Google Translate": "កំពុងកែ {n} ឃ្លាដោយ Google Translate",
+	"Go to a time: click and type it, like 12:30": "ទៅកាន់ពេលវេលាមួយ៖ ចុច ហើយវាយវា ដូចជា 12:30",
+	"Go to a time": "ទៅកាន់ពេលវេលាមួយ",
+	"Mixed with another script": "លាយអក្សរភាសាផ្សេង",
+	"{count} mixed with another script": "{count} លាយអក្សរភាសាផ្សេង",
+	Fix: "កែ",
+	"Re-translate 1 mixed line": "បកប្រែឡើងវិញ 1 ឃ្លាដែលលាយ",
+	"Re-translate {n} mixed lines": "បកប្រែឡើងវិញ {n} ឃ្លាដែលលាយ",
+	Overview: "ទិដ្ឋភាពរួម",
+	"The whole video: drag the box to scroll, click to jump there": "វីដេអូទាំងមូល៖ អូសប្រអប់ដើម្បីរំកិល ចុចដើម្បីលោតទៅទីនោះ",
+	"1 line is mixed with another script": "1 ឃ្លាលាយអក្សរភាសាផ្សេង",
+	"{n} lines are mixed with another script": "{n} ឃ្លាលាយអក្សរភាសាផ្សេង",
+	"They have an orange dot on the timeline.": "ពួកវាមានចំណុចពណ៌ទឹកក្រូចនៅលើបន្ទាត់ពេលវេលា។",
+	"Re-translate them": "បកប្រែពួកវាឡើងវិញ",
 };
 
 export default km;

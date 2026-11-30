@@ -14,6 +14,7 @@ import { useGlossary } from "@/state/glossary";
 import { t } from "@shared/i18n";
 import { emotionStyle } from "@shared/voicefit";
 import { planVoice } from "@shared/voice";
+import { hasWrongScript } from "@shared/languages";
 
 const state = () => useEditor.getState();
 
@@ -111,28 +112,40 @@ export async function getSubtitles(media: MediaItem, source: { kind: "site"; pat
 	return true;
 }
 
-export async function translateCues(onlyMissing: boolean): Promise<boolean> {
+/** Translates every line, only the missing ones, or only the lines in `only` (e.g. the ones mixed with another script). */
+export async function translateCues(onlyMissing: boolean, only?: string[]): Promise<boolean> {
 	const { project } = state();
-	const lines = project.cues.filter((c) => c.source.trim() && (!onlyMissing || !c.text.trim())).map((c) => ({ id: c.id, text: c.source, seconds: c.end - c.start }));
+	const chosen = only ? new Set(only) : null;
+	const lines = project.cues.filter((c) => c.source.trim() && (chosen ? chosen.has(c.id) : !onlyMissing || !c.text.trim())).map((c) => ({ id: c.id, text: c.source, seconds: c.end - c.start }));
 	if (!lines.length) {
 		state().showToast(onlyMissing ? t("Every line is already translated.") : t("There are no lines to translate yet."), "error");
 		return false;
 	}
 	const lang = languageOf(project.language);
-	const replacing = onlyMissing ? 0 : project.cues.filter((c) => c.source.trim() && c.text.trim()).length;
+	const replacing = onlyMissing || chosen ? 0 : project.cues.filter((c) => c.source.trim() && c.text.trim()).length;
 	if (!confirmReplace(replacing, t("Translate every line to {language} again?", { language: t(lang.name) }))) return false;
 	const projectPath = state().projectPath;
 	const glossary = await useGlossary.getState().load(projectPath);
-	const answer = await runTask(`translate-${Date.now()}`, t("Translate to {language}", { language: t(lang.name) }), (id) => window.kroma.translate(id, lines, project.context, lang.code, projectPath), {
+	// Each batch of translated lines goes into the subtitles as soon as it's in, so the timeline and the list fill up
+	// while the rest is translated. The whole translation is one undo step; a cancelled one keeps what was done.
+	const taskId = `translate-${Date.now()}`;
+	const fill = (result: Record<string, string>) => state().update((p) => ({ ...p, cues: p.cues.map((c) => (result[c.id] !== undefined ? { ...c, text: result[c.id] } : c)) }), false);
+	state().checkpoint();
+	const stop = window.kroma.onTaskPartial(taskId, (data) => fill(data as Record<string, string>));
+	const answer = await runTask(taskId, t("Translate to {language}", { language: t(lang.name) }), (id) => window.kroma.translate(id, lines, project.context, lang.code, projectPath), {
 		kind: "subtitles",
 		done: false,
 		failed: t("Translation failed"),
-		retry: () => translateCues(onlyMissing),
-	});
+		retry: () => translateCues(onlyMissing, only),
+	}).finally(stop);
 	if (!answer) return false;
 	const result = answer.translations;
-	state().update((p) => ({ ...p, cues: p.cues.map((c) => (result[c.id] !== undefined ? { ...c, text: result[c.id] } : c)) }));
+	fill(result);
 	const missed = lines.length - Object.keys(result).length;
+	// Lines still mixed with another script after Kroma's own fixes: say so, with the way to fix them.
+	const mixed = lines.filter((l) => result[l.id] && hasWrongScript(result[l.id], lang.code)).map((l) => l.id);
+	if (mixed.length && !only)
+		notify({ kind: "subtitles", tone: "error", title: mixed.length === 1 ? t("1 line is mixed with another script") : t("{n} lines are mixed with another script", { n: mixed.length }), detail: t("They have an orange dot on the timeline."), action: { label: t("Re-translate them"), run: () => translateCues(false, mixed) } });
 	if (missed) notify({ kind: "subtitles", tone: "error", title: t("Translated {done} of {total} lines", { done: lines.length - missed, total: lines.length }), detail: t("{n} need another try.", { n: missed }), action: { label: t("Translate missing"), run: () => translateCues(true) } });
 	else if (answer.fallback) notify({ kind: "subtitles", tone: "success", title: t("Translated {n} lines to {language}", { n: lines.length, language: t(lang.name) }), detail: t("Gemini was busy, so {n} lines used Google Translate. Press \"Translate all\" later for Gemini's better wording.", { n: answer.fallback }) });
 	else notify({ kind: "subtitles", tone: "success", title: t("Translated {n} lines to {language}", { n: lines.length, language: t(lang.name) }), detail: short(project.name) });

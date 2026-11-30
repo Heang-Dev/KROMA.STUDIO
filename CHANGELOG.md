@@ -4,6 +4,17 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.5.2 — 2026-11-30
+
+Translations that show up as they come and stay in one script, and a timeline that's easy to move around in long videos.
+
+- **Khmer lines appear while they're translated.** Each batch of translated lines goes into the timeline and the **Subtitles** list as soon as it's in, instead of all at the end. The whole translation is still one **Undo**, and if you cancel, the lines already translated stay (**Translate missing** does the rest).
+- **No more Chinese or Thai left in Khmer lines.** The translator is told to write everything in Khmer script, names included. A line that still comes back mixed is fixed automatically: a name left in Chinese is replaced by its Khmer, and a line with Thai letters in it is translated again. Lines that are still mixed get an orange dot on the timeline and count in **to fix**, and the **⋯** menu has **Re-translate {n} mixed lines** to fix just those, without translating everything again.
+- **An overview of the whole video.** Above the ruler, the **Overview** bar shows the whole video: where the subtitles are, a marker for every line that needs work (yellow: not translated, orange: mixed, red: no voice-over), the playhead, and a box for the part on screen. Drag the box to scroll, or click anywhere to jump there.
+- **Faster ways to move.** **Home** and **End** go to the start and the end; **↑** and **↓** go to the previous or next subtitle line. Click the time under the preview and type a time (like `12:30`) to go there. The mouse wheel scrolls along the timeline (**Shift** + wheel scrolls the rows). The timeline now follows the playhead wherever it jumps, for example when you click a line in the **Subtitles** list.
+- **A clearer time ruler.** Labelled marks with smaller marks between them, spaced for the zoom (tenths of a second when zoomed in, hours for long videos), and the exact time under the pointer with a guide line through the tracks.
+- **The timeline keeps its zoom.** Coming back from another page no longer squeezes the whole video into the screen: the zoom and position stay as you left them. A new project opens zoomed so its lines can be read.
+
 ## 0.5.1 — 2026-11-30
 
 The newest videos of a channel in one go, processed as they download.

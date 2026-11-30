@@ -19,6 +19,7 @@ import { BatchPage } from "./components/BatchPage";
 import * as batch from "./lib/batch";
 import { loadBatch, stopBatch, useBatch } from "./lib/batch";
 import { startAutoBatch } from "./lib/autoBatch";
+import { neighbourCue } from "./lib/cueEdit";
 import { STEP_LABEL, stepText } from "@shared/batch";
 import { t } from "@shared/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip";
@@ -388,7 +389,21 @@ function useShortcuts(): void {
 				if (s.project.clips.length) s.setPlaying(!s.playing);
 			} else if (e.key.toLowerCase() === "s") splitAtPlayhead();
 			else if (e.key === "Delete" || e.key === "Backspace") deleteSelection();
-			else if (e.key === "ArrowLeft") s.seek(s.time - (e.shiftKey ? 5 : 1 / 30));
+			else if (e.key === "Home") {
+				e.preventDefault();
+				s.seek(0);
+			} else if (e.key === "End") {
+				e.preventDefault();
+				s.seek(Number.MAX_SAFE_INTEGER);
+			} else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+				// The previous or next subtitle line: playhead on its start, and selected.
+				const cue = neighbourCue(s.project.cues, s.time, e.key === "ArrowDown" ? 1 : -1);
+				if (cue) {
+					e.preventDefault();
+					s.seek(cue.start);
+					s.select({ kind: "cue", id: cue.id });
+				}
+			} else if (e.key === "ArrowLeft") s.seek(s.time - (e.shiftKey ? 5 : 1 / 30));
 			else if (e.key === "ArrowRight") s.seek(s.time + (e.shiftKey ? 5 : 1 / 30));
 			else if (e.key === "Escape") s.select(null);
 		};
