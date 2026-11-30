@@ -12,15 +12,17 @@ export const RELEASES_URL = `https://github.com/${RELEASES_REPO}/releases`;
 export const COMMUNITY = {
 	discord: process.env.NEXT_PUBLIC_DISCORD_URL || "",
 	telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL || "https://t.me/kromastudio_community",
-	youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL || "",
+	facebook: process.env.NEXT_PUBLIC_FACEBOOK_URL || "https://www.facebook.com/profile.php?id=61596789763470",
+	youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL || "https://www.youtube.com/@CHHUNMENGHEANG-AI",
 };
 
-/** Community channels that have a link (Discord, Telegram, YouTube). */
-export function communityLinks(): { name: "discord" | "telegram" | "youtube"; label: string; href: string }[] {
+/** Community channels that have a link (Discord, Telegram, Facebook, YouTube). */
+export function communityLinks(): { name: "discord" | "telegram" | "facebook" | "youtube"; label: string; href: string }[] {
 	return (
 		[
 			{ name: "discord", label: "Discord", href: COMMUNITY.discord },
 			{ name: "telegram", label: "Telegram", href: COMMUNITY.telegram },
+			{ name: "facebook", label: "Facebook", href: COMMUNITY.facebook },
 			{ name: "youtube", label: "YouTube", href: COMMUNITY.youtube },
 		] as const
 	).filter((c) => c.href);
