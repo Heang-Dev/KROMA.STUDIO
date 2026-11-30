@@ -151,6 +151,7 @@ const api = {
 	removeDownload: (id: string): Promise<void> => ipcRenderer.invoke("downloads:remove", id),
 	clearFinishedDownloads: (): Promise<void> => ipcRenderer.invoke("downloads:clearFinished"),
 	setDownloadOptions: (options: Partial<DownloadOptions>): Promise<DownloadCenterState> => ipcRenderer.invoke("downloads:setOptions", options),
+	markSentToBatch: (ids: string[]): Promise<void> => ipcRenderer.invoke("downloads:sentToBatch", ids),
 	pauseDownloads: (paused: boolean): Promise<void> => ipcRenderer.invoke("downloads:pause", paused),
 	showDownload: (id: string): Promise<void> => ipcRenderer.invoke("downloads:show", id),
 	pickImport: (kind: "files" | "folder"): Promise<ImportPick | null> => ipcRenderer.invoke("downloads:pickImport", kind),

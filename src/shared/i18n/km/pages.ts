@@ -463,6 +463,21 @@ const km: Record<string, string> = {
 	"Children & teens": "ក្មេង និងយុវវ័យ",
 	"Villains & mood": "តួអាក្រក់ និងបរិយាកាស",
 	More: "ផ្សេងទៀត",
+	// Download Center: the latest N, then Batch, Douyin profiles
+	"Douyin only lists a profile's videos for logged-in accounts, so Kroma can't list this one. Paste the videos' share links instead (one per line), or use the same creator's TikTok, YouTube or Bilibili page.": "Douyin បង្ហាញបញ្ជីវីដេអូរបស់ profile តែសម្រាប់គណនីដែលបានចូល ដូច្នេះ Kroma មិនអាចរាយបញ្ជីនេះបានទេ។ សូមបិទភ្ជាប់តំណចែករំលែករបស់វីដេអូនីមួយៗជំនួសវិញ (មួយបន្ទាត់មួយ) ឬប្រើទំព័រ TikTok, YouTube ឬ Bilibili របស់អ្នកបង្កើតដដែលនោះ។",
+	"Douyin profile": "Profile Douyin",
+	"Pick the latest": "ជ្រើសថ្មីបំផុត",
+	"How many of the latest videos": "ចំនួនវីដេអូថ្មីបំផុត",
+	videos: "វីដេអូ",
+	Pick: "ជ្រើស",
+	"Then process them in Batch": "បន្ទាប់មកដំណើរការវាក្នុង Batch",
+	"Needs Make a project for each video.": "ត្រូវការ Make a project for each video។",
+	"Each video runs the Batch steps as soon as it's downloaded, then waits in Ready to post.": "វីដេអូនីមួយៗដំណើរការជំហាន Batch ភ្លាមៗពេលទាញយករួច ហើយរង់ចាំក្នុង Ready to post។",
+	"No steps chosen yet.": "មិនទាន់បានជ្រើសជំហានណាមួយនៅឡើយ។",
+	"Choose the steps": "ជ្រើសជំហាន",
+	"{n} downloaded video went to Batch": "វីដេអូដែលបានទាញយក {n} បានទៅ Batch",
+	"{n} downloaded videos went to Batch": "វីដេអូដែលបានទាញយក {n} បានទៅ Batch",
+	"Batch runs its steps on them now.": "Batch កំពុងដំណើរការជំហានរបស់វាលើពួកវាឥឡូវនេះ។",
 };
 
 export default km;

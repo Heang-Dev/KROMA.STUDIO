@@ -17,9 +17,11 @@ export interface DownloadOptions {
 	makeProjects: boolean;
 	/** Videos downloading at the same time (1–3). */
 	concurrency: 1 | 2 | 3;
+	/** Each video's project goes to Batch as soon as it's downloaded, and Batch runs its steps (needs `makeProjects`). */
+	thenBatch?: boolean;
 }
 
-export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = { quality: "1080", subtitles: true, makeProjects: true, concurrency: 2 };
+export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = { quality: "1080", subtitles: true, makeProjects: true, concurrency: 2, thenBatch: false };
 
 export interface DownloadItem {
 	id: string;
@@ -53,8 +55,21 @@ export interface DownloadItem {
 	quality: DownloadQuality;
 	subtitles: boolean;
 	makeProjects: boolean;
+	/** Goes to Batch once downloaded (the option when it was added). */
+	thenBatch?: boolean;
+	/** Already handed to Batch, so it isn't added twice. */
+	sentToBatch?: boolean;
 	added: number;
 }
+
+/** Finished downloads waiting to be handed to Batch. */
+export const readyForBatch = (items: DownloadItem[]): DownloadItem[] => items.filter((i) => i.thenBatch && !i.sentToBatch && (i.status === "done" || i.status === "skipped") && Boolean(i.projectPath));
+
+/**
+ * A Douyin profile link (douyin.com/user/…). Douyin only lists a profile's videos for logged-in accounts, and yt-dlp
+ * can't list them at all, so these get an explanation instead of an error.
+ */
+export const isDouyinProfile = (url: string): boolean => /^https?:\/\/(www\.)?douyin\.com\/user\//i.test(url);
 
 export interface DownloadCenterState {
 	items: DownloadItem[];

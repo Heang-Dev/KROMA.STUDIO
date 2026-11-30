@@ -7,7 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { openProjectAt } from "@/lib/actions";
-import { addToBatch } from "@/lib/batch";
+import { addToBatch, useBatch } from "@/lib/batch";
+import { STEP_SHORT, planSteps } from "@shared/batch";
 import { formatTime } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/state/store";
@@ -143,6 +144,39 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 		void fillTitles([more], search.current);
 	};
 
+	/**
+	 * Picks the newest `n` videos of a channel or playlist (sites list them newest first), listing more pages until
+	 * there are enough; everything else in that list is unticked.
+	 */
+	const pickLatest = async (source: ListedSource, n: number) => {
+		let current = source;
+		setLoadingMore(source.url);
+		try {
+			while (current.items.length < n && current.hasMore) {
+				const start = (current.items[current.items.length - 1]?.index ?? 0) + 1;
+				const more = await window.kroma.listMoreDownloads(current.url, start);
+				if (more.error) {
+					useEditor.getState().showToast(t("Couldn't list more videos"), "error", more.error);
+					break;
+				}
+				current = { ...current, items: [...current.items, ...more.items], hasMore: more.hasMore };
+				const merged = current;
+				setSources((list) => list.map((s) => (s.url === source.url ? merged : s)));
+				void fillTitles([more], search.current);
+				if (!more.items.length) break;
+			}
+		} finally {
+			setLoadingMore(null);
+		}
+		const latest = current.items.slice(0, n);
+		setSelected((sel) => {
+			const next = new Set(sel);
+			for (const v of current.items) next.delete(key(current, v));
+			for (const v of latest) next.add(key(current, v));
+			return next;
+		});
+	};
+
 	const toggle = (k: string, on: boolean) =>
 		setSelected((current) => {
 			const next = new Set(current);
@@ -255,7 +289,7 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 						<span />
 					</Section>
 				) : (
-					sources.map((source) => <SourceGroup key={source.url} source={source} selected={selected} queued={queued} loadingMore={loadingMore === source.url} onToggle={toggle} onSelectAll={selectAll} onLoadMore={() => void loadMore(source)} />)
+					sources.map((source) => <SourceGroup key={source.url} source={source} selected={selected} queued={queued} loadingMore={loadingMore === source.url} onToggle={toggle} onSelectAll={selectAll} onLoadMore={() => void loadMore(source)} onPickLatest={(n) => void pickLatest(source, n)} />)
 				)}
 
 				<Section title={t("Options")} hint={t("For the videos you download next.")}>
@@ -263,6 +297,7 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 					<Row stack label={t("Quality")} control={<Segmented label={t("Quality")} equalWidth value={options.quality} options={QUALITY} onChange={(quality) => setOption({ quality })} />} />
 					<Row label={t("Site subtitles")} control={<Switch checked={options.subtitles} onCheckedChange={(subtitles) => setOption({ subtitles })} aria-label={t("Site subtitles")} />} />
 					<Row label={t("Make a project for each video")} control={<Switch checked={options.makeProjects} onCheckedChange={(makeProjects) => setOption({ makeProjects })} aria-label={t("Make a project for each video")} />} />
+					<ThenBatch on={Boolean(options.thenBatch) && options.makeProjects} disabled={!options.makeProjects} onChange={(thenBatch) => setOption({ thenBatch })} />
 				</Card>
 				</Section>
 			</div>
@@ -347,6 +382,7 @@ function SourceGroup({
 	onToggle,
 	onSelectAll,
 	onLoadMore,
+	onPickLatest,
 }: {
 	source: ListedSource;
 	selected: Set<string>;
@@ -355,8 +391,11 @@ function SourceGroup({
 	onToggle: (key: string, on: boolean) => void;
 	onSelectAll: (source: ListedSource, on: boolean) => void;
 	onLoadMore: () => void;
+	onPickLatest: (n: number) => void;
 }) {
 	const count = source.count ?? source.items.length;
+	const [latest, setLatest] = useState("10");
+	const latestN = Math.max(1, Math.min(count || 1, Math.floor(Number(latest)) || 1));
 	const picked = source.items.filter((v) => selected.has(key(source, v))).length;
 	return (
 		<div className="px-4 py-4">
@@ -376,6 +415,22 @@ function SourceGroup({
 				)
 			}
 		>
+			{!source.error && source.kind !== "video" && count > 1 && (
+				<form
+					className="flex items-center gap-2 text-xs"
+					onSubmit={(e) => {
+						e.preventDefault();
+						onPickLatest(latestN);
+					}}
+				>
+					<span className="text-muted-foreground">{t("Pick the latest")}</span>
+					<Input type="number" min={1} max={count} value={latest} onChange={(e) => setLatest(e.target.value)} aria-label={t("How many of the latest videos")} className="h-7 w-16 px-2 text-xs tabular-nums" />
+					<span className="text-muted-foreground">{t("videos")}</span>
+					<Button type="submit" variant="outline" size="xs" disabled={loadingMore}>
+						{loadingMore ? <Loader2 className="animate-spin" /> : null} {t("Pick")}
+					</Button>
+				</form>
+			)}
 			{source.error ? (
 				<p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{source.error}</p>
 			) : (
@@ -404,6 +459,31 @@ function SourceGroup({
 			)}
 		</PageSection>
 		</div>
+	);
+}
+
+/** "Then process them in Batch", with the steps Batch will run (chosen on the Batch page). */
+function ThenBatch({ on, disabled, onChange }: { on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+	const options = useBatch((s) => s.state.options);
+	const steps = planSteps(options);
+	return (
+		<>
+			<Row
+				label={t("Then process them in Batch")}
+				description={disabled ? t("Needs Make a project for each video.") : t("Each video runs the Batch steps as soon as it's downloaded, then waits in Ready to post.")}
+				control={<Switch checked={on} disabled={disabled} onCheckedChange={onChange} aria-label={t("Then process them in Batch")} />}
+			/>
+			{on && (
+				<div className="space-y-1.5 px-3 pb-3 text-xs">
+					<p className="leading-relaxed text-muted-foreground">
+						{steps.length ? steps.map((step) => t(STEP_SHORT[step])).join(" → ") : t("No steps chosen yet.")}
+					</p>
+					<Button variant="outline" size="xs" onClick={() => useEditor.getState().openBatch("process")}>
+						{t("Choose the steps")} <ArrowRight />
+					</Button>
+				</div>
+			)}
+		</>
 	);
 }
 

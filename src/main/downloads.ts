@@ -17,6 +17,7 @@ import {
 	type ListedVideo,
 	buildProject,
 	isArchiveSkip,
+	isDouyinProfile,
 	isRateLimited,
 	parseTitleLines,
 	TITLE_PRINT,
@@ -84,6 +85,8 @@ export async function fetchTitles(urls: string[]): Promise<FilledTitle[]> {
 
 /** One page of a link's videos, starting at `start` (1-based). */
 export async function listSource(url: string, start: number): Promise<ListedSource> {
+	if (isDouyinProfile(url))
+		return { url, title: t("Douyin profile"), kind: "video", items: [], hasMore: false, error: t("Douyin only lists a profile's videos for logged-in accounts, so Kroma can't list this one. Paste the videos' share links instead (one per line), or use the same creator's TikTok, YouTube or Bilibili page.") };
 	const ytdlp = requireTool("yt-dlp");
 	const { args, env } = ytdlpCommon(loadSettings().cookiesBrowser);
 	try {
@@ -165,7 +168,7 @@ function patch(id: string, fields: Partial<DownloadItem>): void {
 /** Adds videos to the queue (ones already in it, and not failed, are left out). Returns how many were added. */
 export function addDownloads(videos: ListedVideo[], group: string, groupSize: number | undefined): number {
 	const known = new Set(state.items.filter((i) => i.status !== "failed" && i.status !== "cancelled").map((i) => i.url));
-	const { quality, subtitles, makeProjects } = state.options;
+	const { quality, subtitles, makeProjects, thenBatch } = state.options;
 	// The listing's title may still be a placeholder (the link): the download fills in the real one.
 	const fresh: DownloadItem[] = videos
 		.filter((v) => !known.has(v.url))
@@ -184,6 +187,7 @@ export function addDownloads(videos: ListedVideo[], group: string, groupSize: nu
 			quality,
 			subtitles,
 			makeProjects,
+			...(makeProjects && thenBatch ? { thenBatch: true } : {}),
 			added: Date.now(),
 		}));
 	// A failed or cancelled copy of a video added again makes way for the new one.
@@ -192,6 +196,13 @@ export function addDownloads(videos: ListedVideo[], group: string, groupSize: nu
 	changed(true);
 	pump();
 	return fresh.length;
+}
+
+/** Marks downloads as handed to Batch (the renderer runs Batch). */
+export function markSentToBatch(ids: string[]): void {
+	const set = new Set(ids);
+	state = { ...state, items: state.items.map((i) => (set.has(i.id) ? { ...i, sentToBatch: true } : i)) };
+	changed(true);
 }
 
 export function setDownloadOptions(options: Partial<DownloadOptions>): DownloadCenterState {

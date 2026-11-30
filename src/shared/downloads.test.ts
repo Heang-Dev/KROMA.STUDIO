@@ -176,3 +176,24 @@ describe("importing files", () => {
 		expect(numbered(3, 3, "EP10")).toBe("03 - EP10");
 	});
 });
+
+describe("downloads that go on to Batch", async () => {
+	const { readyForBatch, isDouyinProfile } = await import("./downloads");
+	const item = (fields: Record<string, unknown>) => ({ id: "x", url: "u", title: "t", group: "g", index: 1, status: "done", progress: 1, quality: "1080", subtitles: true, makeProjects: true, added: 0, projectPath: "/p/a.kroma", thenBatch: true, ...fields }) as never;
+
+	it("hands over finished projects marked for Batch, once", () => {
+		expect(readyForBatch([item({})]).length).toBe(1);
+		expect(readyForBatch([item({ status: "skipped" })]).length).toBe(1);
+		expect(readyForBatch([item({ sentToBatch: true })]).length).toBe(0);
+		expect(readyForBatch([item({ thenBatch: false })]).length).toBe(0);
+		expect(readyForBatch([item({ status: "downloading" })]).length).toBe(0);
+		expect(readyForBatch([item({ projectPath: undefined })]).length).toBe(0);
+	});
+
+	it("knows a Douyin profile link from a Douyin video", () => {
+		expect(isDouyinProfile("https://www.douyin.com/user/MS4wLjABAAAA_x?from_tab_name=main")).toBe(true);
+		expect(isDouyinProfile("https://douyin.com/user/abc")).toBe(true);
+		expect(isDouyinProfile("https://www.douyin.com/video/7712737964660477224")).toBe(false);
+		expect(isDouyinProfile("https://space.bilibili.com/123")).toBe(false);
+	});
+});
