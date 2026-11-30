@@ -30,6 +30,8 @@ import { coverOriginalSubtitles, HIDE_SUBTITLES_NAME } from "./objects";
 import { coverWords, makeCovers } from "./covers";
 import { myStyleOf, useMyStyles } from "@/state/myStyles";
 import { totalDuration } from "./timeline";
+import { applyLook, lookOf as seriesLookOf } from "@shared/look";
+import { projectTitle } from "@shared/batch";
 
 // Batch: runs the editor's own steps (lib/actions.ts) on one project after another, without asking anything, saving
 // each project after every step so a restart resumes where it stopped. Stops before posting: "Ready to post" posts
@@ -260,6 +262,23 @@ async function runStep(step: BatchStep, item: BatchItem): Promise<boolean> {
 		return Boolean(file);
 	}
 	switch (step) {
+		case "look": {
+			// The look of the chosen project (its own row just keeps it).
+			const from = o.lookFrom;
+			if (!from || from === item.projectPath) {
+				batchMode.lastNote = t("This is the project the look comes from");
+				return true;
+			}
+			let source: Awaited<ReturnType<typeof window.kroma.readProject>>;
+			try {
+				source = await window.kroma.readProject(from);
+			} catch {
+				throw new Error(t("The project to copy the look from was moved or deleted. Choose another in the steps."));
+			}
+			editor.update((p) => applyLook(p, seriesLookOf(source)));
+			batchMode.lastNote = t("Look from {name}", { name: projectTitle(from) });
+			return true;
+		}
 		case "subtitles": {
 			const media = mainMedia();
 			if (!media) {

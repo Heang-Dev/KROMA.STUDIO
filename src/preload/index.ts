@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { BatchState, PostFormat } from "@shared/batch";
+import type { Look, LookResult, SeriesEpisode } from "@shared/look";
 import type { MainNotice, SystemNotice } from "@shared/notify";
 import type { GlossaryTerm } from "@shared/glossary";
 import type { FoundSubtitles } from "@shared/hardsubs";
@@ -123,6 +124,12 @@ const api = {
 	writeBatch: (state: BatchState): Promise<void> => ipcRenderer.invoke("batch:write", state),
 	pickBatchProjects: (): Promise<string[]> => ipcRenderer.invoke("batch:pickProjects"),
 	batchExportPath: (projectPath: string, format: PostFormat): Promise<string> => ipcRenderer.invoke("batch:exportPath", projectPath, format),
+	/** The other projects in this project's folder (the series), and whether each already has the look. */
+	lookSeries: (projectPath: string, look: Look): Promise<SeriesEpisode[]> => ipcRenderer.invoke("look:series", projectPath, look),
+	/** Gives these project files the look (never the open project's file). */
+	applyLook: (paths: string[], look: Look, openPath: string | null): Promise<LookResult> => ipcRenderer.invoke("look:apply", paths, look, openPath),
+	/** Asks for one project file (Batch → Copy the look from…). */
+	pickLookProject: (current?: string): Promise<string | null> => ipcRenderer.invoke("look:pickProject", current),
 
 	// Download Center
 	listDownloads: (text: string): Promise<ListedSource[]> => ipcRenderer.invoke("downloads:list", text),

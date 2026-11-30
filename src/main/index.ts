@@ -36,6 +36,8 @@ import type { SystemNotice } from "@shared/notify";
 import { notificationsBlocked, openNotificationSettings, playNoticeSound, setUnreadBadge, showNotifyLog, showSystemNotice } from "./notify";
 import { batchExportPath, pickProjects, readBatch, writeBatch } from "./batch";
 import type { BatchState, PostFormat } from "@shared/batch";
+import { applyLookToFiles, listSeries, pickLookProject } from "./look";
+import type { Look } from "@shared/look";
 
 // Media files are streamed to the editor through kroma://media/<path>, with Range support so long videos seek instantly.
 // The automated smoke test gets its own settings and autosave, so it never touches yours.
@@ -468,6 +470,10 @@ function registerIpc(): void {
 	ipcMain.handle("batch:write", (_e, state: BatchState) => writeBatch(state));
 	ipcMain.handle("batch:pickProjects", () => pickProjects(focused()));
 	ipcMain.handle("batch:exportPath", (_e, projectPath: string, format: PostFormat) => batchExportPath(projectPath, format));
+	// The series' look (src/main/look.ts): the other episodes in the project's folder, and giving them the look.
+	ipcMain.handle("look:series", (_e, projectPath: string, look: Look) => listSeries(projectPath, look));
+	ipcMain.handle("look:apply", (_e, paths: string[], look: Look, openPath: string | null) => applyLookToFiles(paths, look, openPath));
+	ipcMain.handle("look:pickProject", (_e, current?: string) => pickLookProject(focused(), current));
 	ipcMain.handle("project:open", async () => {
 		const res = await dialog.showOpenDialog(focused(), { properties: ["openFile"], defaultPath: LIBRARY_DIR, filters: [{ name: t("Kroma project"), extensions: ["kroma"] }] });
 		if (res.canceled) return null;

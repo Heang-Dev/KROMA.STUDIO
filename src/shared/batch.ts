@@ -27,6 +27,10 @@ export const STYLE_PRESETS = [
 export type StylePreset = (typeof STYLE_PRESETS)[number];
 
 export interface BatchOptions {
+	/** Copy the look (style, whole-video objects, cover design, format, language, voice setup) from `lookFrom` first. */
+	look?: boolean;
+	/** The project whose look is copied (see shared/look). */
+	lookFrom?: string;
 	/** The site's subtitles when the video has them, else cloud speech to text. */
 	subtitles: boolean;
 	/** What is spoken in the videos (for speech to text): "zh", "en", … or "auto". */
@@ -69,9 +73,10 @@ export const DEFAULT_BATCH_OPTIONS: BatchOptions = {
 	writePosts: true,
 };
 
-export type BatchStep = "subtitles" | "translate" | "characters" | "removeVoices" | "voice" | "hideSubtitles" | "style" | "export-16:9" | "export-9:16" | "covers" | "posts";
+export type BatchStep = "look" | "subtitles" | "translate" | "characters" | "removeVoices" | "voice" | "hideSubtitles" | "style" | "export-16:9" | "export-9:16" | "covers" | "posts";
 
 export const STEP_LABEL: Record<BatchStep, string> = {
+	look: "Copying the look",
 	subtitles: "Getting subtitles",
 	translate: "Translating",
 	characters: "Finding characters",
@@ -87,6 +92,7 @@ export const STEP_LABEL: Record<BatchStep, string> = {
 
 /** What a failed step's notice says went wrong ("EP4: translation failed"). */
 export const STEP_NOUN: Record<BatchStep, string> = {
+	look: "copying the look",
 	subtitles: "subtitles",
 	translate: "translation",
 	characters: "finding characters",
@@ -107,6 +113,7 @@ export const stepFormat = (step: BatchStep): PostFormat | null => (step.startsWi
 export function planSteps(o: BatchOptions): BatchStep[] {
 	const voice = o.voice === "cast" && !o.characters ? "one" : o.voice;
 	const steps: BatchStep[] = [];
+	if (o.look && o.lookFrom) steps.push("look");
 	if (o.subtitles) steps.push("subtitles");
 	if (o.translate) steps.push("translate");
 	if (o.characters) steps.push("characters");
@@ -123,10 +130,11 @@ export function planSteps(o: BatchOptions): BatchStep[] {
 export type BatchStatus = "waiting" | "running" | "done" | "failed" | "stopped";
 
 /** Every step a batch can run, in the order it runs them (the checklist on each row). */
-export const ALL_STEPS: BatchStep[] = ["subtitles", "translate", "characters", "removeVoices", "voice", "hideSubtitles", "style", "export-16:9", "export-9:16", "covers", "posts"];
+export const ALL_STEPS: BatchStep[] = ["look", "subtitles", "translate", "characters", "removeVoices", "voice", "hideSubtitles", "style", "export-16:9", "export-9:16", "covers", "posts"];
 
 /** Short names for the checklist chips. */
 export const STEP_SHORT: Record<BatchStep, string> = {
+	look: "Look",
 	subtitles: "Subtitles",
 	translate: "Translate",
 	characters: "Characters",
