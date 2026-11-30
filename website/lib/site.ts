@@ -13,7 +13,7 @@ export const COMMUNITY = {
 	discord: process.env.NEXT_PUBLIC_DISCORD_URL || "",
 	telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL || "https://t.me/kromastudio_community",
 	facebook: process.env.NEXT_PUBLIC_FACEBOOK_URL || "https://www.facebook.com/profile.php?id=61596789763470",
-	youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL || "https://www.youtube.com/@CHHUNMENGHEANG-AI",
+	youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL || "https://www.youtube.com/@KROMASTUDIOOO",
 };
 
 /** Community channels that have a link (Discord, Telegram, Facebook, YouTube). */
