@@ -180,6 +180,8 @@ export interface CastMember {
 
 export interface VoiceSettings {
 	enabled: boolean;
+	/** With the voice-over on, each voiced line shows while its voice plays (not its whole subtitle time). Missing = on. */
+	subtitlesFollowVoice?: boolean;
 	voice: string;
 	/** Speaking speed change in percent (-30..+50). */
 	rate: number;
@@ -295,6 +297,8 @@ export interface Settings {
 	uiLanguage: UiLanguageSetting;
 	/** Notifications play a sound (system notifications, and notices in Kroma). */
 	notifySound: boolean;
+	/** Work that fails for a passing reason (busy, a dropped connection) is tried again this many times (0 = never). */
+	autoRetry: number;
 	/** The sound for finished work, and for a failure: a macOS system sound name (other systems use their own). */
 	notifySoundDone: string;
 	notifySoundFailed: string;
@@ -476,6 +480,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	notifyOnlyErrors: false,
 	uiLanguage: "auto",
 	notifySound: true,
+	autoRetry: 2,
 	notifySoundDone: "Glass",
 	notifySoundFailed: "Basso",
 	notifyDownloads: true,

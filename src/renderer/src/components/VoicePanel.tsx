@@ -154,6 +154,12 @@ export function VoicePanel() {
 				<Section title={t("Mix")}>
 					<Card>
 						<SwitchRow
+							label={t("Subtitles follow the voice")}
+							description={t("Each subtitle shows while its voice-over line plays, and hides when it stops, so nothing stays on screen while nobody speaks.")}
+							checked={voice.subtitlesFollowVoice !== false}
+							onChange={(on) => setVoice({ subtitlesFollowVoice: on })}
+						/>
+						<SwitchRow
 							label={t("Remove the original voices")}
 							description={
 								removing

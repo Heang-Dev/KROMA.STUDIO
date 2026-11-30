@@ -1247,11 +1247,13 @@ function Playhead({ zoom, scrollRef, onScrub }: { zoom: number; scrollRef: React
 	const playing = useEditor((s) => s.playing);
 	const x = PAD + time * zoom;
 
-	// Follow the playhead while playing.
+	// While playing, the timeline glides with the playhead: once the playhead reaches a third of the way across, it
+	// stays there and the lines move past (no jump a screen at a time). Before that point it just moves right.
 	useEffect(() => {
 		const el = scrollRef.current;
 		if (!el || !playing) return;
-		if (x > el.scrollLeft + el.clientWidth - 60 || x < el.scrollLeft) el.scrollLeft = x - 120;
+		const anchor = el.clientWidth / 3;
+		if (x - el.scrollLeft > anchor || x < el.scrollLeft) el.scrollLeft = Math.max(0, x - anchor);
 	}, [x, playing, scrollRef]);
 	// And when it jumps somewhere out of view (a line clicked in the list, a typed time, Home/End, ↑/↓).
 	const seekVersion = useEditor((s) => s.seekVersion);

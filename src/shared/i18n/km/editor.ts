@@ -533,6 +533,14 @@ const km: Record<string, string> = {
 	"{n} lines are spoken too fast": "{n} ឃ្លាត្រូវបាននិយាយលឿនពេក",
 	"1 line stays on screen far too long": "1 ឃ្លានៅលើអេក្រង់យូរពេក",
 	"{n} lines stay on screen far too long": "{n} ឃ្លានៅលើអេក្រង់យូរពេក",
+	"Subtitles follow the voice": "អក្សររត់តាមសំឡេង",
+	"Each subtitle shows while its voice-over line plays, and hides when it stops, so nothing stays on screen while nobody speaks.": "អក្សររត់នីមួយៗបង្ហាញពេលសំឡេងនៃឃ្លារបស់វាកំពុងចាក់ ហើយលាក់ពេលវាឈប់ ដូច្នេះគ្មានអ្វីនៅលើអេក្រង់ពេលគ្មាននរណានិយាយទេ។",
+	"Try again automatically": "សាកម្តងទៀតដោយស្វ័យប្រវត្តិ",
+	"When a voice-over, translation or download fails for a passing reason (busy, a dropped connection), Kroma tries again before telling you. A missing key or setting is told straight away.": "ពេលការដាក់សំឡេង ការបកប្រែ ឬការទាញយកបរាជ័យដោយមូលហេតុបណ្តោះអាសន្ន (រវល់ ការតភ្ជាប់ដាច់) Kroma សាកម្តងទៀតមុនពេលប្រាប់អ្នក។ key ឬការកំណត់ដែលខ្វះ ត្រូវបានប្រាប់ភ្លាមៗ។",
+	Once: "ម្តង",
+	Twice: "ពីរដង",
+	"3 times": "3 ដង",
+	"{error} Trying again in {seconds} s ({n}/{total})…": "{error} នឹងសាកម្តងទៀតក្នុង {seconds} វិនាទី ({n}/{total})…",
 };
 
 export default km;

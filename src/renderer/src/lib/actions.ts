@@ -355,14 +355,15 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 		"Export",
 		async (id) => {
 		await ensureFonts();
-		const visible = project.cues.filter((c) => (c.text || c.source).trim());
+		// As they're shown in the preview (following the voice-over when it's on).
+		const visible = shownCues(project).filter((c) => (c.text || c.source).trim());
 		const overlays: ExportRequest["overlays"] = [];
 		const speech = speechTimes(project);
 		for (let i = 0; i < visible.length; i++) {
 			const cue = visible[i];
 			// An animated caption is a few images (coming in) or one per word; a still one is one image.
 			const shares = wordShares(captionWords(cue, project.style, frame));
-			const said = speech.get(cue.id);
+			const said = cue.following ? undefined : speech.get(cue.id);
 			for (const part of motionFrames(project.style.animation, shares, cue.start, cue.end, said && { start: said.start - cue.start, end: said.end - cue.start })) overlays.push({ start: part.start, end: part.end, png: await renderBandPng(cue, project.style, frame, band, part.motion) });
 			if (i % 25 === 0) useEditor.getState().setTask({ id, label: t("Export"), progress: -1, message: t("Drawing subtitles {done}/{total}", { done: i, total: visible.length }), status: "running" });
 		}
@@ -542,6 +543,24 @@ export function speechTimes(project: Project): Map<string, { start: number; end:
 	const lines = voiceCues(project);
 	const plan = planVoice(lines);
 	return new Map(lines.map((line, i) => [line.id, { start: plan[i].start, end: plan[i].end }]));
+}
+
+/**
+ * The lines as they're shown: with the voice-over on (and "Subtitles follow the voice"), a voiced line shows from when
+ * its voice starts to when it stops, so nothing stays on screen while nobody speaks; other lines keep their times.
+ * `following` says whether a line's times came from its voice.
+ */
+export function shownCues(project: Project): (Cue & { following?: boolean })[] {
+	const voice = voiceSettings(project);
+	if (!voice.enabled || voice.subtitlesFollowVoice === false) return project.cues;
+	const speech = speechTimes(project);
+	if (!speech.size) return project.cues;
+	return project.cues
+		.map((c) => {
+			const said = speech.get(c.id);
+			return said ? { ...c, start: said.start, end: said.end, following: true } : c;
+		})
+		.sort((a, b) => a.start - b.start);
 }
 
 /** Recordings without a voice key were made with the voice the line has now; stamp them so a change re-voices only the lines it affects. */

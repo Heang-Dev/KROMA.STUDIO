@@ -21,7 +21,7 @@ import {
 	type PostFormat,
 } from "@shared/batch";
 import { t } from "@shared/i18n";
-import { useEditor } from "@/state/store";
+import { cancelTask, useEditor } from "@/state/store";
 import { batchMode } from "./batchMode";
 import { exportFormat, findCharacters, getSubtitles, mainMedia, makeVoiceOver, preferredSiteSubtitle, publishVideo, removeOriginalVoices, setLanguage, setVoice, short, translateCues, voiceSettings, writePosts, PLATFORM_NAMES } from "./actions";
 import { notify } from "./notify";
@@ -131,7 +131,7 @@ export function stopBatch(): void {
 	useBatch.setState({ stopping: true });
 	// Only the batch's own step is cancelled: while it's still waiting for your task, that task goes on.
 	if (!batchMode.on) return;
-	for (const task of Object.values(useEditor.getState().tasks)) if (task.status === "running") void window.kroma.cancel(task.id);
+	for (const task of Object.values(useEditor.getState().tasks)) if (task.status === "running") cancelTask(task.id);
 }
 
 /**
