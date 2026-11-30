@@ -40,6 +40,8 @@ import { batchExportPath, pickProjects, readBatch, writeBatch } from "./batch";
 import type { BatchState, PostFormat } from "@shared/batch";
 import { applyLookToFiles, listSeries, pickLookProject } from "./look";
 import type { Look } from "@shared/look";
+import { findEmotions, shortenLines } from "./voicefit";
+import type { ShortenLine } from "@shared/voicefit";
 
 // Media files are streamed to the editor through kroma://media/<path>, with Range support so long videos seek instantly.
 // The automated smoke test gets its own settings and autosave, so it never touches yours.
@@ -289,7 +291,7 @@ function registerIpc(): void {
 
 	ipcMain.handle("task:cancel", (_e, taskId: string) => tasks.get(taskId)?.abort());
 	ipcMain.handle("task:download", (_e, taskId: string, url: string) => task(taskId, (p, s) => downloadLink(url, loadSettings().cookiesBrowser, loadSettings().downloadDir, p, s)));
-	ipcMain.handle("task:voice", (_e, taskId: string, lines: { id: string; text: string }[], voice: string, rate: number) =>
+	ipcMain.handle("task:voice", (_e, taskId: string, lines: { id: string; text: string; style?: string }[], voice: string, rate: number) =>
 		task(taskId, async (p, s) => {
 			if (!isKvsVoice(voice)) return synthesizeLines(lines, voice, rate, p, s);
 			// A template without its saved sample gets one first, so every line (now and later) sounds the same.
@@ -382,6 +384,11 @@ function registerIpc(): void {
 	ipcMain.handle("task:characters", (_e, taskId: string, lines: CharacterLine[], voices: VoiceChoice[], notes: string) => task(taskId, (p, s) => findCharacters(lines, voices, notes, loadSettings(), p, s)));
 	// Recap narration: frames + subtitles → one narrator's lines (names from the series glossary).
 	ipcMain.handle("task:recap", (_e, taskId: string, request: RecapRequest) => task(taskId, async (p, s) => writeRecap(request, loadGlossary(request.projectPath), recapAI(loadSettings()), p, s)));
+	// Voice fit: shorter lines for lines that run too fast, and an emotion per line (Gemini or Claude).
+	ipcMain.handle("task:shortenLines", (_e, taskId: string, lines: ShortenLine[], notes: string, language?: string, projectPath?: string | null) =>
+		task(taskId, (p, s) => shortenLines(lines, notes, language, loadGlossary(projectPath), loadSettings(), p, s)),
+	);
+	ipcMain.handle("task:findEmotions", (_e, taskId: string, lines: { id: string; source: string; text: string }[], notes: string) => task(taskId, (p, s) => findEmotions(lines, notes, loadSettings(), p, s)));
 	// Posting through Upload-Post (key and profile from Settings → Posting).
 	ipcMain.handle("post:account", () => postAccount(loadSettings().postKey));
 	ipcMain.handle("post:profiles", () => postProfiles(loadSettings().postKey));
