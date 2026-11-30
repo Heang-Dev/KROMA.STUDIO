@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, safeStorage } from "electron";
 import { DEFAULT_SETTINGS, type Settings, type SettingsView } from "@shared/types";
@@ -60,8 +60,31 @@ function storeMacKeys(keys: Record<string, string>): boolean {
 	}
 }
 
+/** Writes the settings file whole or not at all (through a temporary file), so a crash mid-write can't leave half of it. */
+function writeFile(data: Record<string, unknown>): void {
+	const temp = `${file()}.tmp`;
+	writeFileSync(temp, JSON.stringify(data, null, "\t"));
+	renameSync(temp, file());
+}
+
+/** A settings file that couldn't be read is kept beside the new one (settings.broken.json), not lost. */
+let keptBroken = false;
+function keepBroken(): void {
+	if (keptBroken) return;
+	keptBroken = true;
+	try {
+		copyFileSync(file(), join(app.getPath("userData"), "settings.broken.json"));
+	} catch {
+		// nothing to keep
+	}
+}
+
 export function loadSettings(): Settings {
-	if (!existsSync(file())) return { ...DEFAULT_SETTINGS };
+	if (!existsSync(file())) {
+		// No settings file (first start, or it was removed): a Mac still has its keys in the keychain.
+		const vault = macVault();
+		return vault ? loadFromMacKeychain({}, { ...DEFAULT_SETTINGS }, vault) : { ...DEFAULT_SETTINGS };
+	}
 	try {
 		const raw = JSON.parse(readFileSync(file(), "utf8")) as Partial<Settings>;
 		const merged = { ...DEFAULT_SETTINGS, ...raw };
@@ -76,7 +99,9 @@ export function loadSettings(): Settings {
 		}
 		return merged;
 	} catch {
-		return { ...DEFAULT_SETTINGS };
+		keepBroken();
+		const vault = macVault();
+		return vault ? loadFromMacKeychain({}, { ...DEFAULT_SETTINGS }, vault) : { ...DEFAULT_SETTINGS };
 	}
 }
 
@@ -105,7 +130,7 @@ function loadFromMacKeychain(raw: Partial<Settings>, merged: Settings, vault: Re
 	if (clearable.length) {
 		const next: Record<string, unknown> = { ...raw };
 		for (const key of clearable) next[key] = "";
-		writeFileSync(file(), JSON.stringify(next, null, "\t"));
+		writeFile(next);
 	}
 	return merged;
 }
@@ -139,7 +164,13 @@ export function saveSettings(patch: Partial<Record<keyof Settings, string | numb
 	// Mac: the keys go to the keychain, the file keeps none (only a key that can't be read yet, as it was).
 	const vault = macVault();
 	if (vault) {
-		const keys = Object.fromEntries(SECRET_KEYS.map((key) => [key, next[key]]).filter(([, v]) => v));
+		// Start from what the keychain holds: a key goes only when it's removed on purpose (null), never because this
+		// save happened not to know it.
+		const keys: Record<string, string> = { ...vault };
+		for (const key of SECRET_KEYS) {
+			if ((patch as Record<string, unknown>)[key] === null) delete keys[key];
+			else if (next[key]) keys[key] = next[key];
+		}
 		const same = Object.keys(keys).length === Object.keys(vault).length && Object.entries(keys).every(([k, v]) => vault[k] === v);
 		if (same || storeMacKeys(keys)) {
 			for (const key of SECRET_KEYS) {
@@ -147,8 +178,8 @@ export function saveSettings(patch: Partial<Record<keyof Settings, string | numb
 				stored[key] = !next[key] && !cleared && locked.has(key) ? locked.get(key) : "";
 				if (next[key] || cleared) locked.delete(key);
 			}
-			writeFileSync(file(), JSON.stringify(stored, null, "\t"));
-			return viewOf(next);
+			writeFile(stored);
+			return viewOf({ ...next, ...(keys as Partial<Settings>) });
 		}
 	}
 	for (const key of SECRET_KEYS) {
@@ -157,7 +188,7 @@ export function saveSettings(patch: Partial<Record<keyof Settings, string | numb
 		stored[key] = !next[key] && !cleared && locked.has(key) ? locked.get(key) : encrypt(next[key]);
 		if (next[key] || cleared) locked.delete(key);
 	}
-	writeFileSync(file(), JSON.stringify(stored, null, "\t"));
+	writeFile(stored);
 	return viewOf(next);
 }
 

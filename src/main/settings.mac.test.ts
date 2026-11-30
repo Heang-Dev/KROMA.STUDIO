@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,5 +103,36 @@ describe("API keys on a Mac", () => {
 		saveSettings({ geminiKey: "g" });
 		expect(stored().geminiKey).toBe(sealed("g"));
 		expect(loadSettings().geminiKey).toBe("g");
+	});
+
+	it("never wipes the keychain when settings.json is missing (a first start, a new settings folder)", async () => {
+		vault.keys = { geminiKey: "AIza-real", asrKey: "gsk-real" };
+		rmSync(file, { force: true });
+		const { loadSettings, firstRun, saveSettings } = await fresh();
+		expect(loadSettings()).toMatchObject({ geminiKey: "AIza-real", asrKey: "gsk-real" });
+		expect(firstRun()).toBe(true);
+		expect(vault.keys).toEqual({ geminiKey: "AIza-real", asrKey: "gsk-real" });
+		saveSettings({ theme: "light" });
+		expect(vault.keys).toEqual({ geminiKey: "AIza-real", asrKey: "gsk-real" });
+		expect(stored().geminiKey).toBe("");
+	});
+
+	it("never wipes the keychain when settings.json can't be read, and keeps the broken file", async () => {
+		vault.keys = { geminiKey: "AIza-real" };
+		writeFileSync(file, "{ not json");
+		const { loadSettings, saveSettings } = await fresh();
+		expect(loadSettings().geminiKey).toBe("AIza-real");
+		saveSettings({ theme: "dark" });
+		expect(vault.keys).toEqual({ geminiKey: "AIza-real" });
+		expect(readFileSync(file.replace("settings.json", "settings.broken.json"), "utf8")).toBe("{ not json");
+		expect(stored().theme).toBe("dark");
+		expect(existsSync(`${file}.tmp`)).toBe(false);
+	});
+
+	it("removes only the key you remove", async () => {
+		vault.keys = { geminiKey: "g", asrKey: "a" };
+		const { saveSettings } = await fresh();
+		saveSettings({ asrKey: null });
+		expect(vault.keys).toEqual({ geminiKey: "g" });
 	});
 });

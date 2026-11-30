@@ -21,7 +21,8 @@ const NOT_FOUND = 44;
  * Mac, and not a test: unit tests (VITEST) and test runs with their own settings folder (KROMA_USER_DATA) must never
  * read or write the person's real keys.
  */
-export const useMacKeychain = (): boolean => process.platform === "darwin" && !process.env.VITEST && !process.env.KROMA_USER_DATA && process.env.KROMA_KEYCHAIN !== "off";
+export const useMacKeychain = (): boolean =>
+	process.platform === "darwin" && !process.env.VITEST && !process.env.KROMA_USER_DATA && process.env.KROMA_SMOKE !== "1" && process.env.KROMA_E2E !== "1" && process.env.KROMA_KEYCHAIN !== "off";
 
 /** The stored keys, or null when there's no item yet. Throws when the keychain can't be read at all. */
 export function readMacKeys(): Record<string, string> | null {
