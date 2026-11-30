@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { ChevronFirst, FastForward, Pause, Play, Repeat1, Rewind, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { SPEEDS, keepLooping, replayLine, stepLine, toggleLoop, usePlayback } from "@/lib/playback";
 import { ASPECT_SIZE } from "@shared/types";
 import { planVoice } from "@shared/voice";
 import { shownCues, speechTimes, voiceCues, voiceSettings } from "@/lib/actions";
@@ -81,6 +85,7 @@ export function Preview() {
 			current.current = clip;
 			const start = () => {
 				video.currentTime = target;
+				video.playbackRate = usePlayback.getState().rate;
 				if (play) void video.play().catch(() => useEditor.getState().setPlaying(false));
 			};
 			if (video.dataset.src !== src) {
@@ -136,7 +141,9 @@ export function Preview() {
 				else loadAt(next.start, true);
 				return;
 			}
-			useEditor.getState().setTime(clip.start + (video.currentTime - clip.in));
+			const now = clip.start + (video.currentTime - clip.in);
+			if (keepLooping(now)) return;
+			useEditor.getState().setTime(now);
 			drawBackground();
 		};
 		frame = requestAnimationFrame(tick);
@@ -236,11 +243,21 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 	// With "Remove the original voices", the video is muted and its voice-free background plays in step with it.
 	const replacing = voice.enabled && Boolean(voice.removeVoices);
 	const background = useRef<HTMLAudioElement | null>(null);
+	const { rate, muted } = usePlayback();
 	useEffect(() => {
 		const video = videoRef.current;
 		if (!video) return;
-		video.muted = replacing;
+		video.muted = replacing || muted;
 		if (!replacing) video.volume = enabled ? voice.originalVolume : 1;
+		video.playbackRate = rate;
+		if (background.current) {
+			background.current.muted = muted;
+			background.current.playbackRate = rate;
+		}
+		if (audio.current) {
+			audio.current.muted = muted;
+			audio.current.playbackRate = (plan[activeIndex]?.tempo ?? 1) * rate;
+		}
 	});
 	useEffect(() => {
 		const video = videoRef.current;
@@ -260,6 +277,8 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 				el.src = url;
 			}
 			el.volume = Math.min(1, voiceSettings(useEditor.getState().project).backgroundVolume ?? 1);
+			el.muted = usePlayback.getState().muted;
+			el.playbackRate = usePlayback.getState().rate;
 			if (Math.abs(el.currentTime - video.currentTime) > 0.25) el.currentTime = video.currentTime;
 			if (video.paused) el.pause();
 			else if (el.paused) void el.play().catch(() => undefined);
@@ -283,7 +302,9 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 		const { start, tempo } = plan[activeIndex];
 		audio.current?.pause();
 		const el = new Audio(mediaUrl(line.path));
-		el.playbackRate = tempo;
+		// The line's own speed-up, times the preview's speed; sound off when muted.
+		el.playbackRate = tempo * usePlayback.getState().rate;
+		el.muted = usePlayback.getState().muted;
 		el.currentTime = Math.max(0, useEditor.getState().time - start) * tempo;
 		audio.current = el;
 		void el.play().catch(() => undefined);
@@ -343,19 +364,68 @@ function TimeJump({ time, total, onSeek }: { time: number; total: number; onSeek
 function Transport({ total, playing, onToggle }: { total: number; playing: boolean; onToggle: () => void }) {
 	const time = useEditor((s) => s.time);
 	const seek = useEditor((s) => s.seek);
+	const hasLines = useEditor((s) => s.project.cues.length > 0);
+	const { rate, muted, loop } = usePlayback();
+	const none = !total;
 	return (
-		<div className="flex h-11 shrink-0 items-center justify-center gap-1 border-t border-border">
-			<TimeJump time={time} total={total} onSeek={seek} />
-			<IconButton label={t("Back 5 seconds (Shift + ←)")} onClick={() => seek(time - 5)} disabled={!total}>
-				<SkipBack className="size-4" />
-			</IconButton>
-			<IconButton label={playing ? t("Pause (Space)") : t("Play (Space)")} onClick={onToggle} disabled={!total} className="size-9 text-foreground">
-				{playing ? <Pause className="size-5" /> : <Play className="size-5" />}
-			</IconButton>
-			<IconButton label={t("Forward 5 seconds (Shift + →)")} onClick={() => seek(time + 5)} disabled={!total}>
-				<SkipForward className="size-4" />
-			</IconButton>
-			<span className="w-28 font-mono text-xs tabular-nums text-muted-foreground">{formatTime(total, true)}</span>
+		<div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-border px-2">
+			{/* Left: the time (click to type one). */}
+			<div className="flex justify-end">
+				<TimeJump time={time} total={total} onSeek={seek} />
+			</div>
+			{/* Middle: moving around. */}
+			<div className="flex items-center gap-0.5">
+				<IconButton label={t("Go to the start (Home)")} onClick={() => seek(0)} disabled={none}>
+					<ChevronFirst className="size-4" />
+				</IconButton>
+				<IconButton label={t("Previous line (↑)")} onClick={() => stepLine(-1)} disabled={none || !hasLines}>
+					<SkipBack className="size-4" />
+				</IconButton>
+				<IconButton label={t("Back 5 seconds (Shift + ←)")} onClick={() => seek(time - 5)} disabled={none}>
+					<Rewind className="size-4" />
+				</IconButton>
+				<IconButton label={playing ? t("Pause (Space)") : t("Play (Space)")} onClick={onToggle} disabled={none} className="size-9 text-foreground">
+					{playing ? <Pause className="size-5" /> : <Play className="size-5" />}
+				</IconButton>
+				<IconButton label={t("Forward 5 seconds (Shift + →)")} onClick={() => seek(time + 5)} disabled={none}>
+					<FastForward className="size-4" />
+				</IconButton>
+				<IconButton label={t("Next line (↓)")} onClick={() => stepLine(1)} disabled={none || !hasLines}>
+					<SkipForward className="size-4" />
+				</IconButton>
+			</div>
+			{/* Right: the line, speed and sound. */}
+			<div className="flex items-center gap-0.5">
+				<span className="mr-1 font-mono text-xs tabular-nums text-muted-foreground">{formatTime(total, true)}</span>
+				<IconButton label={t("Replay this line (R)")} onClick={replayLine} disabled={none || !hasLines}>
+					<RotateCcw className="size-4" />
+				</IconButton>
+				<IconButton label={loop ? t("Stop repeating the line (L)") : t("Repeat this line (L)")} onClick={toggleLoop} disabled={none || !hasLines} aria-pressed={Boolean(loop)} className={loop ? "bg-accent text-primary" : ""}>
+					<Repeat1 className="size-4" />
+				</IconButton>
+				<DropdownMenu>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<DropdownMenuTrigger asChild>
+								<Button variant="ghost" size="sm" className={`h-8 px-1.5 font-mono text-xs tabular-nums ${rate !== 1 ? "text-primary" : "text-muted-foreground"}`} disabled={none} aria-label={t("Playback speed")}>
+									{rate}×
+								</Button>
+							</DropdownMenuTrigger>
+						</TooltipTrigger>
+						<TooltipContent>{t("Playback speed")}</TooltipContent>
+					</Tooltip>
+					<DropdownMenuContent align="end">
+						{SPEEDS.map((r) => (
+							<DropdownMenuCheckboxItem key={r} checked={rate === r} onCheckedChange={() => usePlayback.setState({ rate: r })}>
+								{r}× {r === 1 && <span className="text-muted-foreground">{t("normal")}</span>}
+							</DropdownMenuCheckboxItem>
+						))}
+					</DropdownMenuContent>
+				</DropdownMenu>
+				<IconButton label={muted ? t("Turn the sound on (M)") : t("Mute (M)")} onClick={() => usePlayback.setState({ muted: !muted })} disabled={none}>
+					{muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+				</IconButton>
+			</div>
 		</div>
 	);
 }

@@ -541,6 +541,19 @@ const km: Record<string, string> = {
 	Twice: "ពីរដង",
 	"3 times": "3 ដង",
 	"{error} Trying again in {seconds} s ({n}/{total})…": "{error} នឹងសាកម្តងទៀតក្នុង {seconds} វិនាទី ({n}/{total})…",
+	// The player
+	"Go to the start (Home)": "ទៅដើម (Home)",
+	"Previous line (↑)": "ឃ្លាមុន (↑)",
+	"Next line (↓)": "ឃ្លាបន្ទាប់ (↓)",
+	"Replay this line (R)": "ចាក់ឃ្លានេះម្តងទៀត (R)",
+	"Stop repeating the line (L)": "ឈប់ចាក់ឃ្លានេះដដែលៗ (L)",
+	"Repeat this line (L)": "ចាក់ឃ្លានេះដដែលៗ (L)",
+	"Playback speed": "ល្បឿនចាក់",
+	normal: "ធម្មតា",
+	"Turn the sound on (M)": "បើកសំឡេង (M)",
+	"Mute (M)": "បិទសំឡេង (M)",
+	"Format changed to {format}": "បានប្តូរទម្រង់ទៅ {format}",
+	"Changed what happens when the video doesn't fit": "បានប្តូរអ្វីដែលកើតឡើងពេលវីដេអូមិនត្រូវទំហំ",
 };
 
 export default km;

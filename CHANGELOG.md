@@ -4,6 +4,13 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.7.1 — 2026-11-30
+
+A fuller player, and an undo for format changes.
+
+- **More player controls.** Under the preview, next to play and the 5-second jumps: **Go to the start**, **Previous line** and **Next line**, **Replay this line** (**R**), **Repeat this line** (**L**, plays the line over and over while you work on it), a **Playback speed** menu from 0.5× to 2× (the voice-over follows), and **Mute** (**M**).
+- **Undo for a format change.** Choosing another format (or what happens when the video doesn't fit) in **Style** shows a notice with **Undo**, in case the click was an accident.
+
 ## 0.7.0 — 2026-11-30
 
 Catch problems before you export, fix lines that stay on too long, and characters told apart by their voices.
