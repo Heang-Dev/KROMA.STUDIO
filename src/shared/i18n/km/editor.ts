@@ -45,6 +45,7 @@ const km: Record<string, string> = {
 	"Each line rises into place": "ឃ្លានីមួយៗរអិលឡើងមកកន្លែងរបស់វា",
 	"Spoken word": "ពាក្យកំពុងនិយាយ",
 	"The word being said lights up (TikTok style)": "ពាក្យដែលកំពុងនិយាយភ្លឺឡើង (បែប TikTok)",
+	"Words fill with color as they're said, and stay filled": "ពាក្យប្រែពណ៌តាមពេលដែលគេនិយាយ ហើយនៅតែមានពណ៌ដដែល",
 	"Word by word": "ម្តងមួយពាក្យ",
 	"Words appear as they're said": "ពាក្យលេចមកតាមពេលដែលគេនិយាយ",
 	// shared/types SUBTITLE_FONTS descriptions (the names are font names)

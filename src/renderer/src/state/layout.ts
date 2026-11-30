@@ -16,7 +16,7 @@ const fit = (share: number, low: number, high: number) => {
 export const PANEL_LIMITS: Record<PanelKey, { min: number; max: number; default: number }> = {
 	left: { min: 300, max: 600, default: fit(0.25, 360, 440) },
 	right: { min: 300, max: 680, default: fit(0.24, 360, 440) },
-	timeline: { min: 140, max: 520, default: 210 },
+	timeline: { min: 140, max: 560, default: 220 },
 };
 
 const KEY = "kroma.layout";

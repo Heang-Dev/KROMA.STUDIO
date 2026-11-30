@@ -13,6 +13,7 @@ import { placeClips, placeSourceCues, totalDuration, uid } from "./timeline";
 import { useGlossary } from "@/state/glossary";
 import { t } from "@shared/i18n";
 import { emotionStyle } from "@shared/voicefit";
+import { planVoice } from "@shared/voice";
 
 const state = () => useEditor.getState();
 
@@ -208,11 +209,13 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 		await ensureFonts();
 		const visible = project.cues.filter((c) => (c.text || c.source).trim());
 		const overlays: ExportRequest["overlays"] = [];
+		const speech = speechTimes(project);
 		for (let i = 0; i < visible.length; i++) {
 			const cue = visible[i];
 			// An animated caption is a few images (coming in) or one per word; a still one is one image.
 			const shares = wordShares(captionWords(cue, project.style, frame));
-			for (const part of motionFrames(project.style.animation, shares, cue.start, cue.end)) overlays.push({ start: part.start, end: part.end, png: await renderBandPng(cue, project.style, frame, band, part.motion) });
+			const said = speech.get(cue.id);
+			for (const part of motionFrames(project.style.animation, shares, cue.start, cue.end, said && { start: said.start - cue.start, end: said.end - cue.start })) overlays.push({ start: part.start, end: part.end, png: await renderBandPng(cue, project.style, frame, band, part.motion) });
 			if (i % 25 === 0) useEditor.getState().setTask({ id, label: t("Export"), progress: -1, message: t("Drawing subtitles {done}/{total}", { done: i, total: visible.length }), status: "running" });
 		}
 		const mediaById = new Map(project.media.map((m) => [m.id, m]));
@@ -364,7 +367,7 @@ export function voiceKey(project: Project, cue: Cue): string {
 }
 
 /** A recording is current when its text and voice still match the line (older recordings have no voice: they match). */
-const isCurrent = (project: Project, cue: Cue): boolean => {
+export const isCurrent = (project: Project, cue: Cue): boolean => {
 	const line = voiceSettings(project).lines[cue.id];
 	return Boolean(line && cue.text.trim() && line.text === cue.text.trim() && (line.voice === undefined || line.voice === voiceKey(project, cue)));
 };
@@ -386,6 +389,17 @@ export function voiceCues(project: Project): VoiceCue[] {
 		path: voice.lines[c.id].path,
 		duration: voice.lines[c.id].duration,
 	}));
+}
+
+/**
+ * When each voiced line is actually said (its planned start and end, after any speed-up), in seconds on the timeline,
+ * by line id. Empty when the voice-over is off. Animated captions follow these, so the words light up with the voice.
+ */
+export function speechTimes(project: Project): Map<string, { start: number; end: number }> {
+	if (!voiceSettings(project).enabled) return new Map();
+	const lines = voiceCues(project);
+	const plan = planVoice(lines);
+	return new Map(lines.map((line, i) => [line.id, { start: plan[i].start, end: plan[i].end }]));
 }
 
 /** Recordings without a voice key were made with the voice the line has now; stamp them so a change re-voices only the lines it affects. */

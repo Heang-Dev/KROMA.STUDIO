@@ -174,7 +174,7 @@ export function drawCue(ctx: CanvasRenderingContext2D | OffscreenCanvasRendering
 		let x = frame.width / 2 - lineWidth / 2;
 		for (const piece of byWord ? row.pieces : [{ text: row.line, word: -1 }]) {
 			const shown = !byWord || motion?.animation !== "build" || piece.word <= spoken;
-			if (shown) pieces.push({ text: piece.text, x, color: byWord && motion?.animation === "words" && piece.word === spoken ? highlight : row.color });
+			if (shown) pieces.push({ text: piece.text, x, color: byWord && (motion?.animation === "words" ? piece.word === spoken : motion?.animation === "karaoke" && piece.word <= spoken) ? highlight : row.color });
 			x += byWord ? ctx.measureText(piece.text).width : 0;
 		}
 		ctx.textAlign = "left";
