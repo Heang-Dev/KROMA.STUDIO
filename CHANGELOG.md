@@ -4,6 +4,13 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.5.5 — 2026-11-30
+
+A tidier update card.
+
+- **The update card reads better.** Its icon sits next to the title only, so the text, the progress bar and the buttons use the card's whole width.
+- **No more "Downloading" at 100 %.** While the new version is being set up after the download, the card says **Getting Kroma … ready…** ("Almost there: setting up the new version"), then **Restart to update**.
+
 ## 0.5.4 — 2026-11-30
 
 Every line of the video first, then the translation: speech that speech-to-text used to miss is found.
