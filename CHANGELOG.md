@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.5.3 — 2026-11-30
+
+Quick actions on every subtitle line, and one-click fixes for lines mixed with another script.
+
+- **Quick actions on each line.** In the **Subtitles** list, each line has **Re-translate this line**, **Copy the translation** (or **Copy the original** before it's translated) and **Delete line** at its top right: they show when you point at the line, and stay on the selected one. A re-translated line gets the same automatic fix as a full translation: if it comes back mixed with another script, Google Translate fixes it.
+- **Mixed lines flagged in the list.** A line with letters of another language in it (Chinese left in, Thai inside Khmer) shows a **Mixed script** chip with **Fix**, and a bar at the top of the list counts them with **Fix all**. Projects translated before 0.5.2 can be cleaned up in one click this way.
+- **Copy works every time.** **Copy** buttons (in the subtitle list and in **Post**) no longer fail when the window isn't in front.
+
 ## 0.5.2 — 2026-11-30
 
 Translations that show up as they come and stay in one script, and a timeline that's easy to move around in long videos.
