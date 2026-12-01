@@ -33,7 +33,7 @@ export function addMedia(items: MediaItem[]): void {
 		const name = p.name === "Untitled" ? playable[0].name.replace(/\.[^.]+$/, "").slice(0, 60) : p.name;
 		return { ...p, media, clips, aspect, name };
 	});
-	void translateTitle();
+	void translateTitle().then(() => translateMediaTitles());
 }
 
 /**
@@ -52,6 +52,35 @@ export async function translateTitle(force = false): Promise<string | null> {
 	if (!title) return null;
 	state().update((p) => ({ ...p, titleTranslated: title }), false);
 	return title;
+}
+
+const translatingMedia = new Set<string>();
+
+/**
+ * Every video in Media gets its title in the subtitles' language too (not only the project's first one), once, in the
+ * background. The project's own translated title is reused for its video; off in Settings → Downloads.
+ */
+export async function translateMediaTitles(): Promise<void> {
+	const { project } = state();
+	const lang = languageOf(project.language);
+	const stem = (name: string) => name.replace(/\.[^.]+$/, "").trim();
+	const todo = project.media.filter((m) => !m.titleTranslated && !translatingMedia.has(m.id) && hasWrongScript(stem(m.name), lang.code));
+	if (!todo.length) return;
+	const view = await window.kroma.getSettings().catch(() => null);
+	if (view && view.translateTitles === false) return;
+	for (const m of todo) {
+		translatingMedia.add(m.id);
+		try {
+			const current = state().project;
+			const projectVideo = current.media.find((x) => x.id === current.clips[0]?.mediaId) ?? current.media[0];
+			// The project's title came from this video: the same translation.
+			const title = projectVideo?.id === m.id && current.titleTranslated ? current.titleTranslated : await window.kroma.translateTitle(stem(m.name), lang.code).catch(() => "");
+			if (!title) continue;
+			state().update((p) => ({ ...p, media: p.media.map((x) => (x.id === m.id ? { ...x, titleTranslated: title } : x)) }), false);
+		} finally {
+			translatingMedia.delete(m.id);
+		}
+	}
 }
 
 export function appendToTimeline(media: MediaItem): void {

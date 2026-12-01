@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Captions, Download, Film, FolderOpen, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { extractLink, extractShareTitle } from "@shared/links";
-import { appendToTimeline, downloadFromLink, importFiles } from "@/lib/actions";
+import { appendToTimeline, downloadFromLink, importFiles, translateMediaTitles } from "@/lib/actions";
 import { formatTime } from "@/lib/timeline";
 import { useEditor } from "@/state/store";
 import { Card, IconButton, Section, TaskProgress, useBusy } from "./common";
@@ -16,6 +16,11 @@ export function MediaPanel() {
 	const translatedTitle = useEditor((s) => s.project.titleTranslated);
 	// The video the project is about (its first clip): the translated title belongs to it.
 	const titled = useEditor((s) => s.project.clips[0]?.mediaId ?? s.project.media[0]?.id);
+	// Videos without a translated title (added before, or in an older project) get one.
+	const untranslated = media.filter((m) => !m.titleTranslated).map((m) => m.id).join();
+	useEffect(() => {
+		if (untranslated) void translateMediaTitles();
+	}, [untranslated]);
 	const [url, setUrl] = useState("");
 	const downloading = useBusy("download");
 	const shareTitle = extractShareTitle(url);
@@ -66,17 +71,19 @@ export function MediaPanel() {
 					<Card className="px-0 [&>*+*]:border-t">
 						{media.map((m) => {
 							const subs = Object.keys(m.siteSubtitles ?? {});
+							// Its own translated title, or the project's for the project's video (older projects).
+							const shown = m.titleTranslated ?? (titled === m.id ? translatedTitle : undefined);
 							return (
 								<div key={m.id} className="flex items-center gap-2.5 px-3 py-2.5">
 									<span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
 										<Film className="size-4" />
 									</span>
 									<div className="min-w-0 flex-1">
-										{/* The project's video: its translated title too (with the original under it). */}
-										{titled === m.id && translatedTitle ? (
+										{/* The translated title, with the original under it. */}
+										{shown ? (
 											<>
-												<p lang="km" className="truncate text-[13px]" title={`${translatedTitle}\n${m.name}`}>
-													{translatedTitle}
+												<p lang="km" className="truncate text-[13px]" title={`${shown}\n${m.name}`}>
+													{shown}
 												</p>
 												<p className="truncate text-[11px] text-muted-foreground">{m.name}</p>
 											</>

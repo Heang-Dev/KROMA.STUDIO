@@ -95,7 +95,7 @@ A file with only sound (no picture) can't go on the video track yet. Kroma tells
 
 ## More than one clip
 
-The **Media** section lists every video in the project. Each row shows the name, the length, the picture size (like `1920×1080`) and the subtitle badge if it has one. When the project's video has a title in another language, its Khmer translation shows too (see [Titles in Khmer](#titles-in-khmer)).
+The **Media** section lists every video in the project. Each row shows the name, the length, the picture size (like `1920×1080`) and the subtitle badge if it has one. When a video has a title in another language, its Khmer translation shows too, above the original: every video in the list gets its own, as soon as it's added (see [Titles in Khmer](#titles-in-khmer)).
 
 - The **first** video you add goes onto the timeline by itself. It also names the project, and if it's a tall video the format switches to **9:16**.
 - Videos you add after that only go into the list. Press the **+** on a row (**Add to the end of the timeline**) to put it after the others.

@@ -95,6 +95,8 @@ describe("project files", () => {
 	});
 	it("makes a portrait video a 9:16 project", () => {
 		expect(buildProject({ ...media, width: 1080, height: 1920 }, "Short", () => "c").aspect).toBe("9:16");
+		expect(buildProject(media, "灰太狼", () => "c", "ចចកប្រផេះ").media[0].titleTranslated).toBe("ចចកប្រផេះ");
+		expect(buildProject(media, "Short", () => "c").media[0]).not.toHaveProperty("titleTranslated");
 	});
 	it("numbers files by their place in the playlist", () => {
 		expect(numbered(7, 12, "Moving Birds")).toBe("07 - Moving Birds");
