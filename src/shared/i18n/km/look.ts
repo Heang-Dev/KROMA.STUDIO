@@ -92,7 +92,7 @@ const km: Record<string, string> = {
 
 	// ── Style → Brand: intro and outro (components/BrandSection.tsx, the timeline's marks) ──
 	Brand: "ម៉ាក",
-	"Your intro and outro, added before and after this video when it's exported. Your timeline stays only the content. Saved in channel presets, so every video can get them.": "វីដេអូចាប់ផ្តើម និងបញ្ចប់របស់អ្នក ដែលបន្ថែមនៅមុន និងក្រោយវីដេអូនេះ ពេលវាត្រូវបាននាំចេញ។ បន្ទាត់ពេលវេលារបស់អ្នក នៅតែមានតែខ្លឹមសារ។ រក្សាទុកក្នុងការកំណត់ឆានែល ដូច្នេះគ្រប់វីដេអូអាចទទួលបានវា។",
+	"Your intro, outro and sponsors, added to this video when it's exported. Your timeline stays only the content. Saved in channel presets, so every video can get them.": "វីដេអូចាប់ផ្តើម វីដេអូបញ្ចប់ និងអ្នកឧបត្ថម្ភរបស់អ្នក ដែលបន្ថែមទៅវីដេអូនេះ ពេលវាត្រូវបាននាំចេញ។ បន្ទាត់ពេលវេលារបស់អ្នក នៅតែមានតែខ្លឹមសារ។ រក្សាទុកក្នុងការកំណត់ឆានែល ដូច្នេះគ្រប់វីដេអូអាចទទួលបានវា។",
 	"Add them to this video": "បន្ថែមវាទៅវីដេអូនេះ",
 	"Off: this video is exported without its intro and outro (they stay saved).": "បិទ៖ វីដេអូនេះត្រូវបាននាំចេញដោយគ្មានវីដេអូចាប់ផ្តើម និងបញ្ចប់ (វានៅតែរក្សាទុក)។",
 	"Exported length: {total}": "រយៈពេលពេលនាំចេញ៖ {total}",
@@ -114,8 +114,24 @@ const km: Record<string, string> = {
 	"Add a logo…": "បន្ថែមឡូហ្គោ…",
 	"No logo": "គ្មានឡូហ្គោ",
 	Length: "រយៈពេល",
-	"Intro: {what} ({time}), added before the video when it's exported. Change it in Style → Brand.": "ចាប់ផ្តើម៖ {what} ({time}) បន្ថែមនៅមុនវីដេអូ ពេលវាត្រូវបាននាំចេញ។ ប្តូរវាក្នុង Style → Brand។",
-	"Outro: {what} ({time}), added after the video when it's exported. Change it in Style → Brand.": "បញ្ចប់៖ {what} ({time}) បន្ថែមនៅក្រោយវីដេអូ ពេលវាត្រូវបាននាំចេញ។ ប្តូរវាក្នុង Style → Brand។",
+	// ── Style → Brand: sponsors ──
+	"sponsors {time}": "អ្នកឧបត្ថម្ភ {time}",
+	Sponsors: "អ្នកឧបត្ថម្ភ",
+	"A sponsor's clip after the intro, in the middle of the video (between two lines, never cutting a sentence) or before the outro.": "ឃ្លីបរបស់អ្នកឧបត្ថម្ភ នៅក្រោយវីដេអូចាប់ផ្តើម នៅកណ្តាលវីដេអូ (រវាងឃ្លាពីរ មិនកាត់ប្រយោគឡើយ) ឬនៅមុនវីដេអូបញ្ចប់។",
+	"Add a sponsor video…": "បន្ថែមវីដេអូអ្នកឧបត្ថម្ភ…",
+	"Sponsored by …": "ឧបត្ថម្ភដោយ …",
+	"Sponsor card": "ផ្ទាំងអ្នកឧបត្ថម្ភ",
+	"Sponsor {n}": "អ្នកឧបត្ថម្ភ {n}",
+	"Where it plays": "កន្លែងដែលវាចាក់",
+	"After the intro": "ក្រោយវីដេអូចាប់ផ្តើម",
+	"In the middle": "នៅកណ្តាល",
+	"Before the outro": "មុនវីដេអូបញ្ចប់",
+	"Plays at {time}, between two lines": "ចាក់នៅ {time} រវាងឃ្លាពីរ",
+	"Go there": "ទៅទីនោះ",
+	Sponsor: "អ្នកឧបត្ថម្ភ",
+	"{what} ({time}), added before the video when it's exported. Change it in Style → Brand.": "{what} ({time}) បន្ថែមនៅមុនវីដេអូ ពេលវាត្រូវបាននាំចេញ។ ប្តូរវាក្នុង Style → Brand។",
+	"Sponsor ({time}) plays here when the video is exported, between two lines. Change it in Style → Brand.": "អ្នកឧបត្ថម្ភ ({time}) ចាក់នៅទីនេះ ពេលវីដេអូត្រូវបាននាំចេញ រវាងឃ្លាពីរ។ ប្តូរវាក្នុង Style → Brand។",
+	"{what} ({time}), added after the video when it's exported. Change it in Style → Brand.": "{what} ({time}) បន្ថែមនៅក្រោយវីដេអូ ពេលវាត្រូវបាននាំចេញ។ ប្តូរវាក្នុង Style → Brand។",
 };
 
 export default km;

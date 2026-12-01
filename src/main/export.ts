@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { app, nativeImage } from "electron";
-import type { ExportRequest, FitMode } from "@shared/types";
+import type { ExportBrandClip, ExportRequest, FitMode } from "@shared/types";
 import { requireTool, run } from "./tools";
 import { buildVoiceTrack } from "./voice";
 import { t } from "@shared/i18n";
@@ -100,10 +100,11 @@ export async function exportVideo(
 			audioOut = "[amix]";
 		}
 
-		// Your intro and outro (shared/brand) around everything above, fitted to the format like the video.
-		const brand = [req.intro, req.outro].filter(Boolean).length;
-		if (brand) {
-			const part = (clip: NonNullable<ExportRequest["intro"]>, name: string): string => {
+		// Your intro, sponsors and outro (shared/brand) around and inside everything above, fitted to the format like
+		// the video: the finished content is cut where a sponsor plays, then every part is joined in order.
+		const sequence = req.sequence ?? [];
+		if (sequence.some((p) => "clip" in p)) {
+			const part = (clip: ExportBrandClip, name: string): string => {
 				const seconds = clip.seconds.toFixed(3);
 				let file = clip.path;
 				if (clip.png) {
@@ -120,17 +121,27 @@ export async function exportVideo(
 				);
 				return `[${name}v][${name}a]`;
 			};
-			const before = req.intro ? part(req.intro, "intro") : "";
-			const after = req.outro ? part(req.outro, "outro") : "";
-			filters.push(
-				`${videoOut}setsar=1,fps=${FPS},format=yuv420p[vmain]`,
-				`${audioOut}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[amain]`,
-				`${before}[vmain][amain]${after}concat=n=${brand + 1}:v=1:a=1[vbrand][abrand]`,
-			);
+			const stretches = sequence.filter((p): p is { from: number; to: number } => !("clip" in p));
+			const n = stretches.length;
+			if (n) {
+				filters.push(
+					`${videoOut}setsar=1,fps=${FPS},format=yuv420p,split=${n}${stretches.map((_, i) => `[vm${i}]`).join("")}`,
+					`${audioOut}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=${n}${stretches.map((_, i) => `[am${i}]`).join("")}`,
+				);
+				stretches.forEach((s, i) => {
+					filters.push(
+						`[vm${i}]trim=start=${s.from.toFixed(3)}:end=${s.to.toFixed(3)},setpts=PTS-STARTPTS[vs${i}]`,
+						`[am${i}]atrim=start=${s.from.toFixed(3)}:end=${s.to.toFixed(3)},asetpts=PTS-STARTPTS[as${i}]`,
+					);
+				});
+			}
+			let stretch = 0;
+			const inputs = sequence.map((p, i) => ("clip" in p ? part(p.clip, `b${i}`) : `[vs${stretch}][as${stretch++}]`)).join("");
+			filters.push(`${inputs}concat=n=${sequence.length}:v=1:a=1[vbrand][abrand]`);
 			videoOut = "[vbrand]";
 			audioOut = "[abrand]";
 		}
-		const length = total + (req.intro?.seconds ?? 0) + (req.outro?.seconds ?? 0);
+		const length = total + sequence.reduce((sum, p) => sum + ("clip" in p ? p.clip.seconds : 0), 0);
 
 		args.push("-filter_complex", filters.join(";"), "-map", videoOut, "-map", audioOut);
 		args.push(

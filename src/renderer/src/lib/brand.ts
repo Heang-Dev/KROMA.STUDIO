@@ -1,6 +1,7 @@
-import { type BrandClip, brandParts, brandSeconds } from "@shared/brand";
+import { type BrandClip, brandSeconds, exportPlan } from "@shared/brand";
+import { totalDuration } from "./timeline";
 import { mediaUrl } from "@shared/media";
-import type { ExportBrandClip, Project } from "@shared/types";
+import type { ExportBrandClip, ExportRequest, Project } from "@shared/types";
 import { fontStack, wrapText } from "./subtitleRender";
 
 // Style → Brand: the title card's drawing (the same for the preview and the export) and the intro / outro an export
@@ -77,19 +78,35 @@ export async function drawCard(ctx: Ctx, W: number, H: number, card: Extract<Bra
 	}
 }
 
-/** The intro and outro for an export at W×H: a video file as it is, a title card drawn as a PNG. */
-export async function brandForExport(project: Project, W: number, H: number): Promise<{ intro?: ExportBrandClip; outro?: ExportBrandClip }> {
-	const { intro, outro } = brandParts(project.brand);
-	const one = async (clip?: BrandClip): Promise<ExportBrandClip | undefined> => {
-		if (!clip) return undefined;
+/**
+ * The export's sequence at W×H (shared/brand exportPlan): your content cut where sponsors play, with every brand
+ * clip in its place; a video file as it is, a title card drawn as a PNG. Nothing to add: undefined.
+ */
+export async function brandForExport(project: Project, W: number, H: number): Promise<{ sequence?: ExportRequest["sequence"] }> {
+	const plan = exportPlan(project.brand, totalDuration(project.clips), project.cues);
+	if (!plan.some((p) => "clip" in p)) return {};
+	const cards = new Map<BrandClip, ExportBrandClip>();
+	const one = async (clip: BrandClip): Promise<ExportBrandClip | null> => {
 		if (clip.kind === "video") return { path: clip.path, seconds: clip.duration, hasAudio: clip.hasAudio };
+		const drawn = cards.get(clip);
+		if (drawn) return drawn;
 		const canvas = document.createElement("canvas");
 		canvas.width = W;
 		canvas.height = H;
 		await drawCard(canvas.getContext("2d")!, W, H, clip, cardEpisodeTitle(project));
 		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-		if (!blob) return undefined;
-		return { png: new Uint8Array(await blob.arrayBuffer()), seconds: brandSeconds(clip), hasAudio: false };
+		if (!blob) return null;
+		const made = { png: new Uint8Array(await blob.arrayBuffer()), seconds: brandSeconds(clip), hasAudio: false };
+		cards.set(clip, made);
+		return made;
 	};
-	return { intro: await one(intro), outro: await one(outro) };
+	const sequence: NonNullable<ExportRequest["sequence"]> = [];
+	for (const part of plan) {
+		if (!("clip" in part)) sequence.push(part);
+		else {
+			const clip = await one(part.clip);
+			if (clip) sequence.push({ clip });
+		}
+	}
+	return { sequence };
 }

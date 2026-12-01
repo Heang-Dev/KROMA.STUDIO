@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { create } from "zustand";
 import { AlertTriangle, AudioLines, Lock, Timer, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import type { Cue, MediaItem, MediaVisuals, Project } from "@shared/types";
-import { type BrandClip, brandParts, brandSeconds } from "@shared/brand";
+import { type BrandClip, brandParts, brandSeconds, sponsorTime } from "@shared/brand";
 import { planVoice } from "@shared/voice";
 import { type PlacedClip, deleteClip, formatTime, moveClip, placeClips, rulerLabel, rulerScale, splitAt, totalDuration, trimClip } from "@/lib/timeline";
 import { MIN_CUE, readableZoom, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, sortCues, splitCue, type CueIssue } from "@/lib/cueEdit";
@@ -161,7 +161,8 @@ export function Timeline() {
 	const total = totalDuration(project.clips);
 	const placed = placeClips(project.clips);
 	// The outro's locked block after the end (Style → Brand) is part of what fits on screen.
-	const outroSeconds = brandSeconds(brandParts(project.brand).outro);
+	const brandAfter = brandParts(project.brand);
+	const outroSeconds = brandSeconds(brandAfter.outro) + brandAfter.sponsors.filter((x) => x.place === "end").reduce((sum, x) => sum + brandSeconds(x.clip), 0);
 	const width = (total + outroSeconds) * zoom + PAD * 2 + 200;
 
 	const voice = voiceSettings(project);
@@ -1293,34 +1294,63 @@ function Playhead({ zoom, scrollRef, onScrub }: { zoom: number; scrollRef: React
  * edited, here: a tag at the start for the intro, a locked block after the end for the outro. Clicking opens Style.
  */
 function BrandMarks({ project, total, zoom }: { project: Project; total: number; zoom: number }) {
-	const { intro, outro } = brandParts(project.brand);
-	if ((!intro && !outro) || !total) return null;
+	const { intro, outro, sponsors } = brandParts(project.brand);
+	const startSponsors = sponsors.filter((x) => x.place === "start");
+	const endSponsors = sponsors.filter((x) => x.place === "end");
+	const middle = sponsors.filter((x) => x.place === "middle");
+	if ((!intro && !outro && !sponsors.length) || !total) return null;
 	const open = () => useEditor.getState().setPanel("style");
-	const what = (clip: BrandClip) => (clip.kind === "video" ? clip.name : t("Title card"));
+	const seconds = (clips: (BrandClip | undefined)[]) => clips.reduce((sum, c) => sum + brandSeconds(c), 0);
+	const name = (parts: [boolean, string][]) => parts.filter(([on]) => on).map(([, label]) => label).join(" + ");
+	const before = seconds([intro, ...startSponsors.map((x) => x.clip)]);
+	const after = seconds([...endSponsors.map((x) => x.clip), outro]);
+	const beforeName = name([[Boolean(intro), t("Intro")], [startSponsors.length > 0, t("Sponsor")]]);
+	const afterName = name([[endSponsors.length > 0, t("Sponsor")], [Boolean(outro), t("Outro")]]);
+	const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 	return (
 		<>
-			{intro && (
+			{before > 0 && (
 				<button
 					type="button"
-					onPointerDown={(e) => e.stopPropagation()}
+					onPointerDown={stop}
 					onClick={open}
-					title={t("Intro: {what} ({time}), added before the video when it's exported. Change it in Style → Brand.", { what: what(intro), time: formatTime(brandSeconds(intro)) })}
+					title={t("{what} ({time}), added before the video when it's exported. Change it in Style → Brand.", { what: beforeName, time: formatTime(before) })}
 					className="absolute bottom-1 z-10 flex h-5 items-center gap-1 rounded-sm bg-black/70 px-1.5 text-[10px] text-white hover:bg-black/85"
 					style={{ left: PAD + 4 }}
 				>
-					<Lock className="size-2.5" /> {t("Intro")} {formatTime(brandSeconds(intro))}
+					<Lock className="size-2.5" /> {beforeName} {formatTime(before)}
 				</button>
 			)}
-			{outro && (
+			{/* A sponsor inside the video: a locked marker where it plays (in a gap between lines). */}
+			{middle.map((x) => {
+				const at = sponsorTime(x, project.cues, total);
+				return (
+					<button
+						key={x.id}
+						type="button"
+						onPointerDown={stop}
+						onClick={open}
+						title={t("Sponsor ({time}) plays here when the video is exported, between two lines. Change it in Style → Brand.", { time: formatTime(brandSeconds(x.clip)) })}
+						className="absolute top-0 bottom-0 z-10 flex w-0 items-start justify-center"
+						style={{ left: PAD + at * zoom }}
+					>
+						<span className="absolute inset-y-0 w-0.5 bg-amber-400" />
+						<span className="relative mt-1 flex h-5 items-center gap-1 rounded-sm bg-amber-400 px-1.5 text-[10px] whitespace-nowrap text-black">
+							<Lock className="size-2.5" /> {t("Sponsor")} {formatTime(brandSeconds(x.clip))}
+						</span>
+					</button>
+				);
+			})}
+			{after > 0 && (
 				<button
 					type="button"
-					onPointerDown={(e) => e.stopPropagation()}
+					onPointerDown={stop}
 					onClick={open}
-					title={t("Outro: {what} ({time}), added after the video when it's exported. Change it in Style → Brand.", { what: what(outro), time: formatTime(brandSeconds(outro)) })}
+					title={t("{what} ({time}), added after the video when it's exported. Change it in Style → Brand.", { what: afterName, time: formatTime(after) })}
 					className="absolute top-1 bottom-1 z-10 flex items-center justify-center gap-1 overflow-hidden rounded-md border border-dashed border-primary/60 bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_oklab,var(--primary)_18%,transparent)_6px_12px)] px-1.5 text-[10px] whitespace-nowrap text-foreground hover:border-primary"
-					style={{ left: PAD + total * zoom + 2, width: Math.max(56, brandSeconds(outro) * zoom) }}
+					style={{ left: PAD + total * zoom + 2, width: Math.max(56, after * zoom) }}
 				>
-					<Lock className="size-2.5 shrink-0" /> {t("Outro")} {formatTime(brandSeconds(outro))}
+					<Lock className="size-2.5 shrink-0" /> {afterName} {formatTime(after)}
 				</button>
 			)}
 		</>
