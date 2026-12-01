@@ -210,3 +210,48 @@ async function publishOne(key: string, req: PublishRequest, onProgress: (p: numb
 	}
 	return last.map((r) => (r.state === "working" ? { ...r, message: t("Still processing on the platform. Check it there in a few minutes.") } : r));
 }
+
+/** A post that already went out: the platform, its link and when. */
+export interface PostedBefore {
+	platform: PublishPlatform;
+	url?: string;
+	at?: string;
+}
+
+interface HistoryEntry {
+	platform?: string;
+	success?: boolean;
+	post_title?: string | null;
+	post_url?: string | null;
+	upload_timestamp?: string;
+	profile_username?: string;
+}
+
+/** Titles compare the way people read them: same words, whatever the spacing or case. */
+const sameTitle = (a: string, b: string) => {
+	const norm = (x: string) => x.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+	return norm(a) !== "" && norm(a) === norm(b);
+};
+
+/** The longest title each platform keeps (as uploadFields clips it), so a long title still matches what was sent. */
+const TITLE_LIMIT: Record<PublishPlatform, number> = { youtube: 100, facebook: 255, tiktok: 2200 };
+
+/** Which of the wanted posts (platform + title) the history shows as already posted, newest first. */
+export function findPosted(history: HistoryEntry[], wanted: { platform: PublishPlatform; title: string }[], profile: string): PostedBefore[] {
+	const out: PostedBefore[] = [];
+	for (const w of wanted) {
+		const title = clip(w.title, TITLE_LIMIT[w.platform]);
+		const hit = history
+			.filter((h) => h.success === true && h.platform === w.platform && (!profile || !h.profile_username || h.profile_username === profile) && sameTitle(h.post_title ?? "", title))
+			.sort((a, b) => (b.upload_timestamp ?? "").localeCompare(a.upload_timestamp ?? ""))[0];
+		if (hit) out.push({ platform: w.platform, url: hit.post_url || undefined, at: hit.upload_timestamp });
+	}
+	return out;
+}
+
+/** The posts that already went out with the same title on the same platform (Upload-Post's last 100 uploads). */
+export async function postedBefore(key: string, profile: string, wanted: { platform: PublishPlatform; title: string }[]): Promise<PostedBefore[]> {
+	if (!wanted.length) return [];
+	const res = await call<{ history?: HistoryEntry[] }>(key, "/api/uploadposts/history?page=1&limit=100", {}, 15_000);
+	return findPosted(res.history ?? [], wanted, profile);
+}

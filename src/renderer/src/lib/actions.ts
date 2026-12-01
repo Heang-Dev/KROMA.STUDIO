@@ -1160,6 +1160,10 @@ export async function publishVideo(options: PublishOptions): Promise<PublishResu
 		pageId = pages[0].id;
 	}
 
+	const platforms = await skipAlreadyPosted(options.platforms);
+	if (!platforms) return null;
+	options = { ...options, platforms };
+
 	// Each format once, however many platforms share it.
 	const files: Partial<Record<PostFormat, string>> = {};
 	for (const format of neededFormats(options)) {
@@ -1179,14 +1183,73 @@ export async function publishVideo(options: PublishOptions): Promise<PublishResu
 		pageId,
 		key: `${videoFingerprint(project)}-${Date.now()}`,
 	});
-	const results = await runTask(`publish-${Date.now()}`, "Post", (id) => window.kroma.publish(id, req), { kind: "export", done: false, failed: t("Posting failed"), retry: () => publishVideo(options) });
-	if (!results) return null;
-	state().update((p) => ({ ...p, published: [...(p.published ?? []), { at: Date.now(), results }] }), false);
-	const failed = results.filter((r) => r.state === "failed");
-	const names = (rs: PublishResult[]) => rs.map((r) => PLATFORM_NAMES[r.platform]).join(", ");
-	if (failed.length) notify({ kind: "export", tone: "error", title: t("Not posted to {platforms}", { platforms: names(failed) }), detail: failed[0].message ?? t("See the Post panel for details.") });
-	else notify({ kind: "export", tone: "success", title: t("Posted {name} to {platforms}", { name: short(project.name), platforms: names(results) }), detail: options.tiktokMode === "draft" && options.platforms.includes("tiktok") ? t("TikTok: open the app and post it from your drafts.") : undefined });
-	return results;
+
+	// One record for this click; each platform's line fills in as that platform finishes.
+	const at = Date.now();
+	const setResult = (result: PublishResult) =>
+		state().update((p) => ({ ...p, published: (p.published ?? []).map((r) => (r.at === at ? { ...r, results: r.results.map((x) => (x.platform === result.platform ? result : x)) } : r)) }), false);
+	state().update((p) => ({ ...p, published: [...(p.published ?? []), { at, results: req.platforms.map((platform) => ({ platform, state: "working" as const, message: t("Uploading…") })) }] }), false);
+
+	// Every platform posts on its own, all at once: one finishing (or failing) never waits for another.
+	const postOne = async (platform: PublishPlatform, n: number): Promise<PublishResult> => {
+		const one: PublishRequest = { ...req, platforms: [platform], video: req.videos?.[platform] ?? req.video, idempotencyKey: `${req.idempotencyKey}-${platform}` };
+		const results = await runTask(`publish-${platform}-${at + n}`, POSTING_LABEL[platform], (id) => window.kroma.publish(id, one), {
+			kind: "export",
+			done: false,
+			failed: t("Not posted to {platforms}", { platforms: PLATFORM_NAMES[platform] }),
+			retry: () => postOne(platform, n),
+		});
+		const result: PublishResult = results?.find((r) => r.platform === platform) ?? { platform, state: "failed", message: batchMode.lastError ?? t("Posting failed") };
+		setResult(result);
+		if (!batchMode.on && results) {
+			if (result.state === "failed") notify({ kind: "export", tone: "error", title: t("Not posted to {platforms}", { platforms: PLATFORM_NAMES[platform] }), detail: result.message ?? t("See the Post panel for details.") });
+			else notify({ kind: "export", tone: "success", title: t("Posted {name} to {platforms}", { name: short(project.name), platforms: PLATFORM_NAMES[platform] }), detail: platform === "tiktok" && options.tiktokMode === "draft" ? t("TikTok: open the app and post it from your drafts.") : undefined });
+		}
+		return result;
+	};
+	return Promise.all(req.platforms.map((p, n) => postOne(p, n)));
+}
+
+/** Each platform's posting task, as the status bar and the Post panel name it. */
+const POSTING_LABEL: Record<PublishPlatform, string> = { youtube: "Posting to YouTube", facebook: "Posting to Facebook", tiktok: "Posting to TikTok" };
+
+/**
+ * Posting the same video twice to a platform makes a duplicate there. Finds the platforms this video already went to
+ * (this project's own record, or Upload-Post's history: the same title on the same platform), and asks: post only to
+ * the others, post again anyway, or stop. Batch can't ask, so it skips them. Returns the platforms to post to, or null
+ * to stop. If Upload-Post can't be reached, only the project's record counts.
+ */
+async function skipAlreadyPosted(platforms: PublishPlatform[]): Promise<PublishPlatform[] | null> {
+	const project = state().project;
+	const titleOf = (p: PublishPlatform) => {
+		const post = (project.posts ?? []).find((x) => x.platform === PLATFORM_NAMES[p]);
+		return (p === "tiktok" ? [post?.title, post?.description].filter(Boolean).join("\n") : post?.title) || project.name;
+	};
+	const found = new Map<PublishPlatform, { url?: string; at?: number }>();
+	for (const record of project.published ?? [])
+		for (const r of record.results) if (platforms.includes(r.platform) && r.state === "done") found.set(r.platform, { url: r.url, at: record.at });
+	const history = await window.kroma.postedBefore(platforms.filter((p) => !found.has(p)).map((p) => ({ platform: p, title: titleOf(p) }))).catch(() => []);
+	for (const h of history) found.set(h.platform, { url: h.url, at: h.at ? Date.parse(h.at) : undefined });
+	if (!found.size) return platforms;
+
+	const already = platforms.filter((p) => found.has(p));
+	const rest = platforms.filter((p) => !found.has(p));
+	const names = (ps: PublishPlatform[]) => ps.map((p) => PLATFORM_NAMES[p]).join(", ");
+	if (batchMode.on) {
+		noteBatchError(t("Already posted to {platforms}, so not posted there again.", { platforms: names(already) }));
+		return rest.length ? rest : null;
+	}
+	const detail = already
+		.map((p) => {
+			const f = found.get(p)!;
+			return `${PLATFORM_NAMES[p]}${f.at ? ` · ${new Date(f.at).toLocaleString()}` : ""}${f.url ? `\n${f.url}` : ""}`;
+		})
+		.join("\n\n");
+	const buttons = [...(rest.length ? [t("Post only to {platforms}", { platforms: names(rest) })] : []), t("Post again"), t("Cancel")];
+	const answer = await window.kroma.ask({ message: t("This video is already on {platforms}", { platforms: names(already) }), detail: `${detail}\n\n${t("Posting it again makes a second copy there.")}`, buttons, cancelId: buttons.length - 1 });
+	if (answer === buttons.length - 1) return null;
+	if (rest.length && answer === 0) return rest;
+	return platforms;
 }
 
 /** A name short enough for a notification title. */

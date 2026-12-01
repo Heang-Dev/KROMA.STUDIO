@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { SearchSelect } from "./SearchSelect";
 import { type TaskState, cancelTask, useEditor } from "@/state/store";
 import { t } from "@shared/i18n";
+import { useShallow } from "zustand/react/shallow";
 
 // Building blocks in Orca's style (settings rows, cards, segmented controls), on the shadcn new-york primitives.
 
@@ -200,11 +201,37 @@ export function ProgressBar({ value }: { value: number }) {
 export function TaskProgress({ prefix }: { prefix: string }) {
 	const task = useEditor((s) => latestTask(s.tasks, prefix));
 	if (!task || task.status === "done") return null;
+	return <TaskCard task={task} />;
+}
+
+/**
+ * Every task of the last start that hasn't finished, each with its own progress: posting runs one task per platform
+ * at once (ids `publish-<platform>-<stamp>`, stamps of one start within a second of each other).
+ */
+export function TaskProgressAll({ prefix }: { prefix: string }) {
+	const tasks = useEditor(
+		useShallow((s) => {
+			const all = Object.values(s.tasks).filter((x) => x.id.startsWith(prefix));
+			const stamp = (id: string) => Number(id.split("-").pop());
+			const newest = Math.max(0, ...all.map((x) => stamp(x.id)));
+			return all.filter((x) => x.status !== "done" && newest - stamp(x.id) < 1000).sort((a, b) => stamp(a.id) - stamp(b.id));
+		}),
+	);
+	return (
+		<>
+			{tasks.map((task) => (
+				<TaskCard key={task.id} task={task} showLabel />
+			))}
+		</>
+	);
+}
+
+function TaskCard({ task, showLabel }: { task: TaskState; showLabel?: boolean }) {
 	const failed = task.status === "error";
 	return (
 		<div className={cn("rounded-lg border p-2.5", failed ? "border-destructive/30 bg-destructive/10" : "bg-card/50")} role="status">
 			<div className="mb-2 flex items-center justify-between gap-2 text-xs">
-				<span className={failed ? "text-destructive" : "text-muted-foreground"}>{task.message}</span>
+				<span className={failed ? "text-destructive" : "text-muted-foreground"}>{showLabel ? `${task.label} · ${task.message}` : task.message}</span>
 				{task.status === "running" && (
 					<Button variant="ghost" size="icon-xs" onClick={() => cancelTask(task.id)} aria-label={t("Cancel")}>
 						<X />
@@ -223,7 +250,8 @@ export function latestTask(tasks: Record<string, TaskState>, prefix: string): Ta
 }
 
 export function useBusy(prefix: string): boolean {
-	return useEditor((s) => latestTask(s.tasks, prefix)?.status === "running");
+	// Any of them: posting runs one task per platform at the same time.
+	return useEditor((s) => Object.values(s.tasks).some((x) => x.id.startsWith(prefix) && x.status === "running"));
 }
 
 /** A titled group of cards (Orca's SettingsGroup header). */

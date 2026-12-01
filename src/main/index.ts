@@ -6,7 +6,7 @@ import { extname, join, sep } from "node:path";
 import { Readable } from "node:stream";
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session, shell, systemPreferences } from "electron";
 import { parseSubtitles } from "@shared/srt";
-import { type CaptionRequest, type ExportRequest, type MediaItem, type MyStyle, type Project, type PublishRequest, type Settings, type StoryRequest, UI_ZOOM_STEPS, isKvsVoice } from "@shared/types";
+import { type CaptionRequest, type ExportRequest, type MediaItem, type MyStyle, type Project, type PublishPlatform, type PublishRequest, type Settings, type StoryRequest, UI_ZOOM_STEPS, isKvsVoice } from "@shared/types";
 import { fallbackCount, findGlossaryTerms, translateToKhmer, writeCaptions, type TranslateLine, translateTitles } from "./ai";
 import { lineGenders } from "./pitch";
 import { loadGlossary, loadSeriesCast, saveGlossary, saveSeriesCast } from "./glossary";
@@ -38,7 +38,7 @@ import { type CharacterLine, type FoundCharacter, type TimedLine, type VoiceChoi
 import { recapAI, writeRecap } from "./recap";
 import type { RecapRequest } from "@shared/recap";
 import { checkForUpdates, downloadUpdate, installUpdate, startUpdater, updateState } from "./updater";
-import { connectLink, ensureProfile, facebookPages, postAccount, postProfiles, publish } from "./publish";
+import { connectLink, ensureProfile, facebookPages, postAccount, postProfiles, postedBefore, publish } from "./publish";
 import { addDownloads, markSentToBatch, importProjects, pickImport, cancelDownload, clearFinished, downloadState, fetchTitles, listLinks, listPlatforms, listSource, removeDownload, retryDownload, retryFailed, setDownloadOptions, setDownloadsPaused, showDownload, startDownloadCenter, stopDownloads } from "./downloads";
 import type { DownloadOptions, ListedVideo } from "@shared/downloads";
 import type { SystemNotice } from "@shared/notify";
@@ -452,6 +452,16 @@ function registerIpc(): void {
 	ipcMain.handle("post:facebookPages", () => {
 		const s = loadSettings();
 		return s.postProfile ? facebookPages(s.postKey, s.postProfile) : [];
+	});
+	ipcMain.handle("post:postedBefore", (_e, wanted: { platform: PublishPlatform; title: string }[]) => {
+		const s = loadSettings();
+		return postedBefore(s.postKey, s.postProfile, wanted);
+	});
+	// A question with its own buttons (the renderer's confirm() only has OK and Cancel). Answers the button's index.
+	ipcMain.handle("dialog:ask", async (e, q: { message: string; detail?: string; buttons: string[]; cancelId: number }) => {
+		const win = BrowserWindow.fromWebContents(e.sender);
+		const opts = { type: "question" as const, message: q.message, detail: q.detail, buttons: q.buttons, cancelId: q.cancelId, defaultId: 0, noLink: true };
+		return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response;
 	});
 	ipcMain.handle("task:publish", (_e, taskId: string, req: PublishRequest) => task(taskId, (p, s) => publish(loadSettings().postKey, req, p, s)));
 	ipcMain.handle("task:captions", (_e, taskId: string, req: CaptionRequest) => task(taskId, (_p, s) => writeCaptions(req, loadSettings(), s)));
