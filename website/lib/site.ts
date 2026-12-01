@@ -25,8 +25,20 @@ export const COMMUNITY = {
 	youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL || "https://www.youtube.com/@KROMASTUDIOOO",
 };
 
+/**
+ * The desktop app's own link for a channel, when it has one: a Discord invite → discord://-/invite/<code>,
+ * a Telegram link → tg://resolve?domain=<name>. Phones open the apps from the normal links by themselves.
+ */
+export function appUrl(href: string): string | undefined {
+	const invite = href.match(/^https?:\/\/(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]+)/i)?.[1];
+	if (invite) return `discord://-/invite/${invite}`;
+	const tg = href.match(/^https?:\/\/(?:www\.)?t\.me\/([\w]+)\/?$/i)?.[1];
+	if (tg) return `tg://resolve?domain=${tg}`;
+	return undefined;
+}
+
 /** Community channels that have a link (Discord, Telegram, Facebook, YouTube). */
-export function communityLinks(): { name: "discord" | "telegram" | "facebook" | "youtube"; label: string; href: string }[] {
+export function communityLinks(): { name: "discord" | "telegram" | "facebook" | "youtube"; label: string; href: string; app?: string }[] {
 	return (
 		[
 			{ name: "discord", label: "Discord", href: COMMUNITY.discord },
@@ -34,7 +46,9 @@ export function communityLinks(): { name: "discord" | "telegram" | "facebook" | 
 			{ name: "facebook", label: "Facebook", href: COMMUNITY.facebook },
 			{ name: "youtube", label: "YouTube", href: COMMUNITY.youtube },
 		] as const
-	).filter((c) => c.href);
+	)
+		.filter((c) => c.href)
+		.map((c) => ({ ...c, app: appUrl(c.href) }));
 }
 
 /** A file in public/, under the site's base path. */

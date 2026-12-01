@@ -8,9 +8,10 @@ import { Download, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { type Brand, BrandIcon } from "./brand-icons";
+import { ChannelLink } from "./channel-link";
 
 type NavLink = { href: string; label: string };
-type Channel = { name: Brand; label: string; href: string; hint: string };
+type Channel = { name: Brand; label: string; href: string; hint: string; app?: string };
 
 /**
  * The nav below 1024 px: a menu button that opens a full-height sheet under the header, in three groups: the
@@ -75,13 +76,13 @@ export function MobileMenu({
 					<p className="text-[12px] font-medium tracking-wide text-muted-foreground uppercase">{labels.community}</p>
 					<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
 						{channels.map((c) => (
-							<a key={c.name} href={c.href} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg border px-3 py-2.5 no-underline hover:bg-accent">
+							<ChannelLink key={c.name} href={c.href} app={c.app} className="flex items-center gap-3 rounded-lg border px-3 py-2.5 no-underline hover:bg-accent">
 								<BrandIcon name={c.name} className="size-4 shrink-0" />
 								<span className="grid min-w-0 leading-tight">
 									<span className="truncate text-[13px] font-medium text-foreground">{c.label}</span>
 									<span className="truncate text-[11.5px] text-muted-foreground">{c.hint}</span>
 								</span>
-							</a>
+							</ChannelLink>
 						))}
 					</div>
 				</section>

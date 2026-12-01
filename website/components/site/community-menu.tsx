@@ -5,6 +5,7 @@ import { DropdownMenu } from "radix-ui";
 import { communityLinks } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { BrandIcon } from "./brand-icons";
+import { ChannelLink } from "./channel-link";
 
 export type ChannelHints = Record<"github" | "discord" | "telegram" | "facebook" | "youtube", string>;
 
@@ -29,10 +30,9 @@ export function CommunityMenu({ label, hints, className }: { label: string; hint
 				>
 					{links.map((c) => (
 						<DropdownMenu.Item key={c.name} asChild>
-							<a
+							<ChannelLink
 								href={c.href}
-								target="_blank"
-								rel="noreferrer"
+								app={c.app}
 								className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-foreground no-underline outline-none select-none data-[highlighted]:bg-accent"
 							>
 								<span className="grid size-8 shrink-0 place-items-center rounded-md border bg-background">
@@ -42,7 +42,7 @@ export function CommunityMenu({ label, hints, className }: { label: string; hint
 									<span className="text-[13px] font-medium">{c.label}</span>
 									<span className="text-[12px] text-muted-foreground">{hints[c.name]}</span>
 								</span>
-							</a>
+							</ChannelLink>
 						</DropdownMenu.Item>
 					))}
 				</DropdownMenu.Content>

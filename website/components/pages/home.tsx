@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandIcon } from "@/components/site/brand-icons";
+import { ChannelLink } from "@/components/site/channel-link";
 import { DownloadCards, HeroDownload } from "@/components/site/downloads";
 import { LiveCounts } from "@/components/site/live-counts";
 import { Faq } from "@/components/site/faq";
@@ -246,9 +247,9 @@ export function HomePage({ lang }: { lang: Lang }) {
 						</Button>
 						{community.map((c) => (
 							<Button key={c.name} asChild size="lg" variant="outline" className="h-11 px-5 text-[15px]">
-								<a href={c.href} target="_blank" rel="noreferrer">
+								<ChannelLink href={c.href} app={c.app}>
 									<BrandIcon name={c.name} /> {c.label}
-								</a>
+								</ChannelLink>
 							</Button>
 						))}
 					</div>

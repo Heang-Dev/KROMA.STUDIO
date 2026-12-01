@@ -8,6 +8,7 @@ import { langOf, localize, messages } from "@/lib/i18n";
 import { ANALYTICS, GITHUB_URL, RELEASES_URL, asset, communityLinks } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { BrandIcon } from "./brand-icons";
+import { ChannelLink } from "./channel-link";
 import { CommunityMenu } from "./community-menu";
 import { LangSwitcher } from "./lang-switcher";
 import { MobileMenu } from "./mobile-menu";
@@ -95,7 +96,7 @@ export function FooterBar({ latest }: { latest: { version: string; date: string 
 	const lang = langOf(usePathname());
 	const m = messages[lang];
 	const t = m.footer;
-	const columns: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
+	const columns: { title: string; links: { href: string; label: string; external?: boolean; app?: string }[] }[] = [
 		{
 			title: t.product,
 			links: [
@@ -119,7 +120,7 @@ export function FooterBar({ latest }: { latest: { version: string; date: string 
 			links: [
 				{ href: GITHUB_URL, label: "GitHub", external: true },
 				{ href: `${GITHUB_URL}/issues`, label: t.report, external: true },
-				...communityLinks().map((c) => ({ href: c.href, label: c.label, external: true })),
+				...communityLinks().map((c) => ({ href: c.href, label: c.label, external: true, app: c.app })),
 				...(ANALYTICS.publicStats ? [{ href: ANALYTICS.publicStats, label: m.privacy.numbers, external: true }] : []),
 			],
 		},
@@ -138,9 +139,9 @@ export function FooterBar({ latest }: { latest: { version: string; date: string 
 							{col.links.map((l) => (
 								<li key={l.label}>
 									{l.external ? (
-										<a href={l.href} target="_blank" rel="noreferrer" className="no-underline hover:text-foreground">
+										<ChannelLink href={l.href} app={l.app} className="no-underline hover:text-foreground">
 											{l.label}
-										</a>
+										</ChannelLink>
 									) : (
 										<Link href={l.href} className="no-underline hover:text-foreground">
 											{l.label}
