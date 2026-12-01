@@ -1,4 +1,5 @@
 import { extractShareTitle } from "@shared/links";
+import { brandForExport } from "./brand";
 import { toSrt } from "@shared/srt";
 import { languageOf, languageOfVoice } from "@shared/languages";
 import { ASPECT_SIZE, type Cue, type ExportQuality, type PlatformCaption, type PublishPlatform, type PublishRequest, type PublishResult, DEFAULT_VOICE, type ExportRequest, KHMER_VOICES, KVS_TEMPLATES, isKvsVoice, type MediaItem, type Project, type SourceCue, type VoiceCue, type VoiceSettings } from "@shared/types";
@@ -466,6 +467,8 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 			quality,
 			objects: await objectsForExport(project, frame),
 			voice: voiceLines.length ? { lines: voiceLines, originalVolume: replacing ? (voice.backgroundVolume ?? 1) : voice.originalVolume } : undefined,
+			// Your intro and outro (Style → Brand) around it.
+			...(await brandForExport(project, frame.width, frame.height)),
 		});
 		},
 		// Posting exports quietly and notifies once it's posted.
@@ -500,7 +503,10 @@ const fingerprints = new WeakMap<Project, string>();
 export function videoFingerprint(p: Project): string {
 	const cached = fingerprints.get(p);
 	if (cached) return cached;
-	const text = JSON.stringify([p.aspect, p.fit, p.media.map((m) => m.path), p.clips, p.cues, p.style, p.objects, p.voice]);
+	const parts: unknown[] = [p.aspect, p.fit, p.media.map((m) => m.path), p.clips, p.cues, p.style, p.objects, p.voice];
+	// The intro and outro too, only when there are any (so older projects keep their fingerprint).
+	if (p.brand && (p.brand.intro || p.brand.outro)) parts.push(p.brand);
+	const text = JSON.stringify(parts);
 	let h = 5381;
 	for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
 	const print = `${text.length}:${(h >>> 0).toString(36)}`;

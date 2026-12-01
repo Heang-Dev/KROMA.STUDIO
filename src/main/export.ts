@@ -100,6 +100,38 @@ export async function exportVideo(
 			audioOut = "[amix]";
 		}
 
+		// Your intro and outro (shared/brand) around everything above, fitted to the format like the video.
+		const brand = [req.intro, req.outro].filter(Boolean).length;
+		if (brand) {
+			const part = (clip: NonNullable<ExportRequest["intro"]>, name: string): string => {
+				const seconds = clip.seconds.toFixed(3);
+				let file = clip.path;
+				if (clip.png) {
+					file = join(dir, `${name}.png`);
+					writeFileSync(file, clip.png);
+					args.push("-loop", "1", "-framerate", String(FPS), "-t", seconds, "-i", file);
+				} else args.push("-t", seconds, "-i", file ?? "");
+				const index = nextIndex++;
+				filters.push(videoChain(`[${index}:v]`, `[${name}v]`, req.width, req.height, req.fit, 900 + index));
+				filters.push(
+					clip.hasAudio && !clip.png
+						? `[${index}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${seconds},asetpts=PTS-STARTPTS[${name}a]`
+						: `anullsrc=r=48000:cl=stereo,atrim=0:${seconds},aformat=sample_fmts=fltp[${name}a]`,
+				);
+				return `[${name}v][${name}a]`;
+			};
+			const before = req.intro ? part(req.intro, "intro") : "";
+			const after = req.outro ? part(req.outro, "outro") : "";
+			filters.push(
+				`${videoOut}setsar=1,fps=${FPS},format=yuv420p[vmain]`,
+				`${audioOut}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[amain]`,
+				`${before}[vmain][amain]${after}concat=n=${brand + 1}:v=1:a=1[vbrand][abrand]`,
+			);
+			videoOut = "[vbrand]";
+			audioOut = "[abrand]";
+		}
+		const length = total + (req.intro?.seconds ?? 0) + (req.outro?.seconds ?? 0);
+
 		args.push("-filter_complex", filters.join(";"), "-map", videoOut, "-map", audioOut);
 		args.push(
 			...videoCodec(req.quality, req.height),
@@ -125,7 +157,7 @@ export async function exportVideo(
 				const m = line.match(/^out_time_us=(\d+)/);
 				if (m) {
 					const seconds = Number(m[1]) / 1e6;
-					onProgress(Math.min(0.999, seconds / total), t("Exporting · {done} / {total}", { done: formatClock(seconds), total: formatClock(total) }));
+					onProgress(Math.min(0.999, seconds / length), t("Exporting · {done} / {total}", { done: formatClock(seconds), total: formatClock(length) }));
 				}
 			},
 		}).catch((err: Error) => {

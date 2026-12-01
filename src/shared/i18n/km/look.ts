@@ -89,6 +89,33 @@ const km: Record<string, string> = {
 	"The channel preset was deleted. Choose another in the steps.": "ការកំណត់ឆានែលត្រូវបានលុបហើយ។ ជ្រើសមួយផ្សេងទៀតក្នុងជំហាន។",
 	"Look from the preset {name}": "រូបរាងពីការកំណត់ {name}",
 	"My channel": "ឆានែលរបស់ខ្ញុំ",
+
+	// ── Style → Brand: intro and outro (components/BrandSection.tsx, the timeline's marks) ──
+	Brand: "ម៉ាក",
+	"Your intro and outro, added before and after this video when it's exported. Your timeline stays only the content. Saved in channel presets, so every video can get them.": "វីដេអូចាប់ផ្តើម និងបញ្ចប់របស់អ្នក ដែលបន្ថែមនៅមុន និងក្រោយវីដេអូនេះ ពេលវាត្រូវបាននាំចេញ។ បន្ទាត់ពេលវេលារបស់អ្នក នៅតែមានតែខ្លឹមសារ។ រក្សាទុកក្នុងការកំណត់ឆានែល ដូច្នេះគ្រប់វីដេអូអាចទទួលបានវា។",
+	"Add them to this video": "បន្ថែមវាទៅវីដេអូនេះ",
+	"Off: this video is exported without its intro and outro (they stay saved).": "បិទ៖ វីដេអូនេះត្រូវបាននាំចេញដោយគ្មានវីដេអូចាប់ផ្តើម និងបញ្ចប់ (វានៅតែរក្សាទុក)។",
+	"Exported length: {total}": "រយៈពេលពេលនាំចេញ៖ {total}",
+	"intro {time}": "ចាប់ផ្តើម {time}",
+	"video {time}": "វីដេអូ {time}",
+	"outro {time}": "បញ្ចប់ {time}",
+	Intro: "ចាប់ផ្តើម",
+	Outro: "បញ្ចប់",
+	"Plays before the video: your channel's opening.": "ចាក់មុនវីដេអូ៖ ការបើករបស់ឆានែលអ្នក។",
+	"Plays after the video: subscribe, the next episode…": "ចាក់ក្រោយវីដេអូ៖ ចុចតាមដាន ភាគបន្ទាប់…",
+	"Choose a video…": "ជ្រើសវីដេអូ…",
+	"Title card": "ផ្ទាំងចំណងជើង",
+	"Remove the {what}": "ដក{what}ចេញ",
+	"Play the {what}": "ចាក់{what}",
+	"Channel name": "ឈ្មោះឆានែល",
+	"Channel name, e.g. Kroma Drama": "ឈ្មោះឆានែល ឧ. Kroma Drama",
+	"Show this episode's title": "បង្ហាញចំណងជើងភាគនេះ",
+	"Change the logo…": "ប្តូរឡូហ្គោ…",
+	"Add a logo…": "បន្ថែមឡូហ្គោ…",
+	"No logo": "គ្មានឡូហ្គោ",
+	Length: "រយៈពេល",
+	"Intro: {what} ({time}), added before the video when it's exported. Change it in Style → Brand.": "ចាប់ផ្តើម៖ {what} ({time}) បន្ថែមនៅមុនវីដេអូ ពេលវាត្រូវបាននាំចេញ។ ប្តូរវាក្នុង Style → Brand។",
+	"Outro: {what} ({time}), added after the video when it's exported. Change it in Style → Brand.": "បញ្ចប់៖ {what} ({time}) បន្ថែមនៅក្រោយវីដេអូ ពេលវាត្រូវបាននាំចេញ។ ប្តូរវាក្នុង Style → Brand។",
 };
 
 export default km;

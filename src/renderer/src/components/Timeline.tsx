@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
-import { AlertTriangle, AudioLines, Timer, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, AudioLines, Lock, Timer, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import type { Cue, MediaItem, MediaVisuals, Project } from "@shared/types";
+import { type BrandClip, brandParts, brandSeconds } from "@shared/brand";
 import { planVoice } from "@shared/voice";
 import { type PlacedClip, deleteClip, formatTime, moveClip, placeClips, rulerLabel, rulerScale, splitAt, totalDuration, trimClip } from "@/lib/timeline";
 import { MIN_CUE, readableZoom, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, sortCues, splitCue, type CueIssue } from "@/lib/cueEdit";
@@ -159,7 +160,9 @@ export function Timeline() {
 	const [visible, setVisible] = useState({ left: 0, width: 1000 });
 	const total = totalDuration(project.clips);
 	const placed = placeClips(project.clips);
-	const width = total * zoom + PAD * 2 + 200;
+	// The outro's locked block after the end (Style → Brand) is part of what fits on screen.
+	const outroSeconds = brandSeconds(brandParts(project.brand).outro);
+	const width = (total + outroSeconds) * zoom + PAD * 2 + 200;
 
 	const voice = voiceSettings(project);
 	const voiceOn = voice.enabled;
@@ -179,8 +182,8 @@ export function Timeline() {
 
 	const fit = useCallback(() => {
 		const el = scrollRef.current;
-		if (el && total > 0) setZoom((el.clientWidth - PAD * 2 - 40) / total);
-	}, [total, setZoom]);
+		if (el && total > 0) setZoom((el.clientWidth - PAD * 2 - 40) / (total + outroSeconds));
+	}, [total, outroSeconds, setZoom]);
 
 	// A project's first video (or its first subtitles) zooms to where lines can be read; coming back from another page
 	// keeps the zoom and the scroll as they were (the timeline is rebuilt then, so they're remembered in `memory`).
@@ -189,13 +192,13 @@ export function Timeline() {
 	const autoZoom = useCallback(() => {
 		const el = scrollRef.current;
 		if (!el || total <= 0) return;
-		const next = readableZoom(useEditor.getState().project.cues, (el.clientWidth - PAD * 2 - 40) / total);
+		const next = readableZoom(useEditor.getState().project.cues, (el.clientWidth - PAD * 2 - 40) / (total + outroSeconds));
 		setZoom(next);
 		// Keep the playhead in view.
 		requestAnimationFrame(() => {
 			el.scrollLeft = Math.max(0, PAD + useEditor.getState().time * next - el.clientWidth / 3);
 		});
-	}, [total, setZoom]);
+	}, [total, outroSeconds, setZoom]);
 	useLayoutEffect(() => {
 		const el = scrollRef.current;
 		if (!restored.current && el && memory.key === key) {
@@ -498,6 +501,7 @@ export function Timeline() {
 								<ClipBlock key={clip.id} clip={clip} zoom={zoom} media={project.media.find((m) => m.id === clip.mediaId)} selected={selection?.kind === "clip" && selection.id === clip.id} view={visible} onReorder={reorderStart} />
 							))}
 							{dropAt !== null && <div className="pointer-events-none absolute top-0 bottom-0 z-20 w-[3px] -translate-x-1/2 rounded-none bg-primary" style={{ left: PAD + dropAt * zoom }} />}
+							<BrandMarks project={project} total={total} zoom={zoom} />
 						</div>
 						<Playhead zoom={zoom} scrollRef={scrollRef} onScrub={scrubStart} />
 					</div>
@@ -1281,5 +1285,44 @@ function Playhead({ zoom, scrollRef, onScrub }: { zoom: number; scrollRef: React
 				<div className="h-2.5 w-[11px] rounded-b-sm bg-primary" />
 			</div>
 		</div>
+	);
+}
+
+/**
+ * Your intro and outro (Style → Brand) on the video track: added when the video is exported, so they're shown, not
+ * edited, here: a tag at the start for the intro, a locked block after the end for the outro. Clicking opens Style.
+ */
+function BrandMarks({ project, total, zoom }: { project: Project; total: number; zoom: number }) {
+	const { intro, outro } = brandParts(project.brand);
+	if ((!intro && !outro) || !total) return null;
+	const open = () => useEditor.getState().setPanel("style");
+	const what = (clip: BrandClip) => (clip.kind === "video" ? clip.name : t("Title card"));
+	return (
+		<>
+			{intro && (
+				<button
+					type="button"
+					onPointerDown={(e) => e.stopPropagation()}
+					onClick={open}
+					title={t("Intro: {what} ({time}), added before the video when it's exported. Change it in Style → Brand.", { what: what(intro), time: formatTime(brandSeconds(intro)) })}
+					className="absolute bottom-1 z-10 flex h-5 items-center gap-1 rounded-sm bg-black/70 px-1.5 text-[10px] text-white hover:bg-black/85"
+					style={{ left: PAD + 4 }}
+				>
+					<Lock className="size-2.5" /> {t("Intro")} {formatTime(brandSeconds(intro))}
+				</button>
+			)}
+			{outro && (
+				<button
+					type="button"
+					onPointerDown={(e) => e.stopPropagation()}
+					onClick={open}
+					title={t("Outro: {what} ({time}), added after the video when it's exported. Change it in Style → Brand.", { what: what(outro), time: formatTime(brandSeconds(outro)) })}
+					className="absolute top-1 bottom-1 z-10 flex items-center justify-center gap-1 overflow-hidden rounded-md border border-dashed border-primary/60 bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_oklab,var(--primary)_18%,transparent)_6px_12px)] px-1.5 text-[10px] whitespace-nowrap text-foreground hover:border-primary"
+					style={{ left: PAD + total * zoom + 2, width: Math.max(56, brandSeconds(outro) * zoom) }}
+				>
+					<Lock className="size-2.5 shrink-0" /> {t("Outro")} {formatTime(brandSeconds(outro))}
+				</button>
+			)}
+		</>
 	);
 }
