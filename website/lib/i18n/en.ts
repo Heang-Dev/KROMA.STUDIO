@@ -138,6 +138,12 @@ export const en = {
 		text: "Kroma Studio is free and open source. Star it on GitHub, report a problem, suggest a feature, or send a fix.",
 		star: "Star on GitHub",
 	},
+	privacy: {
+		title: "Privacy",
+		body: "This site counts visits and download clicks anonymously with GoatCounter: no cookies, no names or emails, nothing that identifies you. The Kroma app sends nothing to us: no tracking. It only talks to the AI services you set up with your own keys, and to GitHub to check for updates.",
+		numbers: "Kroma in numbers",
+	},
+	stats: { downloads: "{n} downloads", countries: "people in {n} countries" },
 	footer: {
 		tagline: "Turn any video into a Khmer video. Free and open source for macOS, Windows and Linux.",
 		product: "Product",

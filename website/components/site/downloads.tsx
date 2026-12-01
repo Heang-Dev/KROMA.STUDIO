@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { type Lang, messages } from "@/lib/i18n";
 import { GITHUB_URL, RELEASES_REPO, RELEASES_URL } from "@/lib/site";
 import { BrandIcon } from "./brand-icons";
+import { type DownloadPlatform, downloadClick } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 // Download links from the latest GitHub release, with the visitor's system picked out.
@@ -55,6 +56,9 @@ function useDownloads(): Downloads {
 }
 
 const link = (d: Downloads, kind: Kind) => d.urls[kind] ?? `${RELEASES_URL}/latest`;
+const KIND_PLATFORM: Record<Kind, DownloadPlatform> = { dmg: "mac", exe: "windows", appimage: "appimage", deb: "deb" };
+/** Counts the click as a download event (see lib/analytics). */
+const track = (d: Downloads, kind: Kind) => downloadClick(KIND_PLATFORM[kind], d.version?.split(" ")[0]);
 
 /** The hero's button: "Download for macOS", with the other systems below. */
 export function HeroDownload({ lang }: { lang: Lang }) {
@@ -65,7 +69,7 @@ export function HeroDownload({ lang }: { lang: Lang }) {
 		<>
 			<div className="mt-8 flex flex-wrap justify-center gap-2.5">
 				<Button asChild size="lg" className="h-11 px-5 text-[15px]">
-					<a href={d.os ? link(d, OS_FILE[d.os]) : "#download"}>
+					<a href={d.os ? link(d, OS_FILE[d.os]) : "#download"} {...(d.os ? track(d, OS_FILE[d.os]) : {})}>
 						<Download /> {d.os ? `${t.downloadFor} ${OS_NAMES[d.os]}` : t.downloadAny}
 					</a>
 				</Button>
@@ -209,7 +213,7 @@ export function DownloadCards({ lang }: { lang: Lang }) {
 					}
 				>
 					<Button asChild className="w-full">
-						<a href={link(d, "dmg")}>{t.mac.button}</a>
+						<a href={link(d, "dmg")} {...track(d, "dmg")}>{t.mac.button}</a>
 					</Button>
 				</OsCard>
 				<OsCard
@@ -230,7 +234,7 @@ export function DownloadCards({ lang }: { lang: Lang }) {
 					}
 				>
 					<Button asChild className="w-full">
-						<a href={link(d, "exe")}>{t.windows.button}</a>
+						<a href={link(d, "exe")} {...track(d, "exe")}>{t.windows.button}</a>
 					</Button>
 				</OsCard>
 				<OsCard
@@ -248,10 +252,10 @@ export function DownloadCards({ lang }: { lang: Lang }) {
 				>
 					<div className="grid grid-cols-2 gap-2">
 						<Button asChild className="w-full">
-							<a href={link(d, "appimage")}>AppImage</a>
+							<a href={link(d, "appimage")} {...track(d, "appimage")}>AppImage</a>
 						</Button>
 						<Button asChild variant="outline" className="w-full">
-							<a href={link(d, "deb")}>.deb</a>
+							<a href={link(d, "deb")} {...track(d, "deb")}>.deb</a>
 						</Button>
 					</div>
 				</OsCard>

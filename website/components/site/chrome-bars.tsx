@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { langOf, localize, messages } from "@/lib/i18n";
-import { GITHUB_URL, RELEASES_URL, asset, communityLinks } from "@/lib/site";
+import { ANALYTICS, GITHUB_URL, RELEASES_URL, asset, communityLinks } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { BrandIcon } from "./brand-icons";
 import { CommunityMenu } from "./community-menu";
@@ -116,7 +116,12 @@ export function FooterBar({ latest }: { latest: { version: string; date: string 
 		},
 		{
 			title: t.community,
-			links: [{ href: GITHUB_URL, label: "GitHub", external: true }, { href: `${GITHUB_URL}/issues`, label: t.report, external: true }, ...communityLinks().map((c) => ({ href: c.href, label: c.label, external: true }))],
+			links: [
+				{ href: GITHUB_URL, label: "GitHub", external: true },
+				{ href: `${GITHUB_URL}/issues`, label: t.report, external: true },
+				...communityLinks().map((c) => ({ href: c.href, label: c.label, external: true })),
+				...(ANALYTICS.publicStats ? [{ href: ANALYTICS.publicStats, label: m.privacy.numbers, external: true }] : []),
+			],
 		},
 	];
 	return (
