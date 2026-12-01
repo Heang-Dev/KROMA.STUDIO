@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Kantumruy_Pro } from "next/font/google";
 import { Footer, Header } from "@/components/site/chrome";
-import { asset } from "@/lib/site";
+import { ANALYTICS, asset } from "@/lib/site";
+import { goatcounterLoader } from "@/lib/analytics";
+import { PageViews } from "@/components/site/analytics";
 import { SHARE_DESCRIPTION, share } from "@/lib/share";
 import "./globals.css";
 
@@ -51,17 +53,21 @@ function boot(base: string) {
 }
 const themeScript = `(${boot.toString()})(${JSON.stringify(process.env.NEXT_PUBLIC_BASE_PATH ?? "")})`;
 
+const analyticsScript = goatcounterLoader(ANALYTICS.goatcounter);
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
 		<html lang="en" className={`${geistMono.variable} ${kantumruy.variable}`} suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: themeScript }} />
+				{analyticsScript && <script dangerouslySetInnerHTML={{ __html: analyticsScript }} />}
 			</head>
 			{/* At least a full screen tall, so the footer sits at the bottom even on a short page. */}
 			<body className="flex min-h-svh flex-col">
 				<Header />
 				<div className="flex-1">{children}</div>
 				<Footer />
+				{analyticsScript && <PageViews />}
 			</body>
 		</html>
 	);

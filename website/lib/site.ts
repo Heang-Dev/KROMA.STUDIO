@@ -8,6 +8,15 @@ export const GITHUB_URL = `https://github.com/${GITHUB_REPO}`;
 export const RELEASES_REPO = process.env.NEXT_PUBLIC_RELEASES_REPO || "Heang-Dev/kroma";
 export const RELEASES_URL = `https://github.com/${RELEASES_REPO}/releases`;
 
+/** Anonymous analytics (GoatCounter site code) and its public dashboard; empty turns each off. */
+export const ANALYTICS = {
+	goatcounter: process.env.NEXT_PUBLIC_GOATCOUNTER || "",
+	publicStats: process.env.NEXT_PUBLIC_STATS_URL || "",
+};
+
+/** The totals the hourly stats job publishes (Heang-Dev/kroma, branch "stats"). */
+export const STATS_JSON_URL = `https://raw.githubusercontent.com/${RELEASES_REPO}/stats/stats.json`;
+
 /** Community channels: set the link to show the button (here or as NEXT_PUBLIC_DISCORD_URL etc. at build time). */
 export const COMMUNITY = {
 	discord: process.env.NEXT_PUBLIC_DISCORD_URL || "https://discord.gg/8rDXJB2WXC",
