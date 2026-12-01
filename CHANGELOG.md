@@ -4,6 +4,19 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.0 — 2026-12-01
+
+Works with no key at all, keeps every character's voice the same, and adds speed, reframing and a one-click job.
+
+- **The same voice for the same character.** **Find characters** no longer gives a character a different voice from one run or one episode to the next. Kroma chooses each voice itself from the character's gender and age, by a fixed rule, and matches names whatever their capitals. Every episode in a folder starts from the series' cast (kept in `characters.json`, like the glossary), and when you change a character's voice, the next episodes use it too.
+- **Speech to text on your computer, with no key.** In **Settings → Speech to Text**, choose **On this computer**: Whisper runs on your computer, free and private, with a choice of model (**Fast · 150 MB**, **Good · 500 MB**, **Best · 1.5 GB**). The first time downloads it once. If the service you chose has no key yet, Kroma uses your computer automatically.
+- **A man's and a woman's voice, with no key.** Without a Gemini or Claude key, **Find characters** (and **Make voice-over**) tells a man's voice from a woman's by how high it is, and gives each their own Khmer voice.
+- **Do everything in one click.** **Translate → Do everything: subtitles → Khmer → voices** gets the subtitles, translates them, finds the characters and makes the voice-over. Then you check it and export.
+- **Player switches.** **Original**, **Voice** and **CC** next to the player turn the original sound, the voice-over and the subtitles on and off in the preview (the export keeps them all).
+- **Clip speed and reframing.** Select a clip on the timeline: the speed menu (0.5×–2×) speeds it up or slows it down, and its lines follow. **Reframe** zooms into part of the picture and chooses which part stays, for example the person speaking when a wide video becomes a tall one.
+- **Pixelate.** A blur box can show big squares instead of a soft blur: **Objects → Style → Pixelate**.
+- **New docs for 0.12.**
+
 ## 0.11.1 — 2026-12-01
 
 The Download Center remembers what you were doing, and helps when a link needs your browser.

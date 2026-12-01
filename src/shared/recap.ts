@@ -52,6 +52,8 @@ export interface RecapClip {
 	path: string;
 	/** Where the clip starts inside its video. */
 	in: number;
+	/** How fast it plays (missing: 1). */
+	speed?: number;
 }
 
 export interface RecapRequest {
@@ -76,7 +78,7 @@ export interface RecapWindow {
 /** The video file and time inside it for a timeline time, or null past the end. */
 export function sourceAt(clips: RecapClip[], t: number): { path: string; at: number } | null {
 	const clip = clips.find((c) => t >= c.start && t < c.end) ?? (t === clips[clips.length - 1]?.end ? clips[clips.length - 1] : undefined);
-	return clip ? { path: clip.path, at: clip.in + (t - clip.start) } : null;
+	return clip ? { path: clip.path, at: clip.in + (t - clip.start) * (clip.speed ?? 1) } : null;
 }
 
 /** Frame times: one in the middle of every `every`-second stretch. */

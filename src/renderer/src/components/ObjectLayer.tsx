@@ -2,6 +2,9 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { ASPECT_SIZE, type VideoObject } from "@shared/types";
 import { TEXT_FONT, fitTextWidth, isVisibleAt, objectsOf, updateObject } from "@/lib/objects";
 import { cn } from "@/lib/utils";
+import { useEffect, useRef } from "react";
+import { pixelSize } from "@shared/objects";
+import type { FitMode } from "@shared/types";
 import { useEditor } from "@/state/store";
 import { mediaUrl } from "./Preview";
 
@@ -59,7 +62,8 @@ export function ObjectLayer({ width, height }: { width: number; height: number }
 						onPointerDown={(e) => drag(e, o, "move")}
 						onClick={(e) => e.stopPropagation()}
 					>
-						{o.kind === "blur" && <div className="absolute inset-0" style={{ backdropFilter: `blur(${(o.blur ?? 20) * scale}px)`, WebkitBackdropFilter: `blur(${(o.blur ?? 20) * scale}px)` }} />}
+						{o.kind === "blur" && !o.pixelate && <div className="absolute inset-0" style={{ backdropFilter: `blur(${(o.blur ?? 20) * scale}px)`, WebkitBackdropFilter: `blur(${(o.blur ?? 20) * scale}px)` }} />}
+						{o.kind === "blur" && o.pixelate && <PixelateBox o={o} width={width} height={height} block={pixelSize(o.blur ?? 20, output.width) * scale} fit={project.fit} />}
 						{o.kind === "image" && o.path && <img src={mediaUrl(o.path)} alt="" draggable={false} className="absolute inset-0 size-full object-fill" style={{ opacity: o.opacity }} />}
 						{o.kind === "text" && (
 							<div
@@ -85,4 +89,44 @@ export function ObjectLayer({ width, height }: { width: number; height: number }
 			})}
 		</div>
 	);
+}
+
+/**
+ * A pixelated blur box in the preview: the video under it redrawn in big squares, every frame (the export does the
+ * same with ffmpeg, the squares the same size: pixelSize).
+ */
+function PixelateBox({ o, width, height, block, fit }: { o: VideoObject; width: number; height: number; block: number; fit: FitMode }) {
+	const ref = useRef<HTMLCanvasElement>(null);
+	useEffect(() => {
+		const canvas = ref.current;
+		const video = canvas?.closest("[data-preview-frame]")?.querySelector("video");
+		if (!canvas || !video) return;
+		const w = Math.max(1, Math.round(o.w * width));
+		const h = Math.max(1, Math.round(o.h * height));
+		const small = document.createElement("canvas");
+		small.width = Math.max(1, Math.round(w / Math.max(2, block)));
+		small.height = Math.max(1, Math.round(h / Math.max(2, block)));
+		canvas.width = w;
+		canvas.height = h;
+		const ctx = canvas.getContext("2d")!;
+		const sctx = small.getContext("2d")!;
+		let frame = 0;
+		const draw = () => {
+			frame = requestAnimationFrame(draw);
+			if (video.readyState < 2 || !video.videoWidth) return;
+			// Where the box falls on the video, as the player shows it (contained or cropped to fill).
+			const scale = fit === "fill" ? Math.max(width / video.videoWidth, height / video.videoHeight) : Math.min(width / video.videoWidth, height / video.videoHeight);
+			const ox = (width - video.videoWidth * scale) / 2;
+			const oy = (height - video.videoHeight * scale) / 2;
+			const sx = (o.x * width - ox) / scale;
+			const sy = (o.y * height - oy) / scale;
+			sctx.drawImage(video, sx, sy, w / scale, h / scale, 0, 0, small.width, small.height);
+			ctx.imageSmoothingEnabled = false;
+			ctx.clearRect(0, 0, w, h);
+			ctx.drawImage(small, 0, 0, w, h);
+		};
+		draw();
+		return () => cancelAnimationFrame(frame);
+	}, [o.x, o.y, o.w, o.h, width, height, block, fit]);
+	return <canvas ref={ref} aria-hidden className="absolute inset-0 size-full" />;
 }

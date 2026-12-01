@@ -30,7 +30,7 @@ export function recapRequest(project: Project, projectPath: string | null, optio
 		cues: project.cues.filter((c) => (c.source || c.text).trim()).map((c) => ({ start: c.start, end: c.end, source: c.source, text: c.text })),
 		clips: placeClips(project.clips).flatMap((c) => {
 			const m = media.get(c.mediaId);
-			return m ? [{ start: c.start, end: c.end, path: m.path, in: c.in }] : [];
+			return m ? [{ start: c.start, end: c.end, path: m.path, in: c.in, speed: c.speed }] : [];
 		}),
 		duration: totalDuration(project.clips),
 		notes: project.context,

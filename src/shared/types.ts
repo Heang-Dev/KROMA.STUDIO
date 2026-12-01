@@ -30,7 +30,22 @@ export interface Clip {
 	/** Start and end inside the media, in seconds. */
 	in: number;
 	out: number;
+	/** Plays faster or slower (0.5–2; missing: 1). The clip's length on the timeline is (out − in) ÷ speed. */
+	speed?: number;
+	/** Reframe: zoom into the picture (1–3) and which part to keep (x, y: −1 left/top … 1 right/bottom). */
+	frame?: ClipFrame;
 }
+
+export interface ClipFrame {
+	zoom: number;
+	x: number;
+	y: number;
+}
+
+/** How fast a clip plays. */
+export const clipSpeed = (c: { speed?: number }): number => Math.min(2, Math.max(0.5, c.speed ?? 1));
+/** A clip's length on the timeline. */
+export const clipLength = (c: { in: number; out: number; speed?: number }): number => (c.out - c.in) / clipSpeed(c);
 
 /** One subtitle line, timed on the timeline (not the source media). */
 export interface Cue {
@@ -151,6 +166,8 @@ export interface VideoObject {
 	opacity: number;
 	/** Blur strength 1–40 (blur boxes). */
 	blur?: number;
+	/** A blur box shows big squares (pixelated) instead of a soft blur. */
+	pixelate?: boolean;
 	/** Image file (images). */
 	path?: string;
 	/** Text, its colour and an optional background (text). */
@@ -271,6 +288,8 @@ export interface Settings {
 	asrBaseUrl: string;
 	asrKey: string;
 	asrModel: string;
+	/** Speech to text on this computer: the model size (Fast, Good, Best). */
+	localAsrModel: "fast" | "good" | "best";
 	/** Parallel requests for transcription and translation. */
 	concurrency: number;
 	/** Browser whose logins yt-dlp may use (chrome, safari, firefox, edge, brave), or "" for none. */
@@ -326,7 +345,8 @@ export interface Settings {
 export type Appearance = "system" | "light" | "dark";
 
 export type TranslateProvider = "gemini" | "google" | "claude";
-export type AsrProvider = "gemini" | "whisper";
+/** Gemini, a Whisper service in the cloud (Groq, OpenAI), or Whisper on this computer (no key). */
+export type AsrProvider = "gemini" | "whisper" | "local";
 
 export interface KvsStatus {
 	online: boolean;
@@ -428,7 +448,7 @@ export interface ExportRequest {
 	height: number;
 	fit: FitMode;
 	/** audioPath: a separate sound for the clip (its voice-free background), timed like the video. */
-	clips: { path: string; in: number; out: number; hasAudio: boolean; audioPath?: string }[];
+	clips: { path: string; in: number; out: number; hasAudio: boolean; audioPath?: string; speed?: number; frame?: ClipFrame }[];
 	/** Subtitle images, already drawn by the editor: PNG bytes of a band, shown from start to end. */
 	overlays: { start: number; end: number; png: Uint8Array }[];
 	/** Height and top of the subtitle band in output pixels. */
@@ -437,7 +457,7 @@ export interface ExportRequest {
 	quality: ExportQuality;
 	/** Blur boxes and images (text objects arrive as PNG images drawn by the editor), in output pixels. */
 	objects?: {
-		blurs: { x: number; y: number; w: number; h: number; blur: number; start?: number; end?: number }[];
+		blurs: { x: number; y: number; w: number; h: number; blur: number; pixelate?: boolean; start?: number; end?: number }[];
 		images: { path?: string; png?: Uint8Array; x: number; y: number; w: number; h: number; opacity: number; start?: number; end?: number }[];
 	};
 	/** Khmer voice-over lines to mix in, timed on the timeline. */
@@ -495,6 +515,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	asrBaseUrl: "https://api.groq.com/openai/v1",
 	asrKey: "",
 	asrModel: "whisper-large-v3",
+	localAsrModel: "good",
 	concurrency: 4,
 	cookiesBrowser: "",
 	exportDir: "",

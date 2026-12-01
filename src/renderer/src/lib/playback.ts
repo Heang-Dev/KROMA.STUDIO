@@ -16,9 +16,13 @@ interface Playback {
 	loop: string | null;
 	/** Plays the intro, sponsors and outro too (Style → Brand), where the export puts them. */
 	withBrand: boolean;
+	/** The preview's switches (the export isn't affected): the original sound, the voice-over, the subtitles. */
+	originalOff: boolean;
+	voiceOff: boolean;
+	subtitlesOff: boolean;
 }
 
-export const usePlayback = create<Playback>(() => ({ rate: 1, muted: false, loop: null, withBrand: false }));
+export const usePlayback = create<Playback>(() => ({ rate: 1, muted: false, loop: null, withBrand: false, originalOff: false, voiceOff: false, subtitlesOff: false }));
 
 /** The line under the playhead, or the one just before it (between lines). */
 export function currentLineId(): string | null {

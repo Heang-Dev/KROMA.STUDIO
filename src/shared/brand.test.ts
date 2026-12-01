@@ -68,3 +68,12 @@ describe("sponsor clips", () => {
 		expect(exportPlan({ ...brand, off: true }, 60, cues)).toEqual([{ from: 0, to: 60 }]);
 	});
 });
+
+describe("pixelated blur boxes", () => {
+	it("makes squares that grow with the strength and the frame", async () => {
+		const { pixelSize } = await import("./objects");
+		expect(pixelSize(20, 1920)).toBe(40);
+		expect(pixelSize(20, 1080)).toBe(23);
+		expect(pixelSize(2, 640)).toBe(4);
+	});
+});

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Captions, Languages, Mic, Settings, Zap } from "lucide-react";
+import { Sparkles, Captions, Languages, Mic, Settings, Zap } from "lucide-react";
 import { t } from "@shared/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { TARGET_LANGUAGES, languageOf } from "@shared/languages";
-import { autoKhmer, getSubtitles, setLanguage as setTargetLanguage, mainMedia, preferredSiteSubtitle, translateCues } from "@/lib/actions";
+import { autoKhmer, doEverything, getSubtitles, setLanguage as setTargetLanguage, mainMedia, preferredSiteSubtitle, translateCues } from "@/lib/actions";
 import { useEditor } from "@/state/store";
 import { GlossarySection } from "./GlossarySection";
 import { RecapSection } from "./RecapSection";
@@ -29,6 +29,10 @@ export function AIPanel() {
 	const transcribing = useBusy("asr");
 	const translating = useBusy("translate");
 	const busy = transcribing || translating;
+	// Both hooks always run (React needs the same hooks every time).
+	const voicingLines = useBusy("voice-");
+	const findingCharacters = useBusy("characters-");
+	const voicing = voicingLines || findingCharacters;
 	const media = project.clips.length ? mainMedia() : null;
 	const site = media ? preferredSiteSubtitle(media) : null;
 	const total = project.cues.length;
@@ -61,6 +65,10 @@ export function AIPanel() {
 				{/* Once there are subtitles, doing it again replaces them (after asking): no longer the main button. */}
 				<Button variant={hasLines ? "outline" : "default"} className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!media || busy} onClick={() => void autoKhmer(language)}>
 					<Zap /> {hasLines ? t("Redo {language} subtitles…", { language: targetName }) : t("Make {language} subtitles", { language: targetName })}
+				</Button>
+				{/* The whole job in one click: subtitles, translation, characters and voices. */}
+				<Button variant="secondary" className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!media || busy || voicing} onClick={() => void doEverything(language)}>
+					<Sparkles /> {t("Do everything: subtitles → {language} → voices", { language: targetName })}
 				</Button>
 				{!media && <p className="text-xs text-muted-foreground">{t("Add a video to the timeline first.")}</p>}
 				{media && site && <p className="text-xs text-muted-foreground">{t("This video has the site's own subtitles, so speech-to-text is skipped.")}</p>}
@@ -102,7 +110,7 @@ export function AIPanel() {
 						</Button>
 					)}
 					<Button variant="outline" size="sm" className="h-auto min-h-control whitespace-normal py-1.5 leading-snug" disabled={!media || busy} onClick={() => media && void getSubtitles(media, { kind: "cloud", language })}>
-						<Mic /> {t("Speech to text (cloud)")}
+						<Mic /> {t("Speech to text")}
 					</Button>
 					<div className="grid grid-cols-1 gap-1.5 @[17rem]:grid-cols-2">
 						<Button variant="outline" size="sm" disabled={!total || busy} onClick={() => void translateCues(false)}>

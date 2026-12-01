@@ -1,4 +1,4 @@
-import type { Clip, Cue, SourceCue } from "@shared/types";
+import { type Clip, type Cue, type SourceCue, clipLength, clipSpeed } from "@shared/types";
 
 // Pure timeline maths. Clips play back to back on one main track (like CapCut's main track);
 // subtitle cues are timed on the timeline, so cutting video ripples the subtitles with it.
@@ -15,12 +15,17 @@ export function placeClips(clips: Clip[]): PlacedClip[] {
 	let t = 0;
 	return clips.map((clip) => {
 		const start = t;
-		t += clip.out - clip.in;
+		t += clipLength(clip);
 		return { ...clip, start, end: t };
 	});
 }
 
-export const totalDuration = (clips: Clip[]) => clips.reduce((n, c) => n + (c.out - c.in), 0);
+export const totalDuration = (clips: Clip[]) => clips.reduce((n, c) => n + clipLength(c), 0);
+
+/** The time inside a clip's video for timeline time t (a faster clip covers more of its video). */
+export const mediaTimeAt = (clip: PlacedClip, t: number): number => clip.in + (t - clip.start) * clipSpeed(clip);
+/** The timeline time where a moment of a clip's video plays. */
+export const timelineTimeAt = (clip: PlacedClip, mediaTime: number): number => clip.start + (mediaTime - clip.in) / clipSpeed(clip);
 
 /** The clip under timeline time t (the last clip at the very end). */
 export function clipAt(clips: Clip[], t: number): PlacedClip | null {
@@ -31,7 +36,7 @@ export function clipAt(clips: Clip[], t: number): PlacedClip | null {
 export function splitAt(clips: Clip[], t: number): Clip[] {
 	const target = placeClips(clips).find((c) => t > c.start + MIN_CLIP && t < c.end - MIN_CLIP);
 	if (!target) return clips;
-	const cut = target.in + (t - target.start);
+	const cut = mediaTimeAt(target, t);
 	return clips.flatMap((c) => (c.id === target.id ? [{ ...c, out: cut }, { ...c, id: uid(), in: cut }] : [c]));
 }
 
@@ -71,12 +76,13 @@ export function trimClip(clips: Clip[], cues: Cue[], id: string, edge: "in" | "o
 	let nextCues: Cue[];
 	if (edge === "in") {
 		const v = Math.min(Math.max(0, value), target.out - MIN_CLIP);
-		const delta = v - target.in; // > 0 shortens
+		// The change in the video's own seconds, as timeline seconds (a faster clip moves less on the timeline).
+		const delta = (v - target.in) / clipSpeed(target); // > 0 shortens
 		next = { ...target, in: v };
 		nextCues = delta > 0 ? rippleRemove(cues, target.start, target.start + delta) : rippleInsert(cues, target.start, -delta);
 	} else {
 		const v = Math.max(Math.min(mediaDuration, value), target.in + MIN_CLIP);
-		const delta = target.out - v; // > 0 shortens
+		const delta = (target.out - v) / clipSpeed(target); // > 0 shortens
 		next = { ...target, out: v };
 		nextCues = delta > 0 ? rippleRemove(cues, target.end - delta, target.end) : rippleInsert(cues, target.end, -delta);
 	}
@@ -112,7 +118,7 @@ export function placeSourceCues(source: SourceCue[], mediaId: string, clips: Cli
 			const a = Math.max(cue.start, clip.in);
 			const b = Math.min(cue.end, clip.out);
 			if (b - a < 0.2) continue;
-			out.push({ id: uid(), start: clip.start + (a - clip.in), end: clip.start + (b - clip.in), source: cue.text, text: "" });
+			out.push({ id: uid(), start: timelineTimeAt(clip, a), end: timelineTimeAt(clip, b), source: cue.text, text: "" });
 		}
 	}
 	return out.sort((x, y) => x.start - y.start);
@@ -182,4 +188,23 @@ export function rulerLabel(t: number, step: number, hours: boolean): string {
 	const sec = Math.floor(s % 60);
 	const base = `${hours ? `${h}:${String(m).padStart(2, "0")}` : String(m + h * 60).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 	return step < 1 ? `${base}.${Math.round((s % 1) * 10) % 10}` : base;
+}
+
+/**
+ * Changes a clip's speed. Its subtitles stretch or shrink with it (each line keeps its place in what's said) and
+ * everything after it moves by how much the clip got longer or shorter.
+ */
+export function setClipSpeed(clips: Clip[], cues: Cue[], id: string, speed: number): { clips: Clip[]; cues: Cue[] } {
+	const placed = placeClips(clips).find((c) => c.id === id);
+	if (!placed) return { clips, cues };
+	const next = Math.min(2, Math.max(0.5, speed));
+	const ratio = clipSpeed(placed) / next; // > 1: slower, longer
+	const newEnd = placed.start + (placed.end - placed.start) * ratio;
+	const shift = newEnd - placed.end;
+	const moved = cues.map((c) => {
+		if (c.start >= placed.end - 1e-6) return { ...c, start: c.start + shift, end: c.end + shift };
+		if (c.start >= placed.start) return { ...c, start: placed.start + (c.start - placed.start) * ratio, end: placed.start + (Math.min(c.end, placed.end) - placed.start) * ratio + Math.max(0, c.end - placed.end) };
+		return c;
+	});
+	return { clips: clips.map((c) => (c.id === id ? { ...c, speed: next === 1 ? undefined : next } : c)), cues: moved };
 }

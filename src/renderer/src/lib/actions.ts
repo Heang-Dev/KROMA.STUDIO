@@ -1,4 +1,6 @@
 import { extractShareTitle } from "@shared/links";
+import { nameKey, pickVoice, startingCast } from "@shared/castVoices";
+import { speakersByGender } from "@shared/pitch";
 import { brandForExport } from "./brand";
 import { toSrt } from "@shared/srt";
 import { languageOf, languageOfVoice } from "@shared/languages";
@@ -10,7 +12,7 @@ import { notify } from "./notify";
 import { objectsForExport } from "./objects";
 import { captionWords, ensureFonts, renderBandPng, subtitleBand } from "./subtitleRender";
 import { motionFrames, wordShares } from "@shared/captionMotion";
-import { placeClips, placeSourceCues, totalDuration, uid } from "./timeline";
+import { mediaTimeAt, placeClips, placeSourceCues, timelineTimeAt, totalDuration, uid } from "./timeline";
 import { useGlossary } from "@/state/glossary";
 import { t } from "@shared/i18n";
 import { emotionStyle } from "@shared/voicefit";
@@ -307,7 +309,7 @@ export function missedSpeechGaps(): { media: MediaItem; gaps: Span[] } | null {
 	const lines: Span[] = [];
 	for (const cue of project.cues)
 		for (const clip of placed)
-			if (cue.start >= clip.start && cue.start < clip.end) lines.push({ start: cue.start - clip.start + clip.in, end: cue.end - clip.start + clip.in });
+			if (cue.start >= clip.start && cue.start < clip.end) lines.push({ start: mediaTimeAt(clip, cue.start), end: mediaTimeAt(clip, cue.end) });
 	// Only the parts of the video that are on the timeline.
 	const gaps = findGaps(lines, media.duration).flatMap((g) =>
 		placed.map((clip) => ({ start: Math.max(g.start, clip.in), end: Math.min(g.end, clip.out) })).filter((p) => p.end - p.start >= MIN_GAP),
@@ -359,7 +361,7 @@ async function addMissedLines(media: MediaItem, gaps: Span[]): Promise<number | 
  */
 async function fillSiteGaps(media: MediaItem): Promise<void> {
 	const view = await window.kroma.getSettings().catch(() => null);
-	if (!view || !(view.asrProvider === "gemini" ? view.hasGeminiKey : view.hasAsrKey)) return;
+	if (!view || !(view.asrProvider === "local" || (view.asrProvider === "gemini" ? view.hasGeminiKey : view.hasAsrKey))) return;
 	const found = missedSpeechGaps();
 	if (!found || found.media.id !== media.id || !found.gaps.length) return;
 	const missing = found.gaps.reduce((n, g) => n + g.end - g.start, 0);
@@ -403,7 +405,7 @@ export async function fixLongTimings(): Promise<boolean> {
 	});
 	if (!heard) return false;
 	// What was heard, back in timeline time.
-	const onTimeline = heard.flatMap((h) => placed.filter((c) => h.start >= c.in && h.start < c.out).map((c) => ({ start: h.start - c.in + c.start, end: h.end - c.in + c.start })));
+	const onTimeline = heard.flatMap((h) => placed.filter((c) => h.start >= c.in && h.start < c.out).map((c) => ({ start: timelineTimeAt(c, h.start), end: timelineTimeAt(c, h.end) })));
 	const ids = new Set(long.map((c) => c.id));
 	let fixed = 0;
 	state().update((p) => ({
@@ -418,6 +420,31 @@ export async function fixLongTimings(): Promise<boolean> {
 	}));
 	state().showToast(fixed === 1 ? t("Fitted 1 line to its speech.") : t("Fitted {n} lines to their speech.", { n: fixed }));
 	return true;
+}
+
+/**
+ * "Do everything" for the open video, from wherever it is: the subtitles when there are none, the translation of any
+ * line without one, then the voice-over (which finds the characters first, so each gets a voice). Stops at the
+ * first step that fails, and says what's done. Exporting stays yours, after a look.
+ */
+export async function doEverything(spokenLanguage: string): Promise<void> {
+	if (editorLocked()) return;
+	const media = mainMedia();
+	if (!media) {
+		state().showToast(t("Add a video first."), "error");
+		return;
+	}
+	const p = () => state().project;
+	if (!p().cues.length) {
+		const site = preferredSiteSubtitle(media);
+		if (!(await getSubtitles(media, site ? { kind: "site", path: site } : { kind: "cloud", language: spokenLanguage }))) return;
+	}
+	if (p().cues.some((c) => c.source.trim() && !c.text.trim())) {
+		if (!(await translateCues(true))) return;
+	}
+	if (!voiceSettings(p()).enabled) setVoice({ enabled: true });
+	if (linesNeedingVoice(p()).length && !(await makeVoiceOver())) return;
+	notify({ kind: "voices", tone: "success", title: t("Everything's ready"), detail: t("Subtitles, translation and voices are done. Have a look, then export."), action: { label: t("Export"), run: () => useEditor.getState().setPanel("post") } });
 }
 
 /** One click: site subtitles if any, otherwise cloud speech-to-text, then translation (with the chosen translator). */
@@ -474,7 +501,7 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 		const clips = project.clips.map((c) => {
 			const m = mediaById.get(c.mediaId)!;
 			// With "Remove the original voices", the clip's sound is its voice-free background.
-			return { path: m.path, in: c.in, out: c.out, hasAudio: m.hasAudio, audioPath: replacing ? voiceNow.backgrounds?.[m.id] : undefined };
+			return { path: m.path, in: c.in, out: c.out, hasAudio: m.hasAudio, audioPath: replacing ? voiceNow.backgrounds?.[m.id] : undefined, ...(c.speed && c.speed !== 1 ? { speed: c.speed } : {}), ...(c.frame ? { frame: c.frame } : {}) };
 		});
 		const voice = voiceSettings(project);
 		const voiceLines = voice.enabled ? voiceCues(project) : [];
@@ -840,12 +867,18 @@ export async function findCharacters(): Promise<boolean> {
 		state().showToast(t("Make the subtitles first."), "error");
 		return false;
 	}
+	// No AI key: a man's and a woman's voice, told apart by their pitch (no key needed).
+	const keys = await window.kroma.getSettings().catch(() => null);
+	if (keys && !keys.hasGeminiKey && !keys.hasAnthropicKey) return findCharactersByPitch();
 	// Prefer the voice family already in use: designed voices when the default is one, instant ones otherwise.
 	const all = castableVoices(project.language);
 	const kvs = isKvsVoice(voiceSettings(project).voice) && all.some((v) => isKvsVoice(v.id));
 	const voices = all.filter((v) => isKvsVoice(v.id) === kvs);
-	// The characters already in the project: their names are reused, so running it again doesn't rename everyone.
-	const existing = (voiceSettings(project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice }));
+	// The characters already in the project, then the series' (the other episodes in its folder): their names and
+	// voices are reused, so running it again, or on the next episode, doesn't rename or re-voice anyone.
+	const own = (voiceSettings(project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice }));
+	const series = await window.kroma.seriesCast?.(state().projectPath).catch(() => []) ?? [];
+	const existing = startingCast(own, series);
 	// Lines whose speaker you chose by hand are told to it as known (and kept as they are).
 	const fixed = Object.fromEntries(project.cues.filter((c) => c.speakerByHand && c.speaker).map((c) => [c.id, c.speaker!]));
 	// With Gemini, it listens to the voices (much better at telling speakers apart); otherwise it reads the words.
@@ -873,6 +906,8 @@ export async function findCharacters(): Promise<boolean> {
 			voice: { ...current, cast: [...cast, ...keptCast] },
 		};
 	});
+	// The series remembers them for its next episodes.
+	void window.kroma.saveSeriesCast?.(state().projectPath, (voiceSettings(state().project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice })));
 	notify({ kind: "voices", tone: "success", title: result.characters.length === 1 ? t("Found 1 character") : t("Found {n} characters", { n: result.characters.length }), detail: t("Each has a voice. Change any voice in the list, or who says a line in the subtitles.") });
 	return true;
 }
@@ -885,13 +920,52 @@ async function findCharactersFirst(): Promise<void> {
 	const { project } = state();
 	const voice = voiceSettings(project);
 	if (voice.findCharactersFirst === false || voice.cast?.length || !project.cues.some((c) => c.text.trim())) return;
-	const settings = await window.kroma.getSettings().catch(() => null);
-	if (!settings?.hasGeminiKey && !settings?.hasAnthropicKey) {
-		state().showToast(t("One voice for every line"), "info", t("Finding the characters needs a Gemini or Claude key (Settings → Translation)."));
-		return;
-	}
-	// If it fails, the voice-over still goes ahead with one voice.
+	// Without an AI key it tells a man's voice from a woman's by pitch. If it fails, one voice reads every line.
 	await findCharacters();
+}
+
+/**
+ * Characters without an AI key: each line's voice is heard as a man's or a woman's by its pitch, and they get a man's
+ * and a woman's voice (the series' when it has a "Man" and a "Woman"). Not names, but a dub with two voices.
+ */
+async function findCharactersByPitch(): Promise<boolean> {
+	const { project } = state();
+	const media = mainMedia();
+	if (!media) return false;
+	const timed = timedLines(project, media);
+	if (!timed.length) return false;
+	const genders = await runTask(`characters-${Date.now()}`, "Find characters", (id) => window.kroma.lineGenders(id, media.path, timed.map(({ id, start, end }) => ({ id, start, end }))), { kind: "voices", done: false, failed: t("Couldn't find the characters") });
+	if (!genders) return false;
+	const names = { man: t("Man"), woman: t("Woman") };
+	const speakers = speakersByGender(timed.map((l) => l.id), genders, names);
+	const used = new Set(Object.values(speakers));
+	if (!used.size) {
+		state().showToast(t("Couldn't tell the voices apart"), "error", t("Add a free Gemini key (Settings → Translation) to find the characters by listening."));
+		return false;
+	}
+	// The voice family already in use: designed voices when the default is one, instant ones otherwise.
+	const all = castableVoices(project.language);
+	const kvs = isKvsVoice(voiceSettings(project).voice) && all.some((v) => isKvsVoice(v.id));
+	const voices = all.filter((v) => isKvsVoice(v.id) === kvs);
+	const series = (await window.kroma.seriesCast?.(state().projectPath).catch(() => [])) ?? [];
+	const known = startingCast((voiceSettings(project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice })), series);
+	const taken = new Set<string>();
+	const cast = [names.man, names.woman]
+		.filter((n) => used.has(n))
+		.map((name) => {
+			const description = name === names.man ? "adult man" : "adult woman";
+			const voice = known.find((c) => nameKey(c.name) === nameKey(name))?.voice ?? pickVoice({ name, description }, voices, taken);
+			taken.add(voice);
+			return { name, description, voice };
+		});
+	updateVoicing((p) => ({
+		...p,
+		cues: p.cues.map((c) => (c.speakerByHand && c.speaker ? c : { ...c, speaker: speakers[c.id] ?? c.speaker })),
+		voice: { ...voiceSettings(p), cast },
+	}));
+	void window.kroma.saveSeriesCast?.(state().projectPath, cast);
+	notify({ kind: "voices", tone: "success", title: t("Found a man's and a woman's voice"), detail: t("Told apart by how high the voices are. A free Gemini key finds each character by name.") });
+	return true;
 }
 
 /** The lines in the main video's own time (for listening to them), with their text. */
@@ -902,13 +976,16 @@ function timedLines(project: Project, media: MediaItem): { id: string; text: str
 		const text = (cue.source || cue.text).trim();
 		const clip = placed.find((c) => cue.start >= c.start && cue.start < c.end);
 		if (!text || !clip) continue;
-		out.push({ id: cue.id, text, start: cue.start - clip.start + clip.in, end: Math.min(clip.out, cue.end - clip.start + clip.in) });
+		out.push({ id: cue.id, text, start: mediaTimeAt(clip, cue.start), end: Math.min(clip.out, mediaTimeAt(clip, cue.end)) });
 	}
 	return out;
 }
 
 export function setCharacterVoice(name: string, voice: string): void {
 	setVoice({ cast: (voiceSettings(state().project).cast ?? []).map((c) => (c.name === name ? { ...c, voice } : c)) });
+	// The series' other episodes give this character the same voice from now on.
+	const character = voiceSettings(state().project).cast?.find((c) => c.name === name);
+	if (character) void window.kroma.saveSeriesCast?.(state().projectPath, [{ name, description: character.description ?? "", voice }]);
 }
 
 export function renameCharacter(from: string, to: string): void {
