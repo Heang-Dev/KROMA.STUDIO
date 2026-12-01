@@ -4,6 +4,24 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.11.0 — 2026-12-01
+
+Preview your video with its intro, sponsors and outro, and a voice for every character in one click.
+
+- **Preview with your brand.** A new button in the player plays the video as it will be exported: your intro first, the video stopping for a sponsor in the middle, and your outro at the end, with their trims, volume and fades. **Skip** jumps past a part. It shows when the video has an intro, sponsor or outro (**Style → Brand**).
+- **Make voice-over finds the characters first.** With no characters yet, **Make voice-over** first finds who says each line, gives each character their own voice, then makes the voice-over. Turn off **Find the characters first** (under the button) for one voice reading every line. It needs a Gemini or Claude key, and it never redoes characters you already have.
+- **Moving your library is safer.** When the new place already has a Kroma library (another computer's, or one you used before), Kroma keeps the newer copy of each file instead of an older one, and Kroma restarts right after the move so nothing is saved to the old place. Channel presets keep their intro videos and logos after a move.
+- **Fixes.**
+  - Saving says when it fails (for example while Google Drive isn't running) instead of doing nothing.
+  - **Your downloads** no longer lists half-finished downloads, and each video keeps its own title.
+  - **Translate the title again** really translates again.
+  - The **Undo** after **Remove from project** brings that video back.
+  - Changing **Volume** no longer restarts a Brand preview.
+  - Exporting says which Brand video was moved or deleted.
+  - Files imported into the Download Center are kept in a cloud library too.
+- **Export marks.** Kroma now recognises a finished export by its files' names, so a project opened on another computer still counts as exported. After this update, projects show as not exported once, and posting makes a new export the first time.
+- **New docs for 0.11.**
+
 ## 0.10.0 — 2026-12-01
 
 Your brand on every video: an intro, an outro and your sponsors, plus easier access to everything you've downloaded.
