@@ -132,7 +132,8 @@ Kroma posts to YouTube, Facebook and TikTok through Upload-Post (upload-post.com
 | **Account** | Your Upload-Post email and plan. **Check** tests the key again. |
 | **Profile** | Only shown if you have more than one Upload-Post profile. Each profile has its own accounts. |
 | **YouTube**, **Facebook**, **TikTok** | Which account is connected, **Not connected**, or "sign-in expired: press Connect". |
-| **Facebook Page** | The Page videos are posted to. Facebook doesn't let apps post to personal profiles. Shows **No Pages found** if there are none. |
+| **Facebook Page** | The Page videos are posted to. Facebook doesn't let apps post to personal profiles. Shows **Choose a Page** until you pick one, or **No Pages found** if there are none. |
+| **YouTube long videos are on** | Turn on once your channel can post videos over 15 minutes (verified at youtube.com/verify). Until then, Kroma asks before posting a long video, and Batch stops one with the reason. See [Long YouTube videos](posting#long-youtube-videos). |
 | **Connect accounts** → **Connect** | Opens a secure Upload-Post page in your browser. Sign in to each platform and allow access, then come back: the list updates by itself. |
 
 TikTok needs Upload-Post's Basic plan. YouTube and Facebook work on the free plan (10 posts a month).

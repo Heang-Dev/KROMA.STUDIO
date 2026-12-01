@@ -906,6 +906,33 @@ export interface PublishOptions extends PostChoice {
 	quality: ExportQuality;
 }
 
+/** YouTube removes videos longer than this from channels without long videos turned on. */
+export const YOUTUBE_SHORT_LIMIT = 15 * 60;
+
+/**
+ * A video over 15 minutes is removed from YouTube after upload unless the channel has long videos turned on, and
+ * nothing tells you why. Asks once (a yes is remembered in Settings → Posting); in Batch, where nobody can answer,
+ * the item stops with the reason.
+ */
+async function youtubeLengthOk(options: PublishOptions, longVideosOn: boolean): Promise<boolean> {
+	if (!options.platforms.includes("youtube") || longVideosOn) return true;
+	const seconds = totalDuration(state().project.clips);
+	if (seconds <= YOUTUBE_SHORT_LIMIT) return true;
+	const minutes = Math.ceil(seconds / 60);
+	const why = t("This video is {minutes} minutes long. YouTube removes videos over 15 minutes unless the channel has long videos turned on (verify it at youtube.com/verify).", { minutes });
+	if (batchMode.on) {
+		noteBatchError(why);
+		state().showToast(t("Not posted to YouTube"), "error", why);
+		return false;
+	}
+	if (!window.confirm(`${why}\n\n${t("Are long videos turned on for your channel? OK posts it and stops asking. Cancel opens YouTube's verification page.")}`)) {
+		void window.kroma.openExternal("https://www.youtube.com/verify");
+		return false;
+	}
+	await window.kroma.saveSettings({ youtubeLongVideos: true });
+	return true;
+}
+
 /**
  * One click: writes the posts if needed, exports each format the chosen platforms need (or reuses an export when
  * nothing changed), uploads each platform its own file through Upload-Post, and records where it went. Returns the
@@ -922,6 +949,7 @@ export async function publishVideo(options: PublishOptions): Promise<PublishResu
 		state().showToast(t("Choose where to post."), "error");
 		return null;
 	}
+	if (!(await youtubeLengthOk(options, settings.youtubeLongVideos))) return null;
 	if (!state().project.posts?.length && !(await writePosts())) return null;
 
 	let pageId = settings.facebookPageId;

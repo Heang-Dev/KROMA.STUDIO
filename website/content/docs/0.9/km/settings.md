@@ -132,7 +132,8 @@ Kroma បង្ហោះទៅ YouTube, Facebook និង TikTok តាមរ�
 | **Account** | អ៊ីមែល និងគម្រោង (plan) Upload-Post របស់អ្នក។ **Check** សាកល្បង key ម្តងទៀត។ |
 | **Profile** | បង្ហាញតែពេលអ្នកមាន profile Upload-Post លើសពីមួយ។ profile នីមួយៗមានគណនីផ្ទាល់ខ្លួន។ |
 | **YouTube**, **Facebook**, **TikTok** | គណនីណាដែលបានភ្ជាប់ **Not connected** ឬ "sign-in expired: press Connect"។ |
-| **Facebook Page** | Page ដែលវីដេអូត្រូវបានបង្ហោះទៅ។ Facebook មិនអនុញ្ញាតឱ្យកម្មវិធីបង្ហោះទៅ profile ផ្ទាល់ខ្លួនទេ។ បង្ហាញ **No Pages found** បើគ្មាន។ |
+| **Facebook Page** | Page ដែលវីដេអូត្រូវបានបង្ហោះទៅ។ Facebook មិនអនុញ្ញាតឱ្យកម្មវិធីបង្ហោះទៅ profile ផ្ទាល់ខ្លួនទេ។ បង្ហាញ **Choose a Page** រហូតដល់អ្នកជ្រើសមួយ ឬ **No Pages found** បើគ្មាន។ |
+| **YouTube long videos are on** | បើកវា នៅពេលឆានែលរបស់អ្នកអាចបង្ហោះវីដេអូវែងជាង ១៥ នាទី (បានផ្ទៀងផ្ទាត់នៅ youtube.com/verify)។ រហូតដល់ពេលនោះ Kroma សួរមុនបង្ហោះវីដេអូវែង ហើយ Batch បញ្ឈប់វា ជាមួយមូលហេតុ។ មើល [វីដេអូ YouTube វែង](posting#វីដេអូ-youtube-វែង)។ |
 | **Connect accounts** → **Connect** | បើកទំព័រ Upload-Post ដែលមានសុវត្ថិភាពក្នុងកម្មវិធីរុករករបស់អ្នក។ ចូលគណនីនៃវេទិកានីមួយៗ ហើយអនុញ្ញាត រួចត្រឡប់មកវិញ៖ បញ្ជីធ្វើបច្ចុប្បន្នភាពដោយខ្លួនឯង។ |
 
 TikTok ត្រូវការគម្រោង Basic របស់ Upload-Post។ YouTube និង Facebook ប្រើបានលើគម្រោងឥតគិតថ្លៃ (១០ ការបង្ហោះក្នុងមួយខែ)។

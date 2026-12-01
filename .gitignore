@@ -10,3 +10,6 @@ scripts/.*.mjs
 
 # tools bundled into Windows and Linux builds (scripts/fetch-tools.mjs)
 vendor/
+
+# Claude Code worktrees (local only)
+.claude/worktrees/

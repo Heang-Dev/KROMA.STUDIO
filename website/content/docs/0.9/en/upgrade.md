@@ -26,6 +26,7 @@ What's new in 0.9:
 | The same projects on every computer that syncs the library, Mac or Windows | Your cloud's app | [Opening your work on another computer](projects-and-files#opening-your-work-on-another-computer) |
 | A new install with Google Drive for desktop keeps its work in `My Drive/Kroma Studio` from the start | First start | [Google Drive is the default](projects-and-files#google-drive-is-the-default) |
 | A warning when the cloud folder is missing, with this computer's library used meanwhile | **Settings → Folders** | [My projects are missing](troubleshooting#my-projects-are-missing) |
+| From 0.8.1: every Facebook Page listed again (**Choose a Page**); no more "Not posted" while a platform is still processing; a question before posting a YouTube video over 15 minutes (**YouTube long videos are on**) | **Settings → Posting**; **Post** | [Long YouTube videos](posting#long-youtube-videos) |
 
 ## From 0.7 to 0.8: nothing to do
 

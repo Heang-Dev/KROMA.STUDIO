@@ -58,7 +58,7 @@ Upload-Post keeps your accounts in a **profile**. If you don't have one yet, Kro
 
 Facebook only lets apps post to **Pages**, not personal profiles. After you connect Facebook, pick your Page in the **Facebook Page** menu. If it says **No Pages found**, make a Page on Facebook first.
 
-If you have exactly one Page, Kroma uses it automatically.
+If you have exactly one Page, Kroma uses it automatically. With more than one, the menu lists them all and says **Choose a Page** until you pick the one to post to.
 
 ## Post a video
 
@@ -128,6 +128,15 @@ Platforms can take a while to process a video. Kroma keeps checking for up to 30
 When it finishes, a message says "Posted to YouTube, Facebook", or "Not posted to TikTok" with the reason. If you sent TikTok to drafts, it reminds you to open the TikTok app and post it from your drafts.
 
 Each post is sent with its own unique key, so if the same upload request reaches Upload-Post twice, it's posted only once.
+
+### Long YouTube videos
+
+YouTube removes videos over 15 minutes from channels that haven't turned on long videos, without telling you. So before posting a longer video to YouTube, Kroma says how long it is and asks whether your channel has long videos on:
+
+- **OK** posts it, and Kroma stops asking.
+- **Cancel** doesn't post, and opens YouTube's verification page (youtube.com/verify).
+
+Once your channel is verified (YouTube Studio → **Settings → Channel → Feature eligibility**), turn on **YouTube long videos are on** in **Settings → Posting** and Kroma won't ask again. In **Batch**, a long video isn't posted until that's on: it stops with the reason instead.
 
 ### What goes where
 
