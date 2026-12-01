@@ -201,7 +201,7 @@ export function Preview() {
 				{placed.length === 0 ? (
 					<EmptyState />
 				) : (
-					<div className="relative overflow-hidden bg-black ring-1 ring-border" style={{ width: box.width, height: box.height }} onClick={togglePlay}>
+					<div data-preview-frame className="relative overflow-hidden bg-black ring-1 ring-border" style={{ width: box.width, height: box.height }} onClick={togglePlay}>
 						{project.fit === "blur" && (
 							<canvas ref={bgRef} width={64} height={Math.round((64 * output.height) / output.width)} className="absolute inset-0 size-full scale-110 blur-xl brightness-75" />
 						)}
@@ -227,6 +227,7 @@ export function Preview() {
 
 function SubtitleCanvas({ width, height }: { width: number; height: number }) {
 	const ref = useRef<HTMLCanvasElement>(null);
+	const subtitlesOff = usePlayback((s) => s.subtitlesOff);
 	const time = useEditor((s) => s.time);
 	const project = useEditor((s) => s.project);
 	const style = project.style;
@@ -259,11 +260,11 @@ function SubtitleCanvas({ width, height }: { width: number; height: number }) {
 		canvas.height = Math.round(height * dpr);
 		const ctx = canvas.getContext("2d")!;
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		if (!cue) return;
+		if (!cue || subtitlesOff) return;
 		ctx.scale(canvas.width / output.width, canvas.height / output.height);
 		drawCue(ctx, cue, style, output, motion);
 		// motion is read through motionKey (it changes only when what's drawn changes).
-	}, [cue, style, output, width, height, fontsReady, motionKey]);
+	}, [cue, style, output, width, height, fontsReady, motionKey, subtitlesOff]);
 
 	return <canvas ref={ref} className="pointer-events-none absolute inset-0 size-full" />;
 }
@@ -287,19 +288,19 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 	// With "Remove the original voices", the video is muted and its voice-free background plays in step with it.
 	const replacing = voice.enabled && Boolean(voice.removeVoices);
 	const background = useRef<HTMLAudioElement | null>(null);
-	const { rate, muted } = usePlayback();
+	const { rate, muted, originalOff, voiceOff } = usePlayback();
 	useEffect(() => {
 		const video = videoRef.current;
 		if (!video) return;
-		video.muted = replacing || muted;
+		video.muted = replacing || muted || originalOff;
 		if (!replacing) video.volume = enabled ? voice.originalVolume : 1;
 		video.playbackRate = rate;
 		if (background.current) {
-			background.current.muted = muted;
+			background.current.muted = muted || originalOff;
 			background.current.playbackRate = rate;
 		}
 		if (audio.current) {
-			audio.current.muted = muted;
+			audio.current.muted = muted || voiceOff;
 			audio.current.playbackRate = (plan[activeIndex]?.tempo ?? 1) * rate;
 		}
 	});
@@ -321,7 +322,7 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 				el.src = url;
 			}
 			el.volume = Math.min(1, voiceSettings(useEditor.getState().project).backgroundVolume ?? 1);
-			el.muted = usePlayback.getState().muted;
+			el.muted = usePlayback.getState().muted || usePlayback.getState().originalOff;
 			el.playbackRate = usePlayback.getState().rate;
 			if (Math.abs(el.currentTime - video.currentTime) > 0.25) el.currentTime = video.currentTime;
 			if (video.paused) el.pause();
@@ -409,7 +410,8 @@ function Transport({ total, playing, onToggle }: { total: number; playing: boole
 	const time = useEditor((s) => s.time);
 	const seek = useEditor((s) => s.seek);
 	const hasLines = useEditor((s) => s.project.cues.length > 0);
-	const { rate, muted, loop, withBrand } = usePlayback();
+	const { rate, muted, loop, withBrand, originalOff, voiceOff, subtitlesOff } = usePlayback();
+	const hasVoice = useEditor((s) => Boolean(s.project.voice?.enabled && Object.keys(s.project.voice.lines ?? {}).length));
 	const none = !total;
 	const hasBrand = useEditor((s) => {
 		const b = brandParts(s.project.brand);
@@ -445,6 +447,12 @@ function Transport({ total, playing, onToggle }: { total: number; playing: boole
 			{/* Right: the line, speed and sound. */}
 			<div className="flex items-center gap-0.5">
 				<span className="mr-1 font-mono text-xs tabular-nums text-muted-foreground">{formatTime(total, true)}</span>
+				{/* What the preview plays: the original sound, the voice-over, the subtitles (the export keeps them all). */}
+				<div className="mr-1 flex items-center rounded-md border p-0.5" role="group" aria-label={t("What the preview plays")}>
+					<Chip on={!originalOff} label={t("Original")} tip={t("The video's own sound (preview only)")} onClick={() => usePlayback.setState({ originalOff: !originalOff })} disabled={none} />
+					{hasVoice && <Chip on={!voiceOff} label={t("Voice")} tip={t("The Khmer voice-over (preview only)")} onClick={() => usePlayback.setState({ voiceOff: !voiceOff })} disabled={none} />}
+					<Chip on={!subtitlesOff} label="CC" tip={t("Subtitles (preview only)")} onClick={() => usePlayback.setState({ subtitlesOff: !subtitlesOff })} disabled={none} />
+				</div>
 				{hasBrand && (
 					<IconButton
 						label={withBrand ? t("Preview without the intro, sponsors and outro") : t("Preview with the intro, sponsors and outro (as exported)")}
@@ -502,5 +510,25 @@ function EmptyState() {
 				{after}
 			</p>
 		</div>
+	);
+}
+
+/** One of the preview's on/off switches (Original, Voice, CC). */
+function Chip({ on, label, tip, onClick, disabled }: { on: boolean; label: string; tip: string; onClick: () => void; disabled?: boolean }) {
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<button
+					type="button"
+					aria-pressed={on}
+					disabled={disabled}
+					onClick={onClick}
+					className={`h-6 rounded-sm px-1.5 text-[11px] transition-colors disabled:opacity-50 ${on ? "bg-accent text-foreground" : "text-muted-foreground line-through decoration-muted-foreground/60 hover:text-foreground"}`}
+				>
+					{label}
+				</button>
+			</TooltipTrigger>
+			<TooltipContent>{tip}</TooltipContent>
+		</Tooltip>
 	);
 }

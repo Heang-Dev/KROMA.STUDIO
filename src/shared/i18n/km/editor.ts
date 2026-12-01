@@ -578,6 +578,16 @@ const km: Record<string, string> = {
 	"Remove this video from the project? Its {n} clips on the timeline go too. The file isn't deleted.": "ដកវីដេអូនេះចេញពីគម្រោងឬ? ឃ្លីប {n} របស់វានៅលើបន្ទាត់ពេលវេលាក៏ត្រូវដកចេញដែរ។ ឯកសារមិនត្រូវបានលុបទេ។",
 	"Removed from the project": "បានដកចេញពីគម្រោង",
 	"Couldn't add that video": "មិនអាចបន្ថែមវីដេអូនោះបានទេ",
+	// ── 0.12: player switches, Do everything, pixelate ──
+	"Do everything: subtitles → {language} → voices": "ធ្វើទាំងអស់៖ អក្សររត់ → {language} → សំឡេង",
+	"Pixelate": "ការ៉េ",
+	"Square size": "ទំហំការ៉េ",
+	"What the preview plays": "អ្វីដែលការមើលជាមុនចាក់",
+	"The video's own sound (preview only)": "សំឡេងដើមរបស់វីដេអូ (តែការមើលជាមុន)",
+	"The Khmer voice-over (preview only)": "សំឡេងខ្មែរ (តែការមើលជាមុន)",
+	"Subtitles (preview only)": "អក្សររត់ (តែការមើលជាមុន)",
+	"Everything's ready": "អ្វីៗរួចរាល់ហើយ",
+	"Subtitles, translation and voices are done. Have a look, then export.": "អក្សររត់ ការបកប្រែ និងសំឡេង បានធ្វើរួច។ ពិនិត្យមើល រួចនាំចេញ។",
 };
 
 export default km;

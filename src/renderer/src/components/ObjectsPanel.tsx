@@ -7,7 +7,7 @@ import { addBlurBox, addImage, addText, coverOriginalSubtitles, fitTextWidth, ob
 import { formatTime } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/state/store";
-import { Card, Row, Section, SliderField, SwitchRow } from "./common";
+import { Card, Row, Section, Segmented, SliderField, SwitchRow } from "./common";
 import { t } from "@shared/i18n";
 
 const ICONS = { blur: Droplets, image: ImagePlus, text: Type };
@@ -121,8 +121,11 @@ function ObjectSettings({ o }: { o: VideoObject }) {
 						<SwitchRow label={t("Bold")} checked={Boolean(o.bold)} onChange={(v) => updateObject(o.id, fitTextWidth({ ...o, bold: v }, project))} />
 					</>
 				)}
+				{o.kind === "blur" && (
+					<Segmented label={t("Style")} equalWidth value={o.pixelate ? "pixelate" : "blur"} options={[{ value: "blur", label: t("Blur") }, { value: "pixelate", label: t("Pixelate") }]} onChange={(v) => updateObject(o.id, { pixelate: v === "pixelate" ? true : undefined })} />
+				)}
 				{o.kind === "blur" ? (
-					<SliderField label={t("Blur")} value={o.blur ?? 20} min={2} max={40} step={1} format={(v) => String(v)} onStart={begin} onChange={(v) => updateObject(o.id, { blur: v }, false)} />
+					<SliderField label={o.pixelate ? t("Square size") : t("Blur")} value={o.blur ?? 20} min={2} max={40} step={1} format={(v) => String(v)} onStart={begin} onChange={(v) => updateObject(o.id, { blur: v }, false)} />
 				) : (
 					<SliderField label={t("Opacity")} value={o.opacity} min={0.1} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onStart={begin} onChange={(v) => updateObject(o.id, { opacity: v }, false)} />
 				)}

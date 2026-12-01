@@ -1,4 +1,5 @@
 import { extractShareTitle } from "@shared/links";
+import { startingCast } from "@shared/castVoices";
 import { brandForExport } from "./brand";
 import { toSrt } from "@shared/srt";
 import { languageOf, languageOfVoice } from "@shared/languages";
@@ -418,6 +419,31 @@ export async function fixLongTimings(): Promise<boolean> {
 	}));
 	state().showToast(fixed === 1 ? t("Fitted 1 line to its speech.") : t("Fitted {n} lines to their speech.", { n: fixed }));
 	return true;
+}
+
+/**
+ * "Do everything" for the open video, from wherever it is: the subtitles when there are none, the translation of any
+ * line without one, then the voice-over (which finds the characters first, so each gets a voice). Stops at the
+ * first step that fails, and says what's done. Exporting stays yours, after a look.
+ */
+export async function doEverything(spokenLanguage: string): Promise<void> {
+	if (editorLocked()) return;
+	const media = mainMedia();
+	if (!media) {
+		state().showToast(t("Add a video first."), "error");
+		return;
+	}
+	const p = () => state().project;
+	if (!p().cues.length) {
+		const site = preferredSiteSubtitle(media);
+		if (!(await getSubtitles(media, site ? { kind: "site", path: site } : { kind: "cloud", language: spokenLanguage }))) return;
+	}
+	if (p().cues.some((c) => c.source.trim() && !c.text.trim())) {
+		if (!(await translateCues(true))) return;
+	}
+	if (!voiceSettings(p()).enabled) setVoice({ enabled: true });
+	if (linesNeedingVoice(p()).length && !(await makeVoiceOver())) return;
+	notify({ kind: "voices", tone: "success", title: t("Everything's ready"), detail: t("Subtitles, translation and voices are done. Have a look, then export."), action: { label: t("Export"), run: () => useEditor.getState().setPanel("post") } });
 }
 
 /** One click: site subtitles if any, otherwise cloud speech-to-text, then translation (with the chosen translator). */
@@ -844,8 +870,11 @@ export async function findCharacters(): Promise<boolean> {
 	const all = castableVoices(project.language);
 	const kvs = isKvsVoice(voiceSettings(project).voice) && all.some((v) => isKvsVoice(v.id));
 	const voices = all.filter((v) => isKvsVoice(v.id) === kvs);
-	// The characters already in the project: their names are reused, so running it again doesn't rename everyone.
-	const existing = (voiceSettings(project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice }));
+	// The characters already in the project, then the series' (the other episodes in its folder): their names and
+	// voices are reused, so running it again, or on the next episode, doesn't rename or re-voice anyone.
+	const own = (voiceSettings(project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice }));
+	const series = await window.kroma.seriesCast?.(state().projectPath).catch(() => []) ?? [];
+	const existing = startingCast(own, series);
 	// Lines whose speaker you chose by hand are told to it as known (and kept as they are).
 	const fixed = Object.fromEntries(project.cues.filter((c) => c.speakerByHand && c.speaker).map((c) => [c.id, c.speaker!]));
 	// With Gemini, it listens to the voices (much better at telling speakers apart); otherwise it reads the words.
@@ -873,6 +902,8 @@ export async function findCharacters(): Promise<boolean> {
 			voice: { ...current, cast: [...cast, ...keptCast] },
 		};
 	});
+	// The series remembers them for its next episodes.
+	void window.kroma.saveSeriesCast?.(state().projectPath, (voiceSettings(state().project).cast ?? []).map((c) => ({ name: c.name, description: c.description ?? "", voice: c.voice })));
 	notify({ kind: "voices", tone: "success", title: result.characters.length === 1 ? t("Found 1 character") : t("Found {n} characters", { n: result.characters.length }), detail: t("Each has a voice. Change any voice in the list, or who says a line in the subtitles.") });
 	return true;
 }
@@ -909,6 +940,9 @@ function timedLines(project: Project, media: MediaItem): { id: string; text: str
 
 export function setCharacterVoice(name: string, voice: string): void {
 	setVoice({ cast: (voiceSettings(state().project).cast ?? []).map((c) => (c.name === name ? { ...c, voice } : c)) });
+	// The series' other episodes give this character the same voice from now on.
+	const character = voiceSettings(state().project).cast?.find((c) => c.name === name);
+	if (character) void window.kroma.saveSeriesCast?.(state().projectPath, [{ name, description: character.description ?? "", voice }]);
 }
 
 export function renameCharacter(from: string, to: string): void {

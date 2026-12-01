@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { app, nativeImage } from "electron";
 import type { ExportBrandClip, ExportRequest, FitMode } from "@shared/types";
 import { requireTool, run } from "./tools";
+import { pixelSize } from "@shared/objects";
 import { buildVoiceTrack } from "./voice";
 import { t } from "@shared/i18n";
 
@@ -55,9 +56,14 @@ export async function exportVideo(
 			const x = Math.max(0, Math.round(b.x));
 			const y = Math.max(0, Math.round(b.y));
 			const { luma, chroma } = blurRadii(b.blur, w, h);
+			// Pixelated: shrunk to big squares and grown back without smoothing (pixelSize, the same as the preview).
+			const block = pixelSize(b.blur, req.width);
+			const soften = b.pixelate
+				? `scale=${Math.max(1, Math.round(w / block))}:${Math.max(1, Math.round(h / block))}:flags=area,scale=${w}:${h}:flags=neighbor`
+				: `boxblur=luma_radius=${luma}:luma_power=2:chroma_radius=${chroma}:chroma_power=2`;
 			filters.push(
 				`${videoOut}split=2[ob${i}a][ob${i}b]`,
-				`[ob${i}b]crop=${w}:${h}:${x}:${y},boxblur=luma_radius=${luma}:luma_power=2:chroma_radius=${chroma}:chroma_power=2[ob${i}c]`,
+				`[ob${i}b]crop=${w}:${h}:${x}:${y},${soften}[ob${i}c]`,
 				`[ob${i}a][ob${i}c]overlay=${x}:${y}${enable(b)}[ob${i}]`,
 			);
 			videoOut = `[ob${i}]`;

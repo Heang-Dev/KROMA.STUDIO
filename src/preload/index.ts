@@ -3,6 +3,7 @@ import type { BatchState, PostFormat } from "@shared/batch";
 import type { Look, LookResult, SeriesEpisode } from "@shared/look";
 import type { MainNotice, SystemNotice } from "@shared/notify";
 import type { GlossaryTerm } from "@shared/glossary";
+import type { CastEntry } from "@shared/castVoices";
 import type { RecapLine, RecapRequest } from "@shared/recap";
 import type { ShortenLine } from "@shared/voicefit";
 import type { FoundSubtitles } from "@shared/hardsubs";
@@ -59,6 +60,9 @@ const api = {
 	saveCover: (projectPath: string | null, name: string, format: PostFormat, jpg: Uint8Array): Promise<string> => ipcRenderer.invoke("cover:save", projectPath, name, format, jpg),
 	/** Where a video's burned-in subtitles are (fractions of its picture), or null. */
 	findBurnedSubtitles: (taskId: string, path: string, duration: number): Promise<FoundSubtitles | null> => ipcRenderer.invoke("task:findHardsubs", taskId, path, duration),
+	/** The series cast of a project's folder: every episode's characters and their voices (empty when unsaved). */
+	seriesCast: (projectPath: string | null): Promise<CastEntry[]> => ipcRenderer.invoke("cast:get", projectPath),
+	saveSeriesCast: (projectPath: string | null, cast: CastEntry[]): Promise<CastEntry[]> => ipcRenderer.invoke("cast:set", projectPath, cast),
 	/** The series glossary of a project's folder (empty for an unsaved project). */
 	glossary: (projectPath: string | null): Promise<GlossaryTerm[]> => ipcRenderer.invoke("glossary:get", projectPath),
 	setGlossary: (projectPath: string, terms: GlossaryTerm[]): Promise<GlossaryTerm[]> => ipcRenderer.invoke("glossary:set", projectPath, terms),

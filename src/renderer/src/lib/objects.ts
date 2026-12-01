@@ -167,7 +167,7 @@ export async function objectsForExport(project: Project, frame: { width: number;
 	const visible = objectsOf(project).filter((o) => !o.hidden);
 	const px = (o: VideoObject) => ({ x: o.x * frame.width, y: o.y * frame.height, w: o.w * frame.width, h: o.h * frame.height, start: o.start, end: o.end });
 	return {
-		blurs: visible.filter((o) => o.kind === "blur").map((o) => ({ ...px(o), blur: o.blur ?? 20 })),
+		blurs: visible.filter((o) => o.kind === "blur").map((o) => ({ ...px(o), blur: o.blur ?? 20, ...(o.pixelate ? { pixelate: true } : {}) })),
 		images: await Promise.all(
 			visible.filter((o) => o.kind !== "blur").map(async (o) => (o.kind === "image" ? { ...px(o), path: o.path, opacity: o.opacity } : { ...px(o), png: await renderTextPng(o, frame), opacity: o.opacity })),
 		),

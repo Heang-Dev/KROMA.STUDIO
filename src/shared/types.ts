@@ -151,6 +151,8 @@ export interface VideoObject {
 	opacity: number;
 	/** Blur strength 1–40 (blur boxes). */
 	blur?: number;
+	/** A blur box shows big squares (pixelated) instead of a soft blur. */
+	pixelate?: boolean;
 	/** Image file (images). */
 	path?: string;
 	/** Text, its colour and an optional background (text). */
@@ -437,7 +439,7 @@ export interface ExportRequest {
 	quality: ExportQuality;
 	/** Blur boxes and images (text objects arrive as PNG images drawn by the editor), in output pixels. */
 	objects?: {
-		blurs: { x: number; y: number; w: number; h: number; blur: number; start?: number; end?: number }[];
+		blurs: { x: number; y: number; w: number; h: number; blur: number; pixelate?: boolean; start?: number; end?: number }[];
 		images: { path?: string; png?: Uint8Array; x: number; y: number; w: number; h: number; opacity: number; start?: number; end?: number }[];
 	};
 	/** Khmer voice-over lines to mix in, timed on the timeline. */

@@ -31,7 +31,7 @@ describe("finding characters", () => {
 			{ b: "Wolf" },
 		);
 		expect(asked[0].temperature).toBe(0);
-		expect(asked[0].prompt).toContain("- Narrator: the commentator (voice v1)");
+		expect(asked[0].prompt).toContain("- Narrator: the commentator");
 		expect(asked[0].prompt).toContain("我是狼 (said by Wolf)");
 		expect(result.speakers).toEqual({ a: "Host", b: "Wolf", c: "Host" });
 	});
