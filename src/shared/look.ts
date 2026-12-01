@@ -6,6 +6,7 @@
 // and title, the voice lines, the characters and the voice-free sound.
 
 import { type CoverSettings, DEFAULT_COVER } from "./cover";
+import type { Brand } from "./brand";
 import { type Aspect, DEFAULT_VOICE, type FitMode, type Project, type SubtitleStyle, type VideoObject, type VoiceSettings } from "./types";
 
 /** The voice-over settings a look carries (not the lines, the characters or the voice-free sound). */
@@ -21,6 +22,8 @@ export interface Look {
 	fit: FitMode;
 	language: string;
 	voice: LookVoice;
+	/** The intro and outro (shared/brand). Missing in looks saved before they existed: the project keeps its own. */
+	brand?: Omit<Brand, "off">;
 }
 
 /** An object shown for the whole video (a logo, a watermark, the box hiding burned-in subtitles). */
@@ -45,6 +48,7 @@ export function lookOf(project: Project): Look {
 		fit: project.fit,
 		language: project.language ?? "km",
 		voice: defined(Object.fromEntries(VOICE_KEYS.map((k) => [k, voice[k]])) as LookVoice),
+		brand: defined({ intro: project.brand?.intro, outro: project.brand?.outro }),
 	};
 }
 
@@ -78,6 +82,8 @@ export function applyLook(project: Project, look: Look): Project {
 		fit: look.fit,
 		language: look.language,
 		voice,
+		// The look's intro and outro; whether they're on stays this video's own choice.
+		...(look.brand ? { brand: defined({ ...look.brand, off: project.brand?.off }) as Brand } : {}),
 	};
 }
 

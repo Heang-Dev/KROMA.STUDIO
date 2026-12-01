@@ -13,6 +13,7 @@ import { useEditor } from "@/state/store";
 import { AppSelect, Card, ChoiceTiles, Row, Section, Segmented, SliderField, SwitchRow } from "./common";
 import { t } from "@shared/i18n";
 import { LookDialog } from "./LookDialog";
+import { BrandSection } from "./BrandSection";
 import { ChannelPresetsSection } from "./ChannelPresets";
 
 const ASPECTS: { value: Aspect; label: string; description: string }[] = [
@@ -107,6 +108,7 @@ export function StylePanel() {
 				</Card>
 			</Section>
 
+			<BrandSection />
 			<SeriesLook />
 			<ChannelPresetsSection />
 		</>

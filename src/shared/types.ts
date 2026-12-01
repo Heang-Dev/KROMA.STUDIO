@@ -1,4 +1,5 @@
 import type { UiLanguageSetting } from "./i18n";
+import type { Brand } from "./brand";
 import type { CoverSettings } from "./cover";
 import type { CaptionAnimation } from "./captionMotion";
 // Types shared by the main process, the preload bridge and the editor UI.
@@ -127,6 +128,8 @@ export interface Project {
 	covers?: Partial<Record<"16:9" | "9:16", string>>;
 	/** The latest export of each format (16:9, 9:16), reused for posting while it still matches the project. */
 	exports?: Partial<Record<Aspect, { path: string; fingerprint: string }>>;
+	/** The intro and outro added around the video when it's exported (shared/brand). */
+	brand?: Brand;
 }
 
 /**
@@ -437,6 +440,16 @@ export interface ExportRequest {
 	};
 	/** Khmer voice-over lines to mix in, timed on the timeline. */
 	voice?: { lines: VoiceCue[]; originalVolume: number };
+	/** Your intro and outro (shared/brand), played before and after everything above: a video file, or a title card drawn by the editor as a PNG. */
+	intro?: ExportBrandClip;
+	outro?: ExportBrandClip;
+}
+
+export interface ExportBrandClip {
+	path?: string;
+	png?: Uint8Array;
+	seconds: number;
+	hasAudio: boolean;
 }
 
 export interface VoiceCue {
