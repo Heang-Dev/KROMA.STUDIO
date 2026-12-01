@@ -20,7 +20,7 @@ export function LiveCounts({ lang, className }: { lang: Lang; className?: string
 			.catch(() => setCounts(null));
 	}, []);
 	return (
-		<p aria-live="polite" className={cn("flex min-h-5 items-center justify-center gap-1.5 text-[12.5px] text-muted-foreground transition-opacity duration-500", counts ? "opacity-100" : "opacity-0", className)}>
+		<p aria-live="polite" className={cn("flex min-h-10 flex-wrap items-center justify-center gap-x-1.5 sm:min-h-5 text-[12.5px] text-muted-foreground transition-opacity duration-500", counts ? "opacity-100" : "opacity-0", className)}>
 			{counts && (
 				<>
 					<span className="size-1.5 rounded-full bg-brand" aria-hidden />

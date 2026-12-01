@@ -3,12 +3,17 @@
 
 export type DownloadPlatform = "mac" | "windows" | "appimage" | "deb";
 
-/** The attributes that make GoatCounter count a click on a download link (every click, not once per visit). */
-export function downloadEvent(platform: DownloadPlatform, version?: string): Record<string, string> {
+/**
+ * Counts a click on a download link as a GoatCounter event (download-mac, -windows, -appimage, -deb). Done on click,
+ * not with data-goatcounter-click attributes, because GoatCounter only binds those to links that exist when it
+ * loads: the hero button appears after the visitor's system is detected, and the Download page is often reached
+ * without a page load.
+ */
+export function downloadClick(platform: DownloadPlatform, version?: string): { onClick: () => void } {
 	return {
-		"data-goatcounter-click": `download-${platform}`,
-		"data-goatcounter-title": `Download for ${platform}${version ? ` · ${version}` : ""}`,
-		"data-goatcounter-no-session": "1",
+		onClick: () => {
+			window.goatcounter?.count?.({ path: `download-${platform}`, title: `Download for ${platform}${version ? ` · ${version}` : ""}`, event: true });
+		},
 	};
 }
 

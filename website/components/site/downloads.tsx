@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { type Lang, messages } from "@/lib/i18n";
 import { GITHUB_URL, RELEASES_REPO, RELEASES_URL } from "@/lib/site";
 import { BrandIcon } from "./brand-icons";
-import { type DownloadPlatform, downloadEvent } from "@/lib/analytics";
+import { type DownloadPlatform, downloadClick } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 // Download links from the latest GitHub release, with the visitor's system picked out.
@@ -57,8 +57,8 @@ function useDownloads(): Downloads {
 
 const link = (d: Downloads, kind: Kind) => d.urls[kind] ?? `${RELEASES_URL}/latest`;
 const KIND_PLATFORM: Record<Kind, DownloadPlatform> = { dmg: "mac", exe: "windows", appimage: "appimage", deb: "deb" };
-/** GoatCounter's click event for a download link (see lib/analytics). */
-const track = (d: Downloads, kind: Kind) => downloadEvent(KIND_PLATFORM[kind], d.version?.split(" ")[0]);
+/** Counts the click as a download event (see lib/analytics). */
+const track = (d: Downloads, kind: Kind) => downloadClick(KIND_PLATFORM[kind], d.version?.split(" ")[0]);
 
 /** The hero's button: "Download for macOS", with the other systems below. */
 export function HeroDownload({ lang }: { lang: Lang }) {

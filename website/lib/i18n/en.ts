@@ -140,7 +140,7 @@ export const en = {
 	},
 	privacy: {
 		title: "Privacy",
-		body: "This site counts visits and download clicks anonymously with GoatCounter: no cookies, no names or emails, nothing that identifies you. The Kroma app itself sends nothing about you or your videos.",
+		body: "This site counts visits and download clicks anonymously with GoatCounter: no cookies, no names or emails, nothing that identifies you. The Kroma app sends nothing to us: no tracking. It only talks to the AI services you set up with your own keys, and to GitHub to check for updates.",
 		numbers: "Kroma in numbers",
 	},
 	stats: { downloads: "{n} downloads", countries: "people in {n} countries" },

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 declare global {
 	interface Window {
-		goatcounter?: { count?: (vars: { path: string }) => void };
+		goatcounter?: { count?: (vars: { path: string; title?: string; event?: boolean }) => void };
 	}
 }
 

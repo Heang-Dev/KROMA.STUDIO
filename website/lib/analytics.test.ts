@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { downloadEvent, goatcounterLoader } from "./analytics";
+import { afterEach, vi } from "vitest";
+import { downloadClick, goatcounterLoader } from "./analytics";
 
-describe("download events", () => {
-	it("names the event by platform and counts every click", () => {
-		expect(downloadEvent("mac", "v0.12.0")).toEqual({ "data-goatcounter-click": "download-mac", "data-goatcounter-title": "Download for mac · v0.12.0", "data-goatcounter-no-session": "1" });
-		expect(downloadEvent("deb")["data-goatcounter-click"]).toBe("download-deb");
-		expect(downloadEvent("deb")["data-goatcounter-title"]).toBe("Download for deb");
+describe("download clicks", () => {
+	afterEach(() => vi.unstubAllGlobals());
+	it("counts a download event when the link is clicked, even on links rendered after GoatCounter loaded", () => {
+		const count = vi.fn();
+		vi.stubGlobal("window", { goatcounter: { count } });
+		downloadClick("mac", "v0.12.0").onClick();
+		expect(count).toHaveBeenCalledWith({ path: "download-mac", title: "Download for mac · v0.12.0", event: true });
+	});
+	it("does nothing before GoatCounter has loaded (or when it's blocked)", () => {
+		vi.stubGlobal("window", {});
+		expect(() => downloadClick("deb").onClick()).not.toThrow();
 	});
 });
 
