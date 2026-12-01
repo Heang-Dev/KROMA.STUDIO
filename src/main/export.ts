@@ -111,12 +111,18 @@ export async function exportVideo(
 					file = join(dir, `${name}.png`);
 					writeFileSync(file, clip.png);
 					args.push("-loop", "1", "-framerate", String(FPS), "-t", seconds, "-i", file);
-				} else args.push("-t", seconds, "-i", file ?? "");
+				} else args.push("-ss", (clip.start ?? 0).toFixed(3), "-t", seconds, "-i", file ?? "");
 				const index = nextIndex++;
-				filters.push(videoChain(`[${index}:v]`, `[${name}v]`, req.width, req.height, req.fit, 900 + index));
+				// A short fade into and out of it (Style → Brand), on the picture and the sound.
+				const fade = Math.min(clip.fade ?? 0, clip.seconds / 3);
+				const fadeOut = (clip.seconds - fade).toFixed(3);
+				const videoFade = fade > 0 ? `,fade=t=in:st=0:d=${fade.toFixed(3)},fade=t=out:st=${fadeOut}:d=${fade.toFixed(3)}` : "";
+				const audioFade = fade > 0 ? `,afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOut}:d=${fade.toFixed(3)}` : "";
+				filters.push(videoChain(`[${index}:v]`, `[${name}vr]`, req.width, req.height, req.fit, 900 + index));
+				filters.push(`[${name}vr]null${videoFade}[${name}v]`);
 				filters.push(
 					clip.hasAudio && !clip.png
-						? `[${index}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${seconds},asetpts=PTS-STARTPTS[${name}a]`
+						? `[${index}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${(clip.volume ?? 1).toFixed(2)},apad,atrim=0:${seconds},asetpts=PTS-STARTPTS${audioFade}[${name}a]`
 						: `anullsrc=r=48000:cl=stereo,atrim=0:${seconds},aformat=sample_fmts=fltp[${name}a]`,
 				);
 				return `[${name}v][${name}a]`;
