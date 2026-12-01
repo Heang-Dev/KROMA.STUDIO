@@ -7,6 +7,7 @@
   <a href="https://github.com/Heang-Dev/kroma/releases"><img src="https://img.shields.io/github/downloads/Heang-Dev/kroma/total?style=flat&label=downloads&color=7F22FE" alt="Total downloads" /></a>
   <a href="https://github.com/Heang-Dev/KROMA.STUDIO"><img src="https://img.shields.io/github/stars/Heang-Dev/KROMA.STUDIO?style=flat&label=%E2%98%85&color=7F22FE" alt="GitHub stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7F22FE?style=flat" alt="License: MIT" /></a>
+  <a href="https://discord.gg/8rDXJB2WXC"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
   <a href="https://t.me/kromastudio_community"><img src="https://img.shields.io/badge/Telegram-26A5E4?logo=telegram&logoColor=white" alt="Telegram" /></a>
   <a href="https://www.facebook.com/profile.php?id=61596789763470"><img src="https://img.shields.io/badge/Facebook-0866FF?logo=facebook&logoColor=white" alt="Facebook" /></a>
   <a href="https://www.youtube.com/@KROMASTUDIOOO"><img src="https://img.shields.io/badge/YouTube-FF0000?logo=youtube&logoColor=white" alt="YouTube" /></a>
@@ -215,7 +216,7 @@ Only download, translate and repost videos you have the right to use, and only c
 
 ## Contributing
 
-Questions and chat: join the [Telegram group](https://t.me/kromastudio_community). Follow Kroma on [Facebook](https://www.facebook.com/profile.php?id=61596789763470) and [YouTube](https://www.youtube.com/@KROMASTUDIOOO).
+Questions and chat: join the [Discord server](https://discord.gg/8rDXJB2WXC) or the [Telegram group](https://t.me/kromastudio_community). Follow Kroma on [Facebook](https://www.facebook.com/profile.php?id=61596789763470) and [YouTube](https://www.youtube.com/@KROMASTUDIOOO).
 
 Bug reports, ideas and fixes are welcome: [open an issue](https://github.com/Heang-Dev/KROMA.STUDIO/issues) or send a pull request.
 
