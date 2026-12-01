@@ -6,7 +6,7 @@ import { Reveal } from "@/components/site/reveal";
 import { releases } from "@/lib/github";
 import { latestVersion } from "@/lib/docs";
 import { type Lang, localize, messages } from "@/lib/i18n";
-import { RELEASES_URL } from "@/lib/site";
+import { ANALYTICS, RELEASES_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Notes } from "./changelog";
 
@@ -139,6 +139,16 @@ export async function DownloadPage({ lang }: { lang: Lang }) {
 					</Reveal>
 				</section>
 			)}
+
+			<section id="privacy" className={cn(wrap, "pt-20")}>
+				<h2 className="text-[17px] font-semibold">{m.privacy.title}</h2>
+				<p className="mt-2 max-w-[72ch] text-[13.5px] text-muted-foreground">{m.privacy.body}</p>
+				{ANALYTICS.publicStats && (
+					<a href={ANALYTICS.publicStats} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-brand no-underline hover:underline">
+						{m.privacy.numbers} <ArrowUpRight className="size-3.5" />
+					</a>
+				)}
+			</section>
 		</main>
 	);
 }

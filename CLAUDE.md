@@ -10,6 +10,7 @@ Kroma Studio is an Electron app (this repo) with its website and docs in `websit
   - its `gh-pages` branch is the live site, https://heang-dev.github.io/kroma/.
   - Never edit `gh-pages` by hand: `bash website/scripts/publish.sh` rebuilds it and force-pushes over it.
   - **Publish only from an up-to-date `main`** (pull first, or use a worktree at `origin/main`). The whole site is replaced, so an older checkout undoes other people's site changes; `publish.sh` refuses a checkout that's behind `origin/main`.
+- **Site analytics** (anonymous, GoatCounter): the site loads it when `ANALYTICS.goatcounter` in `website/lib/site.ts` is set. An hourly workflow in `Heang-Dev/kroma` (`.github/workflows/stats.yml`, `scripts/stats.mjs`) reads GitHub release counts and GoatCounter, posts to the Discord `#site-stats` webhook, and writes `stats.json` to that repo's `stats` branch, which the site's live counter reads. Its secrets (`GOATCOUNTER_TOKEN`, `GOATCOUNTER_CODE`, `DISCORD_STATS_WEBHOOK`) live in `Heang-Dev/kroma`'s repo secrets. `publish.sh` only replaces `gh-pages`, never the `stats` branch.
 - **Version numbers on the site are the app's version.** The site has no version of its own. The footer, the Changelog and the Download page read the app's releases from GitHub when the site is built. The download buttons ask GitHub live in the visitor's browser.
 
 ## Releasing a new version
