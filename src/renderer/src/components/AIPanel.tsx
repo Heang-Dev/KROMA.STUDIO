@@ -110,7 +110,7 @@ export function AIPanel() {
 						</Button>
 					)}
 					<Button variant="outline" size="sm" className="h-auto min-h-control whitespace-normal py-1.5 leading-snug" disabled={!media || busy} onClick={() => media && void getSubtitles(media, { kind: "cloud", language })}>
-						<Mic /> {t("Speech to text (cloud)")}
+						<Mic /> {t("Speech to text")}
 					</Button>
 					<div className="grid grid-cols-1 gap-1.5 @[17rem]:grid-cols-2">
 						<Button variant="outline" size="sm" disabled={!total || busy} onClick={() => void translateCues(false)}>
