@@ -565,6 +565,19 @@ const km: Record<string, string> = {
 	"Video titles in another language, translated for you.": "ចំណងជើងវីដេអូជាភាសាផ្សេង ត្រូវបានបកប្រែឱ្យអ្នក។",
 	"Translate video titles": "បកប្រែចំណងជើងវីដេអូ",
 	"Chinese (and other) titles get a Khmer translation, shown with the original: in the Download Center, the media list and on covers. Uses your translator.": "ចំណងជើងចិន (និងភាសាផ្សេងទៀត) ទទួលបានការបកប្រែជាខ្មែរ បង្ហាញជាមួយចំណងជើងដើម៖ ក្នុង Download Center បញ្ជីមេឌៀ និងលើគម្រប។ ប្រើអ្នកបកប្រែរបស់អ្នក។",
+	// ── Media: a video's menu, and Your downloads ──
+	"More for this video": "ជម្រើសបន្ថែមសម្រាប់វីដេអូនេះ",
+	"Open the video's page": "បើកទំព័ររបស់វីដេអូ",
+	"Link copied": "បានចម្លងតំណ",
+	"Copy the link": "ចម្លងតំណ",
+	"Translate the title again": "បកប្រែចំណងជើងម្តងទៀត",
+	"Remove from project": "ដកចេញពីគម្រោង",
+	"Your downloads": "វីដេអូដែលអ្នកបានទាញយក",
+	"Videos you downloaded before, kept in your library. Add one to this project.": "វីដេអូដែលអ្នកបានទាញយកពីមុន ដែលរក្សាទុកក្នុងបណ្ណាល័យរបស់អ្នក។ បន្ថែមវាមួយទៅគម្រោងនេះ។",
+	"Remove this video from the project? Its clip on the timeline goes too. The file isn't deleted.": "ដកវីដេអូនេះចេញពីគម្រោងឬ? ឃ្លីបរបស់វានៅលើបន្ទាត់ពេលវេលាក៏ត្រូវដកចេញដែរ។ ឯកសារមិនត្រូវបានលុបទេ។",
+	"Remove this video from the project? Its {n} clips on the timeline go too. The file isn't deleted.": "ដកវីដេអូនេះចេញពីគម្រោងឬ? ឃ្លីប {n} របស់វានៅលើបន្ទាត់ពេលវេលាក៏ត្រូវដកចេញដែរ។ ឯកសារមិនត្រូវបានលុបទេ។",
+	"Removed from the project": "បានដកចេញពីគម្រោង",
+	"Couldn't add that video": "មិនអាចបន្ថែមវីដេអូនោះបានទេ",
 };
 
 export default km;

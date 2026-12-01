@@ -1,5 +1,6 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { LibraryPlace } from "@shared/cloud";
+import { downloadAsMedia, listDownloads, rememberDownload } from "./mediaLibrary";
 import { LIBRARY, intoLibrary, libraryInfo, librarySize, moveLibrary, readStored, restartForLibrary, toStored, writeStored } from "./library";
 import { extname, join, sep } from "node:path";
 import { Readable } from "node:stream";
@@ -303,6 +304,10 @@ function registerIpc(): void {
 		// In a cloud library, files from elsewhere are copied in (./library), so the project opens on any computer.
 		return Promise.all(res.filePaths.map(async (p) => probe(await intoLibrary(p))));
 	});
+	// Media → Your downloads (./mediaLibrary): every downloaded video, and adding one to the project.
+	ipcMain.handle("media:downloads", () => listDownloads());
+	ipcMain.handle("media:fromDownload", (_e, path: string) => downloadAsMedia(path));
+	ipcMain.handle("media:remember", (_e, path: string, info: { title?: string; titleTranslated?: string; sourceUrl?: string }) => rememberDownload(path, info));
 	ipcMain.handle("media:probe", async (_e, path: string) => probe(await intoLibrary(path)));
 	ipcMain.handle("media:visuals", (_e, path: string, duration: number) => mediaVisuals(path, duration));
 	ipcMain.handle("media:readSubtitles", (_e, path: string) => parseSubtitles(readFileSync(path, "utf8")));
