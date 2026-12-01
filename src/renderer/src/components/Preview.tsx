@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SPEEDS, keepLooping, replayLine, stepLine, toggleLoop, usePlayback } from "@/lib/playback";
-import { ASPECT_SIZE } from "@shared/types";
+import { ASPECT_SIZE, clipSpeed } from "@shared/types";
 import { planVoice } from "@shared/voice";
 import { shownCues, speechTimes, voiceCues, voiceSettings } from "@/lib/actions";
 import { captionWords, drawCue, ensureFonts } from "@/lib/subtitleRender";
 import { motionAt, wordShares } from "@shared/captionMotion";
-import { type PlacedClip, cueAt, formatTime, parseTime, placeClips, totalDuration } from "@/lib/timeline";
+import { type PlacedClip, cueAt, formatTime, mediaTimeAt, parseTime, placeClips, timelineTimeAt, totalDuration } from "@/lib/timeline";
 import { languageOf } from "@shared/languages";
 import { useEditor } from "@/state/store";
 import { ObjectLayer } from "./ObjectLayer";
@@ -30,6 +30,8 @@ export function Preview() {
 	const bgRef = useRef<HTMLCanvasElement>(null);
 	const areaRef = useRef<HTMLDivElement>(null);
 	const current = useRef<PlacedClip | null>(null);
+	// The clip playing now (its reframing changes how the picture is shown).
+	const [shownClip, setShownClip] = useState<string | null>(null);
 	const switching = useRef(false);
 	const [box, setBox] = useState({ width: 0, height: 0 });
 	// "With brand": the intro, sponsors and outro playing over the player (BrandOverlay), with the video paused.
@@ -100,11 +102,14 @@ export function Preview() {
 			const media = useEditor.getState().project.media.find((m) => m.id === clip.mediaId);
 			if (!media) return;
 			const src = mediaUrl(media.path);
-			const target = clip.in + Math.max(0, Math.min(t, clip.end) - clip.start);
+			const target = mediaTimeAt(clip, Math.max(clip.start, Math.min(t, clip.end)));
 			current.current = clip;
+			setShownClip(clip.id);
 			const start = () => {
 				video.currentTime = target;
-				video.playbackRate = usePlayback.getState().rate;
+				// The clip's own speed too (the voice-free sound and the voice follow it: dataset.speed).
+				video.dataset.speed = String(clipSpeed(clip));
+				video.playbackRate = usePlayback.getState().rate * clipSpeed(clip);
 				// A start cut short by a pause (the brand preview taking over, a quick seek) isn't a failure.
 				if (play) void video.play().catch((err: unknown) => err instanceof DOMException && err.name === "AbortError" ? undefined : useEditor.getState().setPlaying(false));
 			};
@@ -172,11 +177,11 @@ export function Preview() {
 					showBrand(after.splice(0), () => useEditor.getState().setPlaying(false));
 					return;
 				}
-				if (next.mediaId === clip.mediaId && Math.abs(next.in - clip.out) < 0.05) current.current = next;
+				if (next.mediaId === clip.mediaId && Math.abs(next.in - clip.out) < 0.05 && clipSpeed(next) === clipSpeed(clip) && JSON.stringify(next.frame) === JSON.stringify(clip.frame)) current.current = next;
 				else loadAt(next.start, true);
 				return;
 			}
-			const now = clip.start + (video.currentTime - clip.in);
+			const now = timelineTimeAt(clip, video.currentTime);
 			if (keepLooping(now)) return;
 			// A sponsor in the middle: the video stops there, the sponsor plays, then the video carries on.
 			const due = middle.find((m) => !shown.has(m.s.id) && now >= m.at);
@@ -195,6 +200,18 @@ export function Preview() {
 
 	const togglePlay = () => total > 0 && useEditor.getState().setPlaying(!useEditor.getState().playing);
 
+	// Where the picture sits: the whole frame when cropped to fill, else the video's own shape inside it.
+	const playingClip = project.clips.find((c) => c.id === shownClip) ?? project.clips[0];
+	const frame = playingClip?.frame;
+	const media = project.media.find((m) => m.id === playingClip?.mediaId);
+	const videoBox = (() => {
+		if (project.fit === "fill" || !media?.width || !media.height || !box.width) return { left: 0, top: 0, width: box.width, height: box.height };
+		const scale = Math.min(box.width / media.width, box.height / media.height);
+		const w = media.width * scale;
+		const h = media.height * scale;
+		return { left: (box.width - w) / 2, top: (box.height - h) / 2, width: w, height: h };
+	})();
+
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<div ref={areaRef} className="relative flex min-h-0 flex-1 items-center justify-center p-4">
@@ -205,14 +222,22 @@ export function Preview() {
 						{project.fit === "blur" && (
 							<canvas ref={bgRef} width={64} height={Math.round((64 * output.height) / output.width)} className="absolute inset-0 size-full scale-110 blur-xl brightness-75" />
 						)}
-						<video
-							ref={videoRef}
-							className="absolute inset-0 size-full"
-							style={{ objectFit: project.fit === "fill" ? "cover" : "contain" }}
-							playsInline
-							onSeeked={drawBackground}
-							onLoadedData={drawBackground}
-						/>
+						{/* The picture, in its own frame: a reframed clip zooms in around the part you chose, inside it. */}
+						<div className="absolute overflow-hidden" style={videoBox}>
+							<video
+								ref={videoRef}
+								className="absolute inset-0 size-full"
+								style={{
+									objectFit: project.fit === "fill" ? "cover" : "contain",
+									objectPosition: frame ? `${((frame.x + 1) / 2) * 100}% ${((frame.y + 1) / 2) * 100}%` : undefined,
+									transform: frame && frame.zoom > 1 ? `scale(${frame.zoom})` : undefined,
+									transformOrigin: frame ? `${((frame.x + 1) / 2) * 100}% ${((frame.y + 1) / 2) * 100}%` : undefined,
+								}}
+								playsInline
+								onSeeked={drawBackground}
+								onLoadedData={drawBackground}
+							/>
+						</div>
 						<ObjectLayer width={box.width} height={box.height} />
 						<SubtitleCanvas width={box.width} height={box.height} />
 						<VoicePlayer videoRef={videoRef} />
@@ -294,10 +319,11 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 		if (!video) return;
 		video.muted = replacing || muted || originalOff;
 		if (!replacing) video.volume = enabled ? voice.originalVolume : 1;
-		video.playbackRate = rate;
+		const speed = Number(video.dataset.speed || 1);
+		video.playbackRate = rate * speed;
 		if (background.current) {
 			background.current.muted = muted || originalOff;
-			background.current.playbackRate = rate;
+			background.current.playbackRate = rate * speed;
 		}
 		if (audio.current) {
 			audio.current.muted = muted || voiceOff;
@@ -323,7 +349,7 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 			}
 			el.volume = Math.min(1, voiceSettings(useEditor.getState().project).backgroundVolume ?? 1);
 			el.muted = usePlayback.getState().muted || usePlayback.getState().originalOff;
-			el.playbackRate = usePlayback.getState().rate;
+			el.playbackRate = usePlayback.getState().rate * Number(video.dataset.speed || 1);
 			if (Math.abs(el.currentTime - video.currentTime) > 0.25) el.currentTime = video.currentTime;
 			if (video.paused) el.pause();
 			else if (el.paused) void el.play().catch(() => undefined);

@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
-import { AlertTriangle, AudioLines, Lock, Timer, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
-import type { Cue, MediaItem, MediaVisuals, Project } from "@shared/types";
+import { AlertTriangle, AudioLines, Crop, Gauge, Lock, Timer, CheckCircle2, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FilePlus2, Languages, Merge, Mic, MoreHorizontal, MoveHorizontal, Pencil, Plus, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { type Cue, type MediaItem, type MediaVisuals, type Project, clipSpeed } from "@shared/types";
 import { type BrandClip, brandParts, brandSeconds, sponsorTime } from "@shared/brand";
 import { planVoice } from "@shared/voice";
-import { type PlacedClip, deleteClip, formatTime, moveClip, placeClips, rulerLabel, rulerScale, splitAt, totalDuration, trimClip } from "@/lib/timeline";
+import { type PlacedClip, setClipSpeed, deleteClip, formatTime, moveClip, placeClips, rulerLabel, rulerScale, splitAt, totalDuration, trimClip } from "@/lib/timeline";
 import { MIN_CUE, readableZoom, addCueAt, cueIssues, cueRows, duplicateCue, mergeWithNext, nextAfter, snapTime, sortCues, splitCue, type CueIssue } from "@/lib/cueEdit";
 import { findMissedLines, fixLongTimings, importFiles, isCurrent, longTimingIds, missedSpeechGaps, translateCues, voiceCues, voiceSettings } from "@/lib/actions";
 import { hasWrongScript, languageOf } from "@shared/languages";
@@ -19,7 +19,8 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { IconButton } from "./common";
+import { IconButton, SliderField } from "./common";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { t } from "@shared/i18n";
 
 const PAD = 16;
@@ -434,6 +435,7 @@ export function Timeline() {
 							<CheckCircle2 className="size-3.5" /> {t("Every line is ready")}
 						</span>
 					))}
+				{selection?.kind === "clip" && <ClipControls id={selection.id} />}
 				<span className="ml-2 hidden truncate text-[11px] text-muted-foreground lg:inline">
 					{selection?.kind === "clip"
 						? t("Video clip selected · drag to reorder, edges to trim")
@@ -1060,7 +1062,7 @@ function Filmstrip({ clip, zoom, media, visuals, from, to }: { clip: PlacedClip;
 	const tiles: { x: number; src: string }[] = [];
 	const first = Math.floor(from / tile) * tile;
 	for (let x = first; x < to; x += tile) {
-		const t = clip.in + (x + tile / 2) / zoom;
+		const t = clip.in + ((x + tile / 2) / zoom) * clipSpeed(clip);
 		const index = Math.min(visuals.thumbs.files.length - 1, Math.max(0, Math.floor(t / visuals.thumbs.interval)));
 		const file = visuals.thumbs.files[index];
 		if (file) tiles.push({ x, src: mediaUrl(file) });
@@ -1089,9 +1091,9 @@ function Waveform({ clip, zoom, visuals, from, to }: { clip: PlacedClip; zoom: n
 		ctx.scale(dpr, dpr);
 		ctx.clearRect(0, 0, width, height);
 		ctx.fillStyle = "rgba(255,255,255,0.6)";
-		const perPx = visuals.peaksPerSecond / zoom; // peaks per pixel
+		const perPx = (visuals.peaksPerSecond / zoom) * clipSpeed(clip); // peaks per pixel
 		for (let px = 0; px < width; px++) {
-			const t = clip.in + (from + px) / zoom;
+			const t = clip.in + ((from + px) / zoom) * clipSpeed(clip);
 			const a = Math.floor(t * visuals.peaksPerSecond);
 			const b = Math.max(a + 1, Math.floor(a + perPx));
 			let peak = 0;
@@ -1354,5 +1356,54 @@ function BrandMarks({ project, total, zoom }: { project: Project; total: number;
 				</button>
 			)}
 		</>
+	);
+}
+
+const CLIP_SPEEDS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 2];
+
+/** A selected clip's own settings: how fast it plays, and reframing (zoom into part of the picture). */
+function ClipControls({ id }: { id: string }) {
+	const clip = useEditor((s) => s.project.clips.find((c) => c.id === id));
+	if (!clip) return null;
+	const speed = clipSpeed(clip);
+	const frame = clip.frame ?? { zoom: 1, x: 0, y: 0 };
+	const setFrame = (patch: Partial<typeof frame>, history = true) =>
+		useEditor.getState().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === id ? { ...c, frame: { ...frame, ...patch } } : c)) }), history);
+	const reframed = Boolean(clip.frame && (clip.frame.zoom > 1 || clip.frame.x || clip.frame.y));
+	return (
+		<div className="ml-2 flex items-center gap-1">
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button variant="outline" size="xs" className={speed !== 1 ? "text-primary" : ""} aria-label={t("Clip speed")}>
+						<Gauge /> {speed}×
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start">
+					{CLIP_SPEEDS.map((v) => (
+						<DropdownMenuCheckboxItem key={v} checked={speed === v} onCheckedChange={() => useEditor.getState().update((p) => ({ ...p, ...setClipSpeed(p.clips, p.cues, id, v) }))}>
+							{v}× {v === 1 && <span className="text-muted-foreground">{t("normal")}</span>}
+						</DropdownMenuCheckboxItem>
+					))}
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<Popover>
+				<PopoverTrigger asChild>
+					<Button variant="outline" size="xs" className={reframed ? "text-primary" : ""}>
+						<Crop /> {t("Reframe")}
+					</Button>
+				</PopoverTrigger>
+				<PopoverContent align="start" className="w-72 space-y-1">
+					<p className="text-xs text-muted-foreground">{t("Zoom into part of the picture, and choose which part stays. A wide video cropped to a tall format keeps the part you pick.")}</p>
+					<SliderField label={t("Zoom")} value={frame.zoom} min={1} max={3} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onStart={() => useEditor.getState().checkpoint()} onChange={(zoom) => setFrame({ zoom }, false)} />
+					<SliderField label={t("Left ↔ right")} value={frame.x} min={-1} max={1} step={0.02} format={(v) => (Math.abs(v) < 0.01 ? t("middle") : `${Math.round(v * 100)}`)} onStart={() => useEditor.getState().checkpoint()} onChange={(x) => setFrame({ x }, false)} />
+					<SliderField label={t("Top ↕ bottom")} value={frame.y} min={-1} max={1} step={0.02} format={(v) => (Math.abs(v) < 0.01 ? t("middle") : `${Math.round(v * 100)}`)} onStart={() => useEditor.getState().checkpoint()} onChange={(y) => setFrame({ y }, false)} />
+					{reframed && (
+						<Button variant="ghost" size="xs" onClick={() => useEditor.getState().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === id ? { ...c, frame: undefined } : c)) }))}>
+							{t("Reset")}
+						</Button>
+					)}
+				</PopoverContent>
+			</Popover>
+		</div>
 	);
 }

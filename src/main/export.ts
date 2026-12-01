@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { app, nativeImage } from "electron";
-import type { ExportBrandClip, ExportRequest, FitMode } from "@shared/types";
+import { type ClipFrame, type ExportBrandClip, type ExportRequest, type FitMode, clipLength, clipSpeed } from "@shared/types";
 import { requireTool, run } from "./tools";
 import { pixelSize } from "@shared/objects";
 import { buildVoiceTrack } from "./voice";
@@ -21,7 +21,7 @@ export async function exportVideo(
 	if (!req.clips.length) throw new Error(t("The timeline is empty."));
 	const ffmpeg = requireTool("ffmpeg");
 	const dir = mkdtempSync(join(tmpdir(), "kroma-export-"));
-	const total = req.clips.reduce((n, c) => n + (c.out - c.in), 0);
+	const total = req.clips.reduce((n, c) => n + clipLength(c), 0);
 
 	try {
 		const args: string[] = ["-y", "-hide_banner", "-nostats", "-progress", "pipe:1"];
@@ -30,16 +30,26 @@ export async function exportVideo(
 		req.clips.forEach((clip) => args.push("-ss", clip.in.toFixed(3), "-t", (clip.out - clip.in).toFixed(3), "-i", clip.path));
 		let nextInput = req.clips.length;
 		req.clips.forEach((clip, i) => {
-			filters.push(videoChain(`[${i}:v]`, `[v${i}]`, req.width, req.height, req.fit, i));
-			const length = (clip.out - clip.in).toFixed(3);
+			// A clip's own speed and reframing (zoom into part of the picture) come first, then the format's fit.
+			const speed = clipSpeed(clip);
+			const pre: string[] = [];
+			if (clip.frame && clip.frame.zoom > 1.001) {
+				const z = Math.min(3, clip.frame.zoom);
+				pre.push(`crop=trunc(iw/${z}/2)*2:trunc(ih/${z}/2)*2:(iw-iw/${z})*${((clip.frame.x + 1) / 2).toFixed(3)}:(ih-ih/${z})*${((clip.frame.y + 1) / 2).toFixed(3)}`);
+			}
+			if (speed !== 1) pre.push(`setpts=(PTS-STARTPTS)/${speed}`);
+			const input = pre.length ? `[${i}:v]${pre.join(",")}[pre${i}];[pre${i}]` : `[${i}:v]`;
+			filters.push(videoChain(input, `[v${i}]`, req.width, req.height, req.fit, i, clip.frame));
+			const length = clipLength(clip).toFixed(3);
+			const tempo = speed !== 1 ? `,atempo=${speed}` : "";
 			let source = clip.hasAudio ? `[${i}:a]` : "";
 			if (clip.audioPath) {
-				args.push("-ss", clip.in.toFixed(3), "-t", length, "-i", clip.audioPath);
+				args.push("-ss", clip.in.toFixed(3), "-t", (clip.out - clip.in).toFixed(3), "-i", clip.audioPath);
 				source = `[${nextInput++}:a]`;
 			}
 			filters.push(
 				source
-					? `${source}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${length},asetpts=PTS-STARTPTS[a${i}]`
+					? `${source}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo${tempo},apad,atrim=0:${length},asetpts=PTS-STARTPTS[a${i}]`
 					: `anullsrc=r=48000:cl=stereo,atrim=0:${length},aformat=sample_fmts=fltp[a${i}]`,
 			);
 		});
@@ -197,9 +207,12 @@ export async function exportVideo(
 	}
 }
 
-function videoChain(input: string, output: string, W: number, H: number, fit: FitMode, i: number): string {
+function videoChain(input: string, output: string, W: number, H: number, fit: FitMode, i: number, frame?: ClipFrame): string {
 	const tail = `setsar=1,fps=${FPS},format=yuv420p,setpts=PTS-STARTPTS${output}`;
-	if (fit === "fill") return `${input}scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},${tail}`;
+	// Cropped to fill: which part stays follows the clip's reframing (the middle when it has none).
+	const px = (((frame?.x ?? 0) + 1) / 2).toFixed(3);
+	const py = (((frame?.y ?? 0) + 1) / 2).toFixed(3);
+	if (fit === "fill") return `${input}scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}:(iw-${W})*${px}:(ih-${H})*${py},${tail}`;
 	if (fit === "black") return `${input}scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,${tail}`;
 	// Blurred copy of the video behind it, the usual look for horizontal video in a vertical post.
 	const w = even(W / 8);

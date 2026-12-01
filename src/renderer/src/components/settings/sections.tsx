@@ -136,27 +136,51 @@ const ASR_PRESETS = [
 ];
 
 const SPEECH_SERVICES = [
+	{ value: "local", label: "On this computer", description: "No key · private · slower" },
 	{ value: "gemini", label: "Gemini", description: "Your Gemini key · accurate" },
 	{ value: "https://api.groq.com/openai/v1", label: "Groq", description: "Free key · fastest" },
 	{ value: "https://api.openai.com/v1", label: "OpenAI", description: "Paid · Whisper" },
 ];
 
 function SpeechSection({ settings, save }: SectionProps) {
-	const choice = settings.asrProvider === "gemini" ? "gemini" : (ASR_PRESETS.find((p) => p.value === settings.asrBaseUrl)?.value ?? "custom");
+	const choice = settings.asrProvider === "gemini" || settings.asrProvider === "local" ? settings.asrProvider : (ASR_PRESETS.find((p) => p.value === settings.asrBaseUrl)?.value ?? "custom");
 	const preset = ASR_PRESETS.find((p) => p.value === settings.asrBaseUrl);
 	return (
 		<>
-			<Group title={t("Service")} description={t("Turns the video's speech into timed lines when the site has no subtitles. Runs in the cloud, several parts at once.")}>
+			<Group title={t("Service")} description={t("Turns the video's speech into timed lines when the site has no subtitles: on this computer with no key, or in the cloud (faster, several parts at once).")}>
 				<ChoiceTiles
 					label={t("Speech-to-text service")}
-					columns={3}
+					columns={2}
 					value={choice}
 					options={translated(SPEECH_SERVICES)}
-					onChange={(v) => void (v === "gemini" ? save({ asrProvider: "gemini" }) : save({ asrProvider: "whisper", asrBaseUrl: v, asrModel: ASR_PRESETS.find((p) => p.value === v)?.model ?? settings.asrModel }))}
+					onChange={(v) => void (v === "gemini" || v === "local" ? save({ asrProvider: v }) : save({ asrProvider: "whisper", asrBaseUrl: v, asrModel: ASR_PRESETS.find((p) => p.value === v)?.model ?? settings.asrModel }))}
 				/>
 			</Group>
 
-			{settings.asrProvider === "gemini" ? (
+			{settings.asrProvider === "local" ? (
+				<Group title={t("On this computer")} description={t("Whisper runs on your computer: no key, nothing sent online, free. The first time it downloads the tool and the model once. Slower than the cloud on older computers.")}>
+					<Card>
+						<Row
+							stack
+							label={t("Model")}
+							description={t("Bigger is more accurate, and slower. Good suits most videos.")}
+							control={
+								<Segmented
+									label={t("Model")}
+									equalWidth
+									value={settings.localAsrModel ?? "good"}
+									options={[
+										{ value: "fast", label: t("Fast · 150 MB") },
+										{ value: "good", label: t("Good · 500 MB") },
+										{ value: "best", label: t("Best · 1.5 GB") },
+									]}
+									onChange={(v) => void save({ localAsrModel: v })}
+								/>
+							}
+						/>
+					</Card>
+				</Group>
+			) : settings.asrProvider === "gemini" ? (
 				<Group title="Gemini" description={t("Uses the Gemini key from Settings → Translation, so there's nothing else to set up. Very accurate, with punctuation; about a minute per 2 minutes of speech, so for long movies Groq is faster.")}>
 					<Card>
 						<Row

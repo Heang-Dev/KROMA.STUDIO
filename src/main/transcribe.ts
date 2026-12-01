@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Settings, SourceCue } from "@shared/types";
 import { geminiWithFallback } from "./gemini";
-import { mapLimit, requireTool, run } from "./tools";
+import { findTool, mapLimit, requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
+import { transcribeLocally } from "./localWhisper";
 import { type Span, findGaps, keepInGaps, listenWindow } from "@shared/gaps";
 
 // Cloud speech-to-text through an OpenAI-compatible endpoint (Groq by default).
@@ -45,8 +46,11 @@ export async function transcribe(
 	onProgress: (progress: number, message: string) => void,
 	signal?: AbortSignal,
 ): Promise<{ cues: SourceCue[]; note?: string }> {
+	settings = effective(settings);
 	const useGemini = settings.asrProvider === "gemini";
 	checkKeys(settings);
+	// On this computer: the whole video in one go (it skips music and silence itself), no key.
+	if (settings.asrProvider === "local") return { cues: clean(await transcribeLocally(mediaPath, duration, language, settings, onProgress, signal)) };
 	// Gemini listens to shorter pieces (its timings stay accurate and each answer stays small); Whisper takes 10 minutes at once.
 	const pieceSeconds = useGemini ? GEMINI_CHUNK_SECONDS : CHUNK_SECONDS;
 	const windows: Span[] = [];
@@ -83,6 +87,7 @@ async function listenToGaps(mediaPath: string, duration: number, gaps: Span[], l
  * to again. Returns only the new lines.
  */
 export async function transcribeGaps(mediaPath: string, duration: number, gaps: Span[], language: string, settings: Settings, onProgress: (progress: number, message: string) => void, signal?: AbortSignal): Promise<SourceCue[]> {
+	settings = effective(settings);
 	checkKeys(settings);
 	onProgress(0, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done: 0, total: gaps.length }));
 	return listenToGaps(mediaPath, duration, gaps, language, settings, signal, (done, total) => onProgress(done / total, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done, total })));
@@ -90,13 +95,24 @@ export async function transcribeGaps(mediaPath: string, duration: number, gaps: 
 
 /** What's said in these stretches of the video (media time): to fit lines whose timing is wrong to their speech. */
 export async function transcribeWindows(mediaPath: string, windows: Span[], language: string, settings: Settings, onProgress: (progress: number, message: string) => void, signal?: AbortSignal): Promise<SourceCue[]> {
+	settings = effective(settings);
 	checkKeys(settings);
 	const report = (done: number, total: number) => onProgress(done / total, total === 1 ? t("Listening to 1 line again") : t("Listening to {n} lines again · {done}/{total}", { n: total, done, total }));
 	const heard = await listen(mediaPath, windows, language, settings, signal, report);
 	return clean(heard.segments);
 }
 
+/**
+ * The service to use: the chosen one, or this computer when the chosen one has no key yet and uv is there (so speech
+ * to text works with no key at all). Otherwise the chosen one, which then asks for its key.
+ */
+function effective(settings: Settings): Settings {
+	const missing = (settings.asrProvider === "gemini" && !settings.geminiKey) || (settings.asrProvider === "whisper" && !settings.asrKey);
+	return missing && findTool("uvx") ? { ...settings, asrProvider: "local" } : settings;
+}
+
 function checkKeys(settings: Settings): void {
+	if (settings.asrProvider === "local") return; // no key needed
 	if (settings.asrProvider === "gemini" && !settings.geminiKey) throw new Error(t("Add your free Gemini key in Settings → Translation (speech to text uses it too), or choose Groq in Settings → Speech to Text."));
 	if (settings.asrProvider !== "gemini" && !settings.asrKey) throw new Error(t("Add your speech-to-text API key in Settings → Speech to Text (Groq is free to start)."));
 }
@@ -117,12 +133,16 @@ async function listen(
 	let liteParts = 0;
 	onProgress(0, windows.length);
 	try {
-		const parts = await mapLimit(windows, useGemini ? Math.min(settings.concurrency, 3) : settings.concurrency, async ({ start, end }, i) => {
+		const local = settings.asrProvider === "local";
+		// On this computer, one stretch at a time (it uses the whole processor).
+		const parts = await mapLimit(windows, local ? 1 : useGemini ? Math.min(settings.concurrency, 3) : settings.concurrency, async ({ start, end }, i) => {
 			const chunk = join(dir, `part${i}.m4a`);
 			const length = end - start;
 			// Mono 16 kHz at 32 kbps: ~2.4 MB per 10 minutes, well under upload limits.
 			await run(ffmpeg, ["-y", "-ss", String(start), "-t", String(length), "-i", mediaPath, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "aac", "-b:a", "32k", chunk], { signal });
-			const segments = useGemini
+			const segments = local
+				? await transcribeLocally(chunk, length, language, settings, () => undefined, signal)
+				: useGemini
 				? await geminiTranscription(chunk, length, language, settings, signal, (reason) => onProgress(done, windows.length, t("{reason} · {done}/{total} parts done", { reason, done, total: windows.length })), () => liteParts++)
 				: await requestTranscription(chunk, language, settings, signal);
 			done += 1;

@@ -29,7 +29,10 @@ export function AIPanel() {
 	const transcribing = useBusy("asr");
 	const translating = useBusy("translate");
 	const busy = transcribing || translating;
-	const voicing = useBusy("voice-") || useBusy("characters-");
+	// Both hooks always run (React needs the same hooks every time).
+	const voicingLines = useBusy("voice-");
+	const findingCharacters = useBusy("characters-");
+	const voicing = voicingLines || findingCharacters;
 	const media = project.clips.length ? mainMedia() : null;
 	const site = media ? preferredSiteSubtitle(media) : null;
 	const total = project.cues.length;

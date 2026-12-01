@@ -8,6 +8,7 @@ import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session
 import { parseSubtitles } from "@shared/srt";
 import { type CaptionRequest, type ExportRequest, type MediaItem, type MyStyle, type Project, type PublishRequest, type Settings, type StoryRequest, UI_ZOOM_STEPS, isKvsVoice } from "@shared/types";
 import { fallbackCount, findGlossaryTerms, translateToKhmer, writeCaptions, type TranslateLine, translateTitles } from "./ai";
+import { lineGenders } from "./pitch";
 import { loadGlossary, loadSeriesCast, saveGlossary, saveSeriesCast } from "./glossary";
 import type { CastEntry } from "@shared/castVoices";
 import { detectBurnedSubtitles } from "./hardsubs";
@@ -423,6 +424,8 @@ function registerIpc(): void {
 	ipcMain.handle("cast:get", (_e, projectPath: string | null) => loadSeriesCast(projectPath));
 	ipcMain.handle("cast:set", (_e, projectPath: string | null, cast: CastEntry[]) => saveSeriesCast(projectPath, cast));
 	ipcMain.handle("task:glossaryFind", (_e, taskId: string, pairs: { source: string; text: string }[], language?: string) => task(taskId, (_p, s) => findGlossaryTerms(pairs, language, loadSettings(), s)));
+	// Man or woman for each line by the voice's pitch: no AI, no key (./pitch).
+	ipcMain.handle("task:genders", (_e, taskId: string, mediaPath: string, lines: { id: string; start: number; end: number }[]) => task(taskId, (p, s) => lineGenders(mediaPath, lines, p, s)));
 	ipcMain.handle("task:charactersListen", (_e, taskId: string, mediaPath: string, lines: TimedLine[], voices: VoiceChoice[], notes: string, existing?: FoundCharacter[], fixed?: Record<string, string>) =>
 		task(taskId, (p, s) => findCharactersByListening(mediaPath, lines, voices, notes, loadSettings(), p, s, existing ?? [], fixed ?? {})),
 	);

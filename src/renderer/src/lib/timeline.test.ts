@@ -103,3 +103,30 @@ describe("the line on screen", () => {
 		expect(cueAt(lines, 25)).toBe(-1);
 	});
 });
+
+describe("clip speed", () => {
+	it("makes the clip shorter or longer, stretching its lines and moving the ones after it", async () => {
+		const { setClipSpeed, placeClips, totalDuration } = await import("./timeline");
+		const clips = [
+			{ id: "a", mediaId: "m", in: 0, out: 10 },
+			{ id: "b", mediaId: "m", in: 10, out: 20 },
+		];
+		const cues = [
+			{ id: "1", start: 2, end: 4, source: "", text: "" },
+			{ id: "2", start: 12, end: 14, source: "", text: "" },
+		];
+		const fast = setClipSpeed(clips, cues, "a", 2);
+		expect(totalDuration(fast.clips)).toBe(15);
+		expect(fast.cues.map((c) => [c.start, c.end])).toEqual([
+			[1, 2],
+			[7, 9],
+		]);
+		expect(placeClips(fast.clips)[1].start).toBe(5);
+		const back = setClipSpeed(fast.clips, fast.cues, "a", 1);
+		expect(back.cues.map((c) => [c.start, c.end])).toEqual([
+			[2, 4],
+			[12, 14],
+		]);
+		expect(back.clips[0].speed).toBeUndefined();
+	});
+});
