@@ -13,6 +13,8 @@ import { probe } from "./media";
 
 const VIDEO = /\.(mp4|mkv|webm|mov|m4v)$/i;
 const INFO = "kroma.json";
+/** yt-dlp's unfinished pieces: a download in progress (.part), one format before joining (.f137.mp4), the join (.temp.mp4). */
+const PARTIAL = /\.part($|-)|\.f\d+\.\w+$|\.temp\.\w+$/i;
 
 export interface DownloadedVideo {
 	path: string;
@@ -111,7 +113,7 @@ export function listDownloads(): DownloadedVideo[] {
 			}
 			if (s.isDirectory()) {
 				if (depth > 0) walk(path, depth - 1);
-			} else if (VIDEO.test(name) && !name.includes(".part") && !seen.has(path)) {
+			} else if (VIDEO.test(name) && !PARTIAL.test(name) && !seen.has(path)) {
 				seen.add(path);
 				const info = { ...center.get(path), ...readInfo(path) };
 				out.push({ path, name: info.title || basename(name).replace(VIDEO, ""), titleTranslated: info.titleTranslated, sourceUrl: info.sourceUrl, size: s.size, added: s.mtimeMs });
@@ -130,7 +132,7 @@ export async function downloadAsMedia(video: string): Promise<MediaItem> {
 	const siteSubtitles: Record<string, string> = {};
 	const stem = basename(video).replace(VIDEO, "");
 	for (const name of readdirSync(dirname(video))) {
-		const match = name.startsWith(stem) && name.match(/\.([A-Za-z-]+)\.srt$/);
+		const match = name.startsWith(`${stem}.`) && name.match(/\.([A-Za-z-]+)\.srt$/);
 		if (match) siteSubtitles[match[1]] = join(dirname(video), name);
 	}
 	return {

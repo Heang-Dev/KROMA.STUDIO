@@ -152,7 +152,7 @@ const api = {
 	librarySize: (): Promise<number> => ipcRenderer.invoke("library:size"),
 	moveLibrary: (taskId: string, place: LibraryPlace, customDir?: string): Promise<string> => ipcRenderer.invoke("task:moveLibrary", taskId, place, customDir),
 	restartForLibrary: (): Promise<void> => ipcRenderer.invoke("library:restart"),
-	folderDefaults: (): Promise<{ exportDir: string; downloadDir: string; libraryDir: string }> => ipcRenderer.invoke("folders:defaults"),
+	folderDefaults: (): Promise<{ exportDir: string; downloadDir: string; libraryDir: string; cloudLibrary: boolean }> => ipcRenderer.invoke("folders:defaults"),
 	openFolder: (dir: string): Promise<void> => ipcRenderer.invoke("shell:openFolder", dir),
 	/** Media → Your downloads: every downloaded video, newest first. */
 	mediaDownloads: (): Promise<{ path: string; name: string; titleTranslated?: string; sourceUrl?: string; size: number; added: number }[]> => ipcRenderer.invoke("media:downloads"),

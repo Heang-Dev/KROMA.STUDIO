@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cardEpisodeTitle, drawCard, fadeAlpha } from "@/lib/brand";
+import { errorText } from "@/lib/actions";
 import { coverFrame } from "@/lib/covers";
 import { formatTime, totalDuration } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,13 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 
 /** Picks a video file for a brand clip (copied into a cloud library like any video). */
 async function pickVideo(): Promise<VideoClip | null> {
-	const [media] = await window.kroma.openMedia();
+	let media: Awaited<ReturnType<typeof window.kroma.openMedia>>[number] | undefined;
+	try {
+		[media] = await window.kroma.openMedia();
+	} catch (err) {
+		useEditor.getState().showToast(t("Couldn't add that video"), "error", errorText(err));
+		return null;
+	}
 	return media ? { kind: "video", path: media.path, name: media.name, duration: media.duration, hasAudio: media.hasAudio } : null;
 }
 
@@ -327,13 +334,22 @@ function ClipPreview({ clip, fade }: { clip: BrandClip; fade: boolean }) {
 		return () => cancelAnimationFrame(frame);
 	}, [clip, title, playing, W, H, seconds, fadeSeconds]);
 
-	// A video: from its trimmed start to its end, at its volume.
+	// A video: its volume follows the slider while it plays (the preview's loudest is the file's own; the export
+	// can go up to 150%).
+	const volume = clip.kind === "video" ? (clip.volume ?? 1) : 1;
+	useEffect(() => {
+		if (videoRef.current) videoRef.current.volume = Math.min(1, volume);
+	}, [volume]);
+	// From its trimmed start to its end: changing only the volume doesn't start it again.
+	const range = clip.kind === "video" ? videoRange(clip) : null;
+	const rangeStart = range?.start ?? 0;
+	const rangeEnd = range?.end ?? 0;
 	useEffect(() => {
 		if (clip.kind !== "video") return;
 		const video = videoRef.current;
 		if (!video) return;
-		const { start, end } = videoRange(clip);
-		video.volume = Math.min(1, clip.volume ?? 1);
+		const start = rangeStart;
+		const end = rangeEnd;
 		if (!playing) {
 			video.pause();
 			video.currentTime = start;
@@ -351,7 +367,8 @@ function ClipPreview({ clip, fade }: { clip: BrandClip; fade: boolean }) {
 		};
 		video.addEventListener("timeupdate", watch);
 		return () => video.removeEventListener("timeupdate", watch);
-	}, [clip, playing]);
+		// biome-ignore lint/correctness/useExhaustiveDependencies: the clip's start and end are what matter here
+	}, [clip.kind, rangeStart, rangeEnd, playing]);
 
 	return (
 		<div className="space-y-1.5">

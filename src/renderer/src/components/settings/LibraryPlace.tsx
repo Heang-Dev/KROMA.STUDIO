@@ -66,7 +66,7 @@ export function LibraryPlaceGroup() {
 			<TaskProgress prefix="library-" />
 			{moved && (
 				<div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2.5 text-xs">
-					<span className="min-w-0 flex-1">{t("Your work is copied to {path}. Restart Kroma to use it.", { path: home(moved) })}</span>
+					<span className="min-w-0 flex-1">{t("Your work is copied to {path}. Kroma is restarting to use it…", { path: home(moved) })}</span>
 					<Button size="sm" onClick={() => void window.kroma.restartForLibrary()}>
 						<RotateCw /> {t("Restart now")}
 					</Button>
@@ -106,7 +106,7 @@ function PlaceRow({ option, busy, onMove }: { option: LibraryOption; busy: boole
 					{option.place === "gdrive" && <span className="text-[11px] text-muted-foreground">· {t("default")}</span>}
 					{cloud && <span className="text-[11px] text-muted-foreground">· {t("{size} free", { size: cloud.free })}</span>}
 					{option.current && <Badge className="h-4 px-1.5 text-[10px]">{t("In use")}</Badge>}
-					{option.hasLibrary && <span className="text-[11px] text-primary">· {t("has your work from another computer")}</span>}
+					{option.hasLibrary && <span className="text-[11px] text-primary">· {t("already has a Kroma library")}</span>}
 				</p>
 				<p className="font-mono text-[11px] break-all text-muted-foreground">{option.dir ? home(option.dir) : t("Not on this computer yet: install its app and sign in.")}</p>
 			</div>
@@ -145,9 +145,13 @@ function MoveDialog({ target, from, onClose, onMoved }: { target: { place: Libra
 		const running = Object.values(useEditor.getState().tasks).some((task) => task.status === "running" && !task.id.startsWith("library-"));
 		if (running && !window.confirm(t("Some work is still running. It may not be copied if it finishes during the move. Move anyway?"))) return;
 		setBusy(true);
-		const dir = await runTask(`library-${Date.now()}`, t("Moving your work to {name}", { name }), (id) => window.kroma.moveLibrary(id, target.place, target.customDir), { kind: "export", done: () => ({ tone: "success", title: t("Your work is in {name}", { name }), detail: t("Restart Kroma to use it.") }) });
+		const dir = await runTask(`library-${Date.now()}`, t("Moving your work to {name}", { name }), (id) => window.kroma.moveLibrary(id, target.place, target.customDir), { kind: "export", done: () => ({ tone: "success", title: t("Your work is in {name}", { name }), detail: t("Kroma restarts to use it.") }) });
 		setBusy(false);
-		if (dir) onMoved(dir);
+		if (dir) {
+			onMoved(dir);
+			// Until Kroma restarts it still writes to the old library, so it restarts right away.
+			setTimeout(() => void window.kroma.restartForLibrary(), 1500);
+		}
 	};
 
 	return (
@@ -166,7 +170,7 @@ function MoveDialog({ target, from, onClose, onMoved }: { target: { place: Libra
 					<dd>{size === null ? <Loader2 className="size-3 animate-spin" /> : size < 0 ? "?" : sizeText(size)}</dd>
 				</dl>
 				{target?.hasLibrary && (
-					<p className="rounded-md border border-primary/40 bg-primary/5 px-2.5 py-2 text-xs leading-relaxed">{t("There's already a Kroma library here, from another computer. Kroma uses it and adds the work from this computer that isn't there yet. Nothing in it is replaced.")}</p>
+					<p className="rounded-md border border-primary/40 bg-primary/5 px-2.5 py-2 text-xs leading-relaxed">{t("There's already a Kroma library here (from another computer, or one you used before). Kroma keeps the newer copy of each file and adds what's missing.")}</p>
 				)}
 				{target?.place !== "local" && target?.place !== "custom" && (
 					<p className="text-xs leading-relaxed text-muted-foreground">{t("The cloud's app uploads the files in the background; big videos take a while. Make sure your plan has room for them.")}</p>

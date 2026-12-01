@@ -61,23 +61,29 @@ const translatingMedia = new Set<string>();
  * Every video in Media gets its title in the subtitles' language too (not only the project's first one), once, in the
  * background. The project's own translated title is reused for its video; off in Settings → Downloads.
  */
-export async function translateMediaTitles(): Promise<void> {
+export async function translateMediaTitles(again: string[] = []): Promise<void> {
 	const { project } = state();
 	const lang = languageOf(project.language);
 	const stem = (name: string) => name.replace(/\.[^.]+$/, "").trim();
-	const todo = project.media.filter((m) => !m.titleTranslated && !translatingMedia.has(m.id) && hasWrongScript(stem(m.name), lang.code));
+	// `again`: these videos are translated anew ("Translate the title again"), whatever they have and the setting.
+	const todo = project.media.filter((m) => !translatingMedia.has(m.id) && (again.includes(m.id) || (!m.titleTranslated && hasWrongScript(stem(m.name), lang.code))));
 	if (!todo.length) return;
-	const view = await window.kroma.getSettings().catch(() => null);
+	const view = again.length ? null : await window.kroma.getSettings().catch(() => null);
 	if (view && view.translateTitles === false) return;
 	for (const m of todo) {
 		translatingMedia.add(m.id);
 		try {
 			const current = state().project;
 			const projectVideo = current.media.find((x) => x.id === current.clips[0]?.mediaId) ?? current.media[0];
-			// The project's title came from this video: the same translation.
-			const title = projectVideo?.id === m.id && current.titleTranslated ? current.titleTranslated : await window.kroma.translateTitle(stem(m.name), lang.code).catch(() => "");
-			if (!title) continue;
-			state().update((p) => ({ ...p, media: p.media.map((x) => (x.id === m.id ? { ...x, titleTranslated: title } : x)) }), false);
+			const fresh = again.includes(m.id);
+			// The project's title came from this video: the same translation (unless asked to translate it again).
+			const title = !fresh && projectVideo?.id === m.id && current.titleTranslated ? current.titleTranslated : await window.kroma.translateTitle(stem(m.name), lang.code).catch(() => "");
+			if (!title) {
+				if (fresh) state().showToast(t("Couldn't translate the title"), "error", t("Check your translator in Settings → Translation."));
+				continue;
+			}
+			// Translated again for the project's video: the project's own title follows (the cover uses it).
+			state().update((p) => ({ ...p, ...(fresh && projectVideo?.id === m.id ? { titleTranslated: title } : {}), media: p.media.map((x) => (x.id === m.id ? { ...x, titleTranslated: title } : x)) }), false);
 			void window.kroma.rememberDownload?.(m.path, { titleTranslated: title });
 		} finally {
 			translatingMedia.delete(m.id);
@@ -95,8 +101,20 @@ export function removeMedia(id: string): void {
 	if (!media) return;
 	const clips = project.clips.filter((c) => c.mediaId === id).length;
 	if (clips && !window.confirm(clips === 1 ? t("Remove this video from the project? Its clip on the timeline goes too. The file isn't deleted.") : t("Remove this video from the project? Its {n} clips on the timeline go too. The file isn't deleted.", { n: clips }))) return;
+	const index = project.media.findIndex((m) => m.id === id);
+	const removedClips = project.clips.map((c, i) => ({ c, i })).filter(({ c }) => c.mediaId === id);
 	update((p) => ({ ...p, media: p.media.filter((m) => m.id !== id), clips: p.clips.filter((c) => c.mediaId !== id) }));
-	showToast(t("Removed from the project"), "info", short(media.titleTranslated || media.name), { label: t("Undo"), onClick: undo });
+	// Undo puts this video and its clips back where they were, even after other edits since.
+	const restore = () =>
+		update((p) => {
+			if (p.media.some((m) => m.id === id)) return p;
+			const media2 = [...p.media];
+			media2.splice(Math.min(index, media2.length), 0, media);
+			const clips = [...p.clips];
+			for (const { c, i } of removedClips) clips.splice(Math.min(i, clips.length), 0, c);
+			return { ...p, media: media2, clips };
+		});
+	showToast(t("Removed from the project"), "info", short(media.titleTranslated || media.name), { label: t("Undo"), onClick: restore });
 }
 
 /** Adds a video you downloaded before (Media → Your downloads) to the project. */
@@ -114,9 +132,16 @@ export function appendToTimeline(media: MediaItem): void {
 }
 
 export async function importFiles(): Promise<void> {
-	const items = await window.kroma.openMedia();
-	addMedia(items);
+	try {
+		addMedia(await window.kroma.openMedia());
+	} catch (err) {
+		// A cloud library copies the file in first: a full disk or plan stops it.
+		state().showToast(t("Couldn't add that video"), "error", errorText(err));
+	}
 }
+
+/** An error as people read it (without Electron's "Error invoking remote method …" prefix). */
+export const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
 export async function downloadFromLink(url: string): Promise<MediaItem | null> {
 	const result = await runTask(`download-${Date.now()}`, "Download", (id) => window.kroma.download(id, url.trim()), { kind: "downloads", done: false, retry: () => downloadFromLink(url) });
@@ -500,13 +525,20 @@ export async function exportFormat(format: PostFormat, quality: ExportQuality, o
 // Projects are replaced, never changed in place, so each version's fingerprint is worked out once (the step bar asks
 // on every playback tick).
 const fingerprints = new WeakMap<Project, string>();
+const FILE_KEYS = new Set(["path", "logo", "backgroundImage", "audioPath"]);
 export function videoFingerprint(p: Project): string {
 	const cached = fingerprints.get(p);
 	if (cached) return cached;
-	const parts: unknown[] = [p.aspect, p.fit, p.media.map((m) => m.path), p.clips, p.cues, p.style, p.objects, p.voice];
-	// The intro and outro too, only when there are any (so older projects keep their fingerprint).
-	if (p.brand && (p.brand.intro || p.brand.outro || p.brand.sponsors?.length)) parts.push(p.brand);
-	const text = JSON.stringify(parts);
+	const voice = p.voice?.backgrounds ? { ...p.voice, backgrounds: Object.fromEntries(Object.entries(p.voice.backgrounds).map(([id, path]) => [id, { path }])) } : p.voice;
+	const parts: unknown[] = [p.aspect, p.fit, p.media.map((m) => ({ path: m.path })), p.clips, p.cues, p.style, p.objects, voice];
+	// The intro, sponsors and outro too, only when there are any; a title card shows the episode's title.
+	if (p.brand && (p.brand.intro || p.brand.outro || p.brand.sponsors?.length)) {
+		const clips = [p.brand.intro, p.brand.outro, ...(p.brand.sponsors ?? []).map((s) => s.clip)];
+		parts.push(p.brand, clips.some((c) => c?.kind === "card" && c.episodeTitle) ? p.titleTranslated || p.name : null);
+	}
+	// Files by their name, not their full path, so a project opened on another computer (a cloud library) still
+	// matches its export.
+	const text = JSON.stringify(parts, (key, value) => (typeof value === "string" && FILE_KEYS.has(key) ? (value.split(/[\\/]/).pop() ?? value) : value));
 	let h = 5381;
 	for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
 	const print = `${text.length}:${(h >>> 0).toString(36)}`;
@@ -546,7 +578,13 @@ export function editorLocked(): boolean {
 export async function saveProject(saveAs = false): Promise<void> {
 	if (editorLocked()) return;
 	const { project, projectPath, markSaved, showToast } = state();
-	const path = await window.kroma.saveProject(project, saveAs ? null : projectPath);
+	let path: string | null;
+	try {
+		path = await window.kroma.saveProject(project, saveAs ? null : projectPath);
+	} catch (err) {
+		showToast(t("Couldn't save the project"), "error", errorText(err));
+		return;
+	}
 	if (path) {
 		markSaved(path);
 		showToast(t("Project saved."));
