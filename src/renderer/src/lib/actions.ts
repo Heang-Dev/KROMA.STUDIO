@@ -505,7 +505,7 @@ export function videoFingerprint(p: Project): string {
 	if (cached) return cached;
 	const parts: unknown[] = [p.aspect, p.fit, p.media.map((m) => m.path), p.clips, p.cues, p.style, p.objects, p.voice];
 	// The intro and outro too, only when there are any (so older projects keep their fingerprint).
-	if (p.brand && (p.brand.intro || p.brand.outro)) parts.push(p.brand);
+	if (p.brand && (p.brand.intro || p.brand.outro || p.brand.sponsors?.length)) parts.push(p.brand);
 	const text = JSON.stringify(parts);
 	let h = 5381;
 	for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;

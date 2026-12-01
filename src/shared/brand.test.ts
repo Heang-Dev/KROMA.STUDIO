@@ -30,6 +30,11 @@ describe("intro and outro", () => {
 		expect(other.brand?.off).toBe(true);
 	});
 
+	it("carries the fade setting with the look", () => {
+		const look = lookOf(project({ brand: { intro, fade: false } }));
+		expect(applyLook(project({ name: "EP2" }), look).brand?.fade).toBe(false);
+	});
+
 	it("leaves a video's intro alone when the look was saved before intros existed", () => {
 		const { brand: _b, ...older } = lookOf(project());
 		const kept = applyLook(project({ brand: { intro } }), older);

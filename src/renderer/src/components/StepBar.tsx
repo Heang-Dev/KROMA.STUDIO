@@ -16,6 +16,7 @@ import { EngineStatusItem } from "./EngineStatus";
 import { BackgroundWork } from "./BackgroundWork";
 import { useBatch } from "@/lib/batch";
 import { STEP_LABEL } from "@shared/batch";
+import { exportedLength } from "@shared/brand";
 import { t, uiLanguage } from "@shared/i18n";
 import { ListChecks, Loader2 } from "lucide-react";
 
@@ -152,7 +153,8 @@ const EXPORT_SIZES: { quality: ExportQuality; label: string; hint: string; icon:
 /** The export sizes with their estimated file size, opened from the Export button or the Export step. */
 export function ExportMenu({ children }: { children: ReactNode }) {
 	const aspect = useEditor((s) => s.project.aspect);
-	const duration = useEditor((s) => totalDuration(s.project.clips));
+	// The exported length: your video with its intro, sponsors and outro (Style → Brand).
+	const duration = useEditor((s) => exportedLength(totalDuration(s.project.clips), s.project.brand));
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>

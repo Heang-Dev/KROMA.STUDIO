@@ -129,7 +129,7 @@ export async function downloadLink(
 	media.siteSubtitles = siteSubtitles;
 	// Kept next to the video, so it's listed with its title in Media's "Your downloads" later.
 	try {
-		writeFileSync(join(dir, "kroma.json"), JSON.stringify({ title: media.name, sourceUrl: url }, null, "\t"));
+		writeFileSync(`${file}.kroma.json`, JSON.stringify({ title: media.name, sourceUrl: url }, null, "\t"));
 	} catch {
 		// Only the listing's title is lost.
 	}
