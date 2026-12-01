@@ -36,7 +36,7 @@ export function HeaderBar({ stars }: { stars: number | null }) {
 		<header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur-md">
 			<div className={cn(wrap, "relative flex h-[60px] items-center gap-6")}>
 				<Logo href={localize("/", lang)} />
-				<nav aria-label="Main" className="hidden gap-5 text-[13.5px] md:flex">
+				<nav aria-label="Main" className="hidden items-center gap-5 text-[13.5px] lg:flex">
 					{nav.map((l) => {
 						// The page you're on (Voices, Docs, Changelog) is marked in Kroma's purple.
 						const on = !l.href.includes("#") && pathname.startsWith(l.href);
@@ -46,11 +46,11 @@ export function HeaderBar({ stars }: { stars: number | null }) {
 							</Link>
 						);
 					})}
+					<CommunityMenu label={t.community} hints={t.channels} />
 				</nav>
-				{/* Community, GitHub, language and theme sit together in one slim toolbar, as tall as the Download button. */}
+				{/* GitHub, language and theme sit together in one slim toolbar, as tall as the Download button. */}
 				<div className="ml-auto flex items-center gap-2">
 					<div className="flex h-8 items-center rounded-md border bg-background p-0.5">
-						<CommunityMenu label={t.community} className={cn(TOOL, "hidden lg:inline-flex")} />
 						<Button asChild variant="ghost" size="sm" className={cn(TOOL, "hidden gap-1.5 px-2 sm:inline-flex", !showStars && "w-7 px-0")}>
 							<a href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label={`GitHub${showStars ? `, ${stars} stars` : ""}`} title="GitHub">
 								<BrandIcon name="github" />
@@ -70,8 +70,10 @@ export function HeaderBar({ stars }: { stars: number | null }) {
 						<Link href={localize("/download/", lang)}>{t.download}</Link>
 					</Button>
 					<MobileMenu
-						labels={{ open: t.menuOpen, close: t.menuClose }}
-						links={[...nav, { href: localize("/download/", lang), label: t.download }, { href: GITHUB_URL, label: t.github }, ...communityLinks().map((c) => ({ href: c.href, label: c.label }))]}
+						labels={{ open: t.menuOpen, close: t.menuClose, community: t.community }}
+						links={nav}
+						download={{ href: localize("/download/", lang), label: t.download }}
+						channels={[{ name: "github" as const, label: "GitHub", href: GITHUB_URL }, ...communityLinks()].map((c) => ({ ...c, hint: t.channels[c.name] }))}
 					/>
 				</div>
 			</div>

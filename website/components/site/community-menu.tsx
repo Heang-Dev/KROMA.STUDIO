@@ -1,44 +1,47 @@
 "use client";
 
-import { ChevronDown, UsersRound } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { Button } from "@/components/ui/button";
 import { communityLinks } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { BrandIcon } from "./brand-icons";
 
+export type ChannelHints = Record<"github" | "discord" | "telegram" | "facebook" | "youtube", string>;
+
 /**
- * Discord, Telegram, Facebook, YouTube… behind one button in the header, so the toolbar stays calm however many
- * channels there are. Built like the language switcher. The home page and the footer list them in full.
+ * "Community ▾" in the main nav: Discord, Telegram, Facebook, YouTube, each with its icon and what it's for, so the
+ * toolbar stays calm however many channels there are. The phone menu and the footer list them too.
  */
-export function CommunityMenu({ label, className }: { label: string; className?: string }) {
+export function CommunityMenu({ label, hints, className }: { label: string; hints: ChannelHints; className?: string }) {
 	const links = communityLinks();
 	if (!links.length) return null;
 	return (
 		<DropdownMenu.Root modal={false}>
-			<DropdownMenu.Trigger asChild>
-				<Button variant="ghost" size="sm" aria-label={label} title={label} className={cn("gap-1 px-1.5", className)}>
-					<UsersRound />
-					<ChevronDown className="size-3! opacity-60" />
-				</Button>
+			<DropdownMenu.Trigger className={cn("group inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground data-[state=open]:text-foreground", className)}>
+				{label}
+				<ChevronDown className="size-3.5 opacity-70 transition-transform group-data-[state=open]:rotate-180" />
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
 				<DropdownMenu.Content
-					align="end"
-					sideOffset={6}
-					className="z-50 min-w-44 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+					align="start"
+					sideOffset={10}
+					className="z-50 w-64 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
 				>
-					<DropdownMenu.Label className="px-2.5 pt-1 pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</DropdownMenu.Label>
 					{links.map((c) => (
 						<DropdownMenu.Item key={c.name} asChild>
 							<a
 								href={c.href}
 								target="_blank"
 								rel="noreferrer"
-								className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] text-foreground no-underline outline-none select-none data-[highlighted]:bg-accent"
+								className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-foreground no-underline outline-none select-none data-[highlighted]:bg-accent"
 							>
-								<BrandIcon name={c.name} className="size-4 text-muted-foreground" />
-								{c.label}
+								<span className="grid size-8 shrink-0 place-items-center rounded-md border bg-background">
+									<BrandIcon name={c.name} className="size-4" />
+								</span>
+								<span className="grid leading-tight">
+									<span className="text-[13px] font-medium">{c.label}</span>
+									<span className="text-[12px] text-muted-foreground">{hints[c.name]}</span>
+								</span>
 							</a>
 						</DropdownMenu.Item>
 					))}
