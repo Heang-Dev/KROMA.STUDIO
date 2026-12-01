@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readStored, writeStored } from "./library";
 import { dirname, join } from "node:path";
 import { type BrowserWindow, dialog } from "electron";
 import { type BatchState, EMPTY_BATCH, type PostFormat, afterRestart, exportPathFor } from "@shared/batch";
@@ -13,7 +14,7 @@ const batchFile = () => join(LIBRARY_DIR, "batch.json");
 
 export function readBatch(): BatchState {
 	try {
-		const saved = JSON.parse(readFileSync(batchFile(), "utf8")) as Partial<BatchState>;
+		const saved = readStored<Partial<BatchState>>(batchFile());
 		return afterRestart({ items: saved.items ?? [], options: { ...EMPTY_BATCH.options, ...saved.options } });
 	} catch {
 		// First time: writing the posts is on when there's an AI key to write them with.
@@ -25,9 +26,7 @@ export function readBatch(): BatchState {
 /** Written to a temporary file first, so a crash never leaves half a list. */
 export function writeBatch(state: BatchState): void {
 	mkdirSync(LIBRARY_DIR, { recursive: true });
-	const tmp = `${batchFile()}.tmp`;
-	writeFileSync(tmp, JSON.stringify(state, null, "\t"));
-	renameSync(tmp, batchFile());
+	writeStored(batchFile(), state);
 }
 
 /** Asks for project files (several at once). */

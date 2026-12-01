@@ -36,6 +36,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Separator } from "./components/ui/separator";
 import { TooltipProvider } from "./components/ui/tooltip";
 import * as actions from "./lib/actions";
+import { placeName } from "./components/settings/LibraryPlace";
 import { exportVideo, openProject, restoreAutosave, saveProject, startAutosave, startNewProject } from "./lib/actions";
 import { planVoice } from "@shared/voice";
 import { applyAppearance } from "./lib/appearance";
@@ -70,6 +71,7 @@ export function App() {
 	// Downloads marked "Then process them in Batch" go to Batch as they finish.
 	useEffect(() => startAutoBatch(), []);
 	useEffect(() => startNotifications(), []);
+	useEffect(() => void offerCloudLibrary(), []);
 	useEffect(() => {
 		let stop: (() => void) | undefined;
 		// An extra window (New Window) asks before closing when its project isn't saved to a file.
@@ -421,4 +423,29 @@ function useShortcuts(): void {
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
+}
+
+/**
+ * Once: someone whose work is on this computer while Google Drive (or another cloud) is installed is offered to keep
+ * it there instead (Settings → Folders). New installs with Google Drive use it from the start, so they never see this.
+ */
+async function offerCloudLibrary(): Promise<void> {
+	const KEY = "kroma.cloudOffer";
+	try {
+		if (localStorage.getItem(KEY)) return;
+	} catch {
+		return;
+	}
+	const info = await window.kroma.libraryInfo?.().catch(() => null);
+	const { e2e, smoke } = await window.kroma.info();
+	if (!info || e2e || smoke || info.current.place !== "local") return;
+	const cloud = info.options.find((o) => o.place === "gdrive" && o.dir) ?? info.options.find((o) => o.place !== "local" && o.place !== "custom" && o.dir);
+	if (!cloud) return;
+	try {
+		localStorage.setItem(KEY, "shown");
+	} catch {
+		// shown again next time
+	}
+	const name = placeName(cloud.place);
+	setTimeout(() => useEditor.getState().showToast(t("Keep your work on {name}?", { name }), "info", t("Your projects and videos are only on this computer. In {name} they're kept online and open on any computer.", { name }), { label: t("Set up"), onClick: () => useEditor.getState().openSettings("folders") }), 4000);
 }

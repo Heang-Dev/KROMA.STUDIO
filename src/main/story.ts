@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readStored, writeStored } from "./library";
 import { join } from "node:path";
 import type { Settings, StoryRecord, StoryRequest } from "@shared/types";
 import { parseStory } from "@shared/story";
@@ -88,7 +89,7 @@ export async function tellStory(
 		created: Date.now(),
 		...(redo ? { redoneLine: redo.line } : {}),
 	};
-	writeFileSync(join(dir, "story.json"), JSON.stringify(record, null, "\t"));
+	writeStored(join(dir, "story.json"), record);
 	return withPaths(record);
 }
 
@@ -101,7 +102,7 @@ function withPaths(record: StoryRecord): StoryRecord {
 
 export function readStory(id: string): StoryRecord | null {
 	try {
-		return withPaths(JSON.parse(readFileSync(join(dirOf(id), "story.json"), "utf8")) as StoryRecord);
+		return withPaths(readStored<StoryRecord>(join(dirOf(id), "story.json")));
 	} catch {
 		return null;
 	}

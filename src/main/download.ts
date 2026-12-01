@@ -1,27 +1,18 @@
-import { app } from "electron";
 import { mkdirSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { downloadErrorMessage, normalizeLink } from "@shared/links";
 import type { DownloadResult } from "@shared/types";
 import { probe } from "./media";
 import { findTool, requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
+import { LIBRARY } from "./library";
 
-// The Movies folder on a Mac, Videos on Windows and Linux.
 /**
- * Kroma's library (downloads, exports, the Batch list, stories, voices). KROMA_LIBRARY_DIR points test runs at a
- * temporary folder, so they never touch the real library (like KROMA_USER_DATA for the settings).
+ * Kroma's library (downloads, exports, the Batch list, stories, voices): Google Drive, another cloud, this computer
+ * or any folder (see ./library). KROMA_LIBRARY_DIR points test runs at a temporary folder, so they never touch the
+ * real library (like KROMA_USER_DATA for the settings).
  */
-export const LIBRARY_DIR = process.env.KROMA_LIBRARY_DIR || join(videosDir(), "Kroma Studio");
-
-function videosDir(): string {
-	try {
-		return app.getPath("videos");
-	} catch {
-		return join(homedir(), process.platform === "darwin" ? "Movies" : "Videos");
-	}
-}
+export const LIBRARY_DIR = LIBRARY.dir;
 
 // Chinese first (Bilibili's AI subtitles are "ai-zh"), then English as a fallback source.
 const SUB_LANGS = "zh-Hans,zh-Hant,zh,zh-CN,zh-TW,ai-zh,en";

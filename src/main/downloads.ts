@@ -4,6 +4,7 @@
 // and picks up where it stopped when Kroma starts again (yt-dlp resumes its .part files).
 
 import { randomUUID } from "node:crypto";
+import { readStored, writeStored } from "./library";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { hasWrongScript } from "@shared/languages";
 import { translateTitles } from "./ai";
@@ -124,7 +125,7 @@ export function downloadState(): DownloadCenterState {
 /** Loads the saved queue. Downloads that were running when Kroma closed start again (`resume`). */
 export function startDownloadCenter(resume: boolean): void {
 	try {
-		const saved = JSON.parse(readFileSync(centerFile(), "utf8")) as Partial<DownloadCenterState>;
+		const saved = readStored<Partial<DownloadCenterState>>(centerFile());
 		state = {
 			items: (saved.items ?? []).map((i) => (i.status === "downloading" ? { ...i, status: "waiting", progress: 0, speed: undefined, secondsLeft: undefined } : i)),
 			options: { ...DEFAULT_DOWNLOAD_OPTIONS, ...saved.options },
@@ -154,9 +155,7 @@ export function flush(): void {
 	for (const w of BrowserWindow.getAllWindows()) w.webContents.send("downloads:update", state);
 	try {
 		mkdirSync(centerDir(), { recursive: true });
-		const tmp = `${centerFile()}.tmp`;
-		writeFileSync(tmp, JSON.stringify(state, null, "\t"));
-		renameSync(tmp, centerFile());
+		writeStored(centerFile(), state);
 	} catch {
 		// The library folder may be unavailable for a moment; the next change saves again.
 	}
@@ -228,9 +227,9 @@ async function translateItemTitles(items: DownloadItem[]): Promise<void> {
 /** Writes a translated title into a project file (made before the translation came back). */
 function giveProjectTitle(path: string, title: string): void {
 	try {
-		const project = JSON.parse(readFileSync(path, "utf8")) as { titleTranslated?: string };
+		const project = readStored<{ titleTranslated?: string }>(path);
 		if (project.titleTranslated) return;
-		writeFileSync(path, JSON.stringify({ ...project, titleTranslated: title }, null, "\t"));
+		writeStored(path, { ...project, titleTranslated: title });
 	} catch {
 		// the project was moved or isn't readable: the translation stays on the download
 	}
@@ -521,7 +520,7 @@ function projects(): Map<string, string> {
 			const path = join(dir, name);
 			if (name.endsWith(".kroma")) {
 				try {
-					const project = JSON.parse(readFileSync(path, "utf8")) as Project;
+					const project = readStored<Project>(path);
 					for (const m of project.media ?? []) projectIndex!.set(m.sourceUrl ?? fileLink(m.path), path);
 				} catch {
 					// Not a project we can read.
@@ -548,7 +547,7 @@ function ensureProject(item: DownloadItem, media: MediaItem): string {
 	let path = join(dir, `${stem}.kroma`);
 	for (let n = 2; existsSync(path); n++) path = join(dir, `${stem} (${n}).kroma`);
 	const fresh = buildProject(media, item.title, randomUUID);
-	writeFileSync(path, JSON.stringify(item.titleTranslated ? { ...fresh, titleTranslated: item.titleTranslated } : fresh, null, "\t"));
+	writeStored(path, item.titleTranslated ? { ...fresh, titleTranslated: item.titleTranslated } : fresh);
 	projects().set(item.url, path);
 	return path;
 }
@@ -633,7 +632,7 @@ export function stopDownloads(): void {
 	clearTimeout(flushTimer);
 	try {
 		mkdirSync(centerDir(), { recursive: true });
-		writeFileSync(centerFile(), JSON.stringify(state, null, "\t"));
+		writeStored(centerFile(), state);
 	} catch {
 		// Nothing more to do while quitting.
 	}

@@ -9,6 +9,7 @@ import type { FoundSubtitles } from "@shared/hardsubs";
 import type { DownloadCenterState, DownloadOptions, FilledTitle, ImportPick, ListedSource, ListedVideo } from "@shared/downloads";
 import type { CaptionRequest, DownloadResult, ExportRequest, MediaItem, PlatformCaption, Project, Settings, SettingsView, SourceCue, TaskProgress, VoiceLine, MediaVisuals, KvsStatus, KvsVoice, StoryRecord, StoryRequest, PostAccount, PostProfile, PublishRequest, PublishResult, UpdateState, MyStyle } from "@shared/types";
 import type { ChannelPreset } from "@shared/channels";
+import type { LibraryInfo, LibraryPlace } from "@shared/cloud";
 
 const api = {
 	info: (): Promise<{ slot: number; tools: { ffmpeg: boolean; ffprobe: boolean; ytdlp: boolean; uv: boolean }; platform: string; installHints: { ffmpeg: string; ytdlp: string; uv: string }; libraryDir: string; version: string; smoke: boolean; e2e: boolean; firstRun: boolean }> => ipcRenderer.invoke("app:info"),
@@ -146,6 +147,11 @@ const api = {
 
 	pickImage: (): Promise<string | null> => ipcRenderer.invoke("dialog:pickImage"),
 	chooseFolder: (current: string): Promise<string | null> => ipcRenderer.invoke("dialog:chooseFolder", current),
+	/** Where Kroma keeps your work, and the clouds it could go to (src/main/library.ts). */
+	libraryInfo: (): Promise<LibraryInfo> => ipcRenderer.invoke("library:info"),
+	librarySize: (): Promise<number> => ipcRenderer.invoke("library:size"),
+	moveLibrary: (taskId: string, place: LibraryPlace, customDir?: string): Promise<string> => ipcRenderer.invoke("task:moveLibrary", taskId, place, customDir),
+	restartForLibrary: (): Promise<void> => ipcRenderer.invoke("library:restart"),
 	folderDefaults: (): Promise<{ exportDir: string; downloadDir: string; libraryDir: string }> => ipcRenderer.invoke("folders:defaults"),
 	openFolder: (dir: string): Promise<void> => ipcRenderer.invoke("shell:openFolder", dir),
 	saveVideoDialog: (name: string): Promise<string | null> => ipcRenderer.invoke("dialog:saveVideo", name),
