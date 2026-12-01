@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.8.1 — 2026-12-01
+
+Posting fixes: Facebook Pages, honest results, and a warning before long YouTube videos.
+
+- **Post to your Facebook Page again.** With more than one Page on your Facebook account, the **Facebook Page** list in **Settings → Posting** came up empty, so Facebook posts couldn't start. It lists your Pages again, and shows **Choose a Page** until you pick the one to post to.
+- **No more "Not posted" for videos that went up.** While YouTube or Facebook was still processing a video, Kroma could report **Not posted to YouTube**, even though the video appeared a few seconds later. Kroma now waits for the platform to finish, and when a post really fails, it shows the reason the platform gave.
+- **A warning before long YouTube videos.** YouTube removes videos over 15 minutes from channels that haven't turned on long videos, without saying so. Before posting one, Kroma asks whether your channel has them on; **Cancel** opens YouTube's verification page. Once your channel is verified, turn on **YouTube long videos are on** in **Settings → Posting** (or answer **OK** once) and Kroma stops asking. In **Batch**, a long video stops with the reason instead.
+
 ## 0.8.0 — 2026-11-30
 
 Channel presets: set up your channel once, then use it for every video.
