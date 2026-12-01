@@ -289,6 +289,8 @@ export interface Settings {
 	postProfile: string;
 	/** The Facebook Page videos are posted to. */
 	facebookPageId: string;
+	/** The YouTube channel can post videos over 15 minutes (its long videos are turned on), so Kroma doesn't ask. */
+	youtubeLongVideos: boolean;
 	/** Download new versions in the background and offer "Restart to update". */
 	autoUpdate: boolean;
 	/** System notifications when work finishes or fails while Kroma is in the background (Settings → Notifications). */
@@ -479,7 +481,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	theme: "dark",
 	uiZoom: 0.9,	postKey: "",
 	postProfile: "",
-	facebookPageId: "",	autoUpdate: true,
+	facebookPageId: "",
+	youtubeLongVideos: false,	autoUpdate: true,
 	notifySystem: true,
 	notifyOnlyErrors: false,
 	uiLanguage: "auto",
