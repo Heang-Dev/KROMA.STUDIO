@@ -25,7 +25,7 @@ function sizeText(bytes: number): string {
 
 export function LibraryPlaceGroup() {
 	const [info, setInfo] = useState<LibraryInfo | null>(null);
-	const [target, setTarget] = useState<{ place: LibraryPlace; dir?: string; customDir?: string } | null>(null);
+	const [target, setTarget] = useState<{ place: LibraryPlace; dir?: string; customDir?: string; hasLibrary?: boolean } | null>(null);
 	const [moved, setMoved] = useState<string | null>(null);
 	const moving = useBusy("library-");
 	const refresh = () => void window.kroma.libraryInfo().then(setInfo);
@@ -50,7 +50,7 @@ export function LibraryPlaceGroup() {
 			)}
 			<Card>
 				{info.options.map((o) => (
-					<PlaceRow key={o.place} option={o} busy={moving} onMove={() => setTarget({ place: o.place, dir: o.dir })} />
+					<PlaceRow key={o.place} option={o} busy={moving} onMove={() => setTarget({ place: o.place, dir: o.dir, hasLibrary: o.hasLibrary })} />
 				))}
 				<div className="flex items-center gap-3 py-3">
 					<FolderOpen className="size-4 shrink-0 text-muted-foreground" />
@@ -106,6 +106,7 @@ function PlaceRow({ option, busy, onMove }: { option: LibraryOption; busy: boole
 					{option.place === "gdrive" && <span className="text-[11px] text-muted-foreground">· {t("default")}</span>}
 					{cloud && <span className="text-[11px] text-muted-foreground">· {t("{size} free", { size: cloud.free })}</span>}
 					{option.current && <Badge className="h-4 px-1.5 text-[10px]">{t("In use")}</Badge>}
+					{option.hasLibrary && <span className="text-[11px] text-primary">· {t("has your work from another computer")}</span>}
 				</p>
 				<p className="font-mono text-[11px] break-all text-muted-foreground">{option.dir ? home(option.dir) : t("Not on this computer yet: install its app and sign in.")}</p>
 			</div>
@@ -128,7 +129,7 @@ function PlaceRow({ option, busy, onMove }: { option: LibraryOption; busy: boole
 	);
 }
 
-function MoveDialog({ target, from, onClose, onMoved }: { target: { place: LibraryPlace; dir?: string; customDir?: string } | null; from: string; onClose: () => void; onMoved: (dir: string) => void }) {
+function MoveDialog({ target, from, onClose, onMoved }: { target: { place: LibraryPlace; dir?: string; customDir?: string; hasLibrary?: boolean } | null; from: string; onClose: () => void; onMoved: (dir: string) => void }) {
 	const [size, setSize] = useState<number | null>(null);
 	const [busy, setBusy] = useState(false);
 	useEffect(() => {
@@ -164,6 +165,9 @@ function MoveDialog({ target, from, onClose, onMoved }: { target: { place: Libra
 					<dt className="text-muted-foreground">{t("Size")}</dt>
 					<dd>{size === null ? <Loader2 className="size-3 animate-spin" /> : size < 0 ? "?" : sizeText(size)}</dd>
 				</dl>
+				{target?.hasLibrary && (
+					<p className="rounded-md border border-primary/40 bg-primary/5 px-2.5 py-2 text-xs leading-relaxed">{t("There's already a Kroma library here, from another computer. Kroma uses it and adds the work from this computer that isn't there yet. Nothing in it is replaced.")}</p>
+				)}
 				{target?.place !== "local" && target?.place !== "custom" && (
 					<p className="text-xs leading-relaxed text-muted-foreground">{t("The cloud's app uploads the files in the background; big videos take a while. Make sure your plan has room for them.")}</p>
 				)}

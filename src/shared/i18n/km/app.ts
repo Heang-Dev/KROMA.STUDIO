@@ -477,6 +477,8 @@ const km: Record<string, string> = {
 	To: "ទៅ",
 	"The cloud's app uploads the files in the background; big videos take a while. Make sure your plan has room for them.": "កម្មវិធីពពកផ្ទុកឯកសារឡើងនៅខាងក្រោយ៖ វីដេអូធំៗត្រូវការពេលបន្តិច។ ត្រូវប្រាកដថាគម្រោងរបស់អ្នកមានទំហំគ្រប់គ្រាន់សម្រាប់ពួកវា។",
 	"Move here": "ផ្លាស់មកទីនេះ",
+	"There's already a Kroma library here, from another computer. Kroma uses it and adds the work from this computer that isn't there yet. Nothing in it is replaced.": "មានបណ្ណាល័យ Kroma នៅទីនេះរួចហើយ ពីកុំព្យូទ័រផ្សេង។ Kroma ប្រើវា ហើយបន្ថែមការងារពីកុំព្យូទ័រនេះដែលមិនទាន់មាននៅទីនោះ។ គ្មានអ្វីនៅក្នុងវាត្រូវបានជំនួសទេ។",
+	"has your work from another computer": "មានការងាររបស់អ្នកពីកុំព្យូទ័រផ្សេង",
 };
 
 export default km;

@@ -139,7 +139,7 @@ export function libraryInfo(): LibraryInfo {
 	const clouds = cloudsHere();
 	const options: LibraryOption[] = CLOUDS.filter((c) => c.platforms.includes(process.platform) || clouds[c.id]).map((c) => {
 		const dir = clouds[c.id] ? join(clouds[c.id]!, LIBRARY_NAME) : undefined;
-		return { place: c.id, dir, current: LIBRARY.place === c.id && Boolean(dir) && dir === LIBRARY.dir };
+		return { place: c.id, dir, current: LIBRARY.place === c.id && Boolean(dir) && dir === LIBRARY.dir, hasLibrary: Boolean(dir) && dir !== LIBRARY.dir && isLibrary(dir!) };
 	});
 	options.push({ place: "local", dir: computerLibrary(), current: LIBRARY.dir === computerLibrary() });
 	if (LIBRARY.place === "custom" && LIBRARY.dir !== computerLibrary()) options.push({ place: "custom", dir: LIBRARY.dir, current: true });
@@ -162,7 +162,7 @@ async function listFiles(root: string, rel = ""): Promise<{ rel: string; size: n
 	}
 	const out: { rel: string; size: number }[] = [];
 	for (const name of names) {
-		if (name === ".DS_Store") continue;
+		if (name === ".DS_Store" || name.endsWith(".copying")) continue;
 		const r = rel ? join(rel, name) : name;
 		const s = await stat(join(root, r)).catch(() => null);
 		if (!s) continue;
@@ -202,21 +202,24 @@ export async function moveLibrary(place: LibraryPlace, customDir: string | undef
 	const files = await listFiles(from);
 	const total = files.reduce((sum, f) => sum + f.size, 0) || 1;
 	let done = 0;
+	// Only what isn't there yet is copied: a file already in the new place (from another computer that keeps its
+	// library there, or a move that stopped halfway) is never replaced.
+	const copied: string[] = [];
 	for (const [i, f] of files.entries()) {
 		if (signal.aborted) throw new Error("Cancelled");
 		const dest = join(target, f.rel);
-		const there = await stat(dest).catch(() => null);
-		if (!there || there.size !== f.size) {
+		if (!(await stat(dest).catch(() => null))) {
 			await mkdir(dirname(dest), { recursive: true });
-			await copyFile(join(from, f.rel), dest);
+			await copyWhole(join(from, f.rel), dest);
+			copied.push(f.rel);
 		}
 		done += f.size;
 		if (i % 5 === 0 || f.size > 20_000_000) progress(done / total, t("Copying {done} of {total} files…", { done: i + 1, total: files.length }));
 	}
 	// Kroma's files in the copy: paths into the old library become "@library/…", which opens in the new one.
 	progress(0.99, t("Updating projects…"));
-	for (const f of files.filter((x) => isKromaFile(x.rel))) {
-		const dest = join(target, f.rel);
+	for (const rel of copied.filter(isKromaFile)) {
+		const dest = join(target, rel);
 		try {
 			const json = JSON.parse(readFileSync(dest, "utf8"));
 			writeFileSync(dest, JSON.stringify(toLibraryPaths(json, from), null, "\t"));
@@ -228,6 +231,21 @@ export async function moveLibrary(place: LibraryPlace, customDir: string | undef
 	writeChoice({ place, dir: target });
 	return target;
 }
+
+/** Copies through a temporary name, so a copy that stops halfway never looks like the whole file. */
+async function copyWhole(from: string, to: string): Promise<void> {
+	const tmp = join(dirname(to), `.${to.split(/[\\/]/).pop()}.copying`);
+	try {
+		await copyFile(from, tmp);
+		renameSync(tmp, to);
+	} catch (err) {
+		rmSync(tmp, { force: true });
+		throw err;
+	}
+}
+
+/** Whether a folder already holds a Kroma library (kept there by another computer). */
+export const isLibrary = (dir: string) => ["projects", "batch.json", "downloads", "voice-cache"].some((n) => existsSync(join(dir, n)));
 
 /** Restarts Kroma (after a move, so everything uses the new library). */
 export function restartForLibrary(): void {
@@ -255,7 +273,7 @@ export async function intoLibrary(path: string): Promise<string> {
 		const there = await stat(dest).catch(() => null);
 		if (there?.size === size) return dest;
 		if (!there) {
-			await copyFile(path, dest);
+			await copyWhole(path, dest);
 			return dest;
 		}
 	}

@@ -35,6 +35,8 @@ export interface LibraryOption {
 	/** Where the library would be (or is): <cloud folder>/Kroma Studio. Missing for a cloud that isn't installed. */
 	dir?: string;
 	current: boolean;
+	/** It already holds a Kroma library (another computer keeps its work there): a move adds to it, replacing nothing. */
+	hasLibrary?: boolean;
 }
 
 export interface LibraryInfo {
