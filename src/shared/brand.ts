@@ -1,21 +1,41 @@
+import type { SubtitleFont } from "./types";
 // Your brand on every video: an intro before it and an outro after it (Style → Brand). They're added when the video
 // is exported, so the timeline stays only your content (subtitles, voices and objects keep their times). They're part
 // of the look, so channel presets, "Use this look for other episodes…" and Batch carry them.
 
 /** An intro or outro: one of your videos, or a title card Kroma draws (logo, channel name, the episode's title). */
 export type BrandClip =
-	| { kind: "video"; path: string; name: string; duration: number; hasAudio: boolean }
+	| {
+			kind: "video";
+			path: string;
+			name: string;
+			/** The whole file's length. */
+			duration: number;
+			hasAudio: boolean;
+			/** Only part of it plays: from `trimStart` to `trimEnd` (seconds in the file). */
+			trimStart?: number;
+			trimEnd?: number;
+			/** Its sound, 0–1.5 (1: as it is). */
+			volume?: number;
+	  }
 	| {
 			kind: "card";
 			seconds: number;
 			/** Your channel's name, the card's big line. */
 			text: string;
-			/** Shows this episode's title (its Khmer one when there is one) under the name. */
+			/** A smaller line under it, e.g. "Subscribe for the next episode". */
+			line2?: string;
+			/** Shows this episode's title (its Khmer one when there is one). */
 			episodeTitle: boolean;
-			/** An image file for the logo. */
+			/** An image file for the logo, and its size. */
 			logo?: string;
-			/** The background colour (hex). */
+			logoSize?: "small" | "medium" | "large";
+			/** The background colour (hex), or an image file covering the card. */
 			background: string;
+			backgroundImage?: string;
+			/** The text colour (hex) and font (one of the subtitle fonts). */
+			color?: string;
+			font?: SubtitleFont;
 	  };
 
 /** Where a sponsor clip plays: right after the intro, at a moment in the video, or just before the outro. */
@@ -36,14 +56,33 @@ export interface Brand {
 	sponsors?: Sponsor[];
 	/** Turned off for this video (the intro and outro stay saved). */
 	off?: boolean;
+	/** A short fade into and out of every brand clip. Missing: on. */
+	fade?: boolean;
 }
+
+/** How long each fade is. */
+export const FADE_SECONDS = 0.4;
 
 export const CARD_SECONDS = { min: 2, max: 8, default: 3 };
 
 export const newCard = (text = ""): BrandClip => ({ kind: "card", seconds: CARD_SECONDS.default, text, episodeTitle: true, background: "#0f0d17" });
 
+/** The part of a brand video that plays (whole file unless trimmed). */
+export function videoRange(clip: Extract<BrandClip, { kind: "video" }>): { start: number; end: number } {
+	const start = Math.min(Math.max(0, clip.trimStart ?? 0), Math.max(0, clip.duration - 0.5));
+	const end = Math.max(start + 0.5, Math.min(clip.duration, clip.trimEnd ?? clip.duration));
+	return { start, end };
+}
+
 /** How long a brand clip plays. */
-export const brandSeconds = (clip?: BrandClip): number => (!clip ? 0 : clip.kind === "video" ? clip.duration : Math.min(CARD_SECONDS.max, Math.max(CARD_SECONDS.min, clip.seconds)));
+export function brandSeconds(clip?: BrandClip): number {
+	if (!clip) return 0;
+	if (clip.kind === "video") {
+		const { start, end } = videoRange(clip);
+		return end - start;
+	}
+	return Math.min(CARD_SECONDS.max, Math.max(CARD_SECONDS.min, clip.seconds));
+}
 
 /** The intro, outro and sponsors an export adds (none when turned off for this video). */
 export function brandParts(brand?: Brand): { intro?: BrandClip; outro?: BrandClip; sponsors: Sponsor[] } {

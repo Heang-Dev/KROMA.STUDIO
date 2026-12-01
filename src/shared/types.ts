@@ -452,6 +452,12 @@ export interface ExportBrandClip {
 	png?: Uint8Array;
 	seconds: number;
 	hasAudio: boolean;
+	/** Where in the video file it starts (a trimmed clip). */
+	start?: number;
+	/** Its sound, 1 = as it is. */
+	volume?: number;
+	/** Fades in and out over this many seconds (0: none). */
+	fade?: number;
 }
 
 export interface VoiceCue {
