@@ -77,9 +77,34 @@ export async function translateMediaTitles(): Promise<void> {
 			const title = projectVideo?.id === m.id && current.titleTranslated ? current.titleTranslated : await window.kroma.translateTitle(stem(m.name), lang.code).catch(() => "");
 			if (!title) continue;
 			state().update((p) => ({ ...p, media: p.media.map((x) => (x.id === m.id ? { ...x, titleTranslated: title } : x)) }), false);
+			void window.kroma.rememberDownload?.(m.path, { titleTranslated: title });
 		} finally {
 			translatingMedia.delete(m.id);
 		}
+	}
+}
+
+/**
+ * Takes a video out of the project, with its clips on the timeline (says how many first). The file itself stays
+ * where it is (Media → Your downloads still lists a downloaded one). Undo brings it back.
+ */
+export function removeMedia(id: string): void {
+	const { project, update, showToast, undo } = state();
+	const media = project.media.find((m) => m.id === id);
+	if (!media) return;
+	const clips = project.clips.filter((c) => c.mediaId === id).length;
+	if (clips && !window.confirm(clips === 1 ? t("Remove this video from the project? Its clip on the timeline goes too. The file isn't deleted.") : t("Remove this video from the project? Its {n} clips on the timeline go too. The file isn't deleted.", { n: clips }))) return;
+	update((p) => ({ ...p, media: p.media.filter((m) => m.id !== id), clips: p.clips.filter((c) => c.mediaId !== id) }));
+	showToast(t("Removed from the project"), "info", short(media.titleTranslated || media.name), { label: t("Undo"), onClick: undo });
+}
+
+/** Adds a video you downloaded before (Media → Your downloads) to the project. */
+export async function addDownloaded(path: string): Promise<void> {
+	try {
+		const media = await window.kroma.mediaFromDownload(path);
+		addMedia([media]);
+	} catch (err) {
+		state().showToast(t("Couldn't add that video"), "error", err instanceof Error ? err.message : String(err));
 	}
 }
 
@@ -100,6 +125,8 @@ export async function downloadFromLink(url: string): Promise<MediaItem | null> {
 	result.media.name = title;
 	const firstVideo = state().project.clips.length === 0;
 	addMedia([result.media]);
+	// Kept with the download, so "Your downloads" lists it by this title later.
+	void window.kroma.rememberDownload?.(result.media.path, { title, sourceUrl: result.media.sourceUrl });
 	if (firstVideo) state().update((p) => ({ ...p, name: title.slice(0, 80) }));
 	const subs = Object.keys(result.media.siteSubtitles ?? {});
 	notify({ kind: "downloads", tone: "success", title: t("Downloaded {name}", { name: short(title) }), detail: subs.length ? t("With the site's subtitles ({languages}).", { languages: subs.join(", ") }) : undefined });

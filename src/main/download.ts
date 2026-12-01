@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { downloadErrorMessage, normalizeLink } from "@shared/links";
 import type { DownloadResult } from "@shared/types";
@@ -127,5 +127,11 @@ export async function downloadLink(
 	media.name = title || media.name;
 	media.sourceUrl = url;
 	media.siteSubtitles = siteSubtitles;
+	// Kept next to the video, so it's listed with its title in Media's "Your downloads" later.
+	try {
+		writeFileSync(join(dir, "kroma.json"), JSON.stringify({ title: media.name, sourceUrl: url }, null, "\t"));
+	} catch {
+		// Only the listing's title is lost.
+	}
 	return { media, title: title || media.name };
 }

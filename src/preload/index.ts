@@ -154,6 +154,10 @@ const api = {
 	restartForLibrary: (): Promise<void> => ipcRenderer.invoke("library:restart"),
 	folderDefaults: (): Promise<{ exportDir: string; downloadDir: string; libraryDir: string }> => ipcRenderer.invoke("folders:defaults"),
 	openFolder: (dir: string): Promise<void> => ipcRenderer.invoke("shell:openFolder", dir),
+	/** Media → Your downloads: every downloaded video, newest first. */
+	mediaDownloads: (): Promise<{ path: string; name: string; titleTranslated?: string; sourceUrl?: string; size: number; added: number }[]> => ipcRenderer.invoke("media:downloads"),
+	mediaFromDownload: (path: string): Promise<MediaItem> => ipcRenderer.invoke("media:fromDownload", path),
+	rememberDownload: (path: string, info: { title?: string; titleTranslated?: string; sourceUrl?: string }): Promise<void> => ipcRenderer.invoke("media:remember", path, info),
 	saveVideoDialog: (name: string): Promise<string | null> => ipcRenderer.invoke("dialog:saveVideo", name),
 	importSrt: (): Promise<SourceCue[] | null> => ipcRenderer.invoke("srt:import"),
 	exportSrt: (name: string, content: string): Promise<string | null> => ipcRenderer.invoke("srt:export", name, content),

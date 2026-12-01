@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Captions, Download, Film, FolderOpen, Plus } from "lucide-react";
+import { Captions, ChevronDown, Copy, Download, Ellipsis, ExternalLink, Film, FolderOpen, Languages, Plus, Trash2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { MediaItem } from "@shared/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { extractLink, extractShareTitle } from "@shared/links";
-import { appendToTimeline, downloadFromLink, importFiles, translateMediaTitles } from "@/lib/actions";
+import { addDownloaded, appendToTimeline, downloadFromLink, importFiles, removeMedia, translateMediaTitles } from "@/lib/actions";
 import { formatTime } from "@/lib/timeline";
 import { useEditor } from "@/state/store";
 import { Card, IconButton, Section, TaskProgress, useBusy } from "./common";
@@ -21,6 +23,10 @@ export function MediaPanel() {
 	useEffect(() => {
 		if (untranslated) void translateMediaTitles();
 	}, [untranslated]);
+	// Downloads in this project keep their titles next to the file, for "Your downloads" (older downloads had none).
+	useEffect(() => {
+		for (const m of media) void window.kroma.rememberDownload?.(m.path, { title: m.name, titleTranslated: m.titleTranslated, sourceUrl: m.sourceUrl });
+	}, [media]);
 	const [url, setUrl] = useState("");
 	const downloading = useBusy("download");
 	const shareTitle = extractShareTitle(url);
@@ -104,12 +110,129 @@ export function MediaPanel() {
 									<IconButton label={t("Add to the end of the timeline")} size="icon-xs" onClick={() => appendToTimeline(m)}>
 										<Plus />
 									</IconButton>
+									<MediaMenu media={m} />
 								</div>
 							);
 						})}
 					</Card>
 				)}
 			</Section>
+			<YourDownloads inProject={media} />
 		</>
+	);
+}
+
+/** More for a video in the project: find it, its page, its title, or take it out. */
+function MediaMenu({ media }: { media: MediaItem }) {
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<IconButton label={t("More for this video")} size="icon-xs">
+					<Ellipsis />
+				</IconButton>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end" className="w-60">
+				<DropdownMenuItem onClick={() => appendToTimeline(media)}>
+					<Plus /> {t("Add to the end of the timeline")}
+				</DropdownMenuItem>
+				<DropdownMenuItem onClick={() => void window.kroma.showInFolder(media.path)}>
+					<FolderOpen /> {t("Show in folder")}
+				</DropdownMenuItem>
+				{media.sourceUrl && (
+					<>
+						<DropdownMenuItem onClick={() => void window.kroma.openExternal(media.sourceUrl!)}>
+							<ExternalLink /> {t("Open the video's page")}
+						</DropdownMenuItem>
+						<DropdownMenuItem
+							onClick={() => {
+								void window.kroma.copyText(media.sourceUrl!);
+								useEditor.getState().showToast(t("Link copied"));
+							}}
+						>
+							<Copy /> {t("Copy the link")}
+						</DropdownMenuItem>
+					</>
+				)}
+				<DropdownMenuItem
+					onClick={() => {
+						useEditor.getState().update((p) => ({ ...p, media: p.media.map((x) => (x.id === media.id ? { ...x, titleTranslated: undefined } : x)) }), false);
+						void translateMediaTitles();
+					}}
+				>
+					<Languages /> {t("Translate the title again")}
+				</DropdownMenuItem>
+				<DropdownMenuSeparator />
+				<DropdownMenuItem variant="destructive" onClick={() => removeMedia(media.id)}>
+					<Trash2 /> {t("Remove from project")}
+				</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+type Downloaded = Awaited<ReturnType<typeof window.kroma.mediaDownloads>>[number];
+
+const sizeText = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
+const dayText = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+/**
+ * Every video you've downloaded that isn't in this project, newest first, to add in one click: a new project
+ * starts empty, but your downloads are all still here (in the library's downloads folder).
+ */
+function YourDownloads({ inProject }: { inProject: MediaItem[] }) {
+	const [list, setList] = useState<Downloaded[] | null>(null);
+	const [open, setOpen] = useState(true);
+	const [adding, setAdding] = useState<string | null>(null);
+	const downloading = useBusy("download");
+	useEffect(() => {
+		if (downloading) return;
+		void window.kroma.mediaDownloads?.().then(setList).catch(() => setList([]));
+	}, [downloading, inProject.length]);
+	const have = new Set(inProject.map((m) => m.path));
+	const shown = (list ?? []).filter((d) => !have.has(d.path));
+	if (!shown.length) return null;
+	return (
+		<Section
+			title={t("Your downloads")}
+			hint={t("Videos you downloaded before, kept in your library. Add one to this project.")}
+			action={
+				<IconButton label={open ? t("Hide") : t("Show")} size="icon-xs" onClick={() => setOpen((o) => !o)}>
+					<ChevronDown className={open ? "" : "-rotate-90"} />
+				</IconButton>
+			}
+		>
+			{open && (
+				<Card className="px-0 [&>*+*]:border-t">
+					{shown.map((d) => (
+						<div key={d.path} className="flex items-center gap-2.5 px-3 py-2">
+							<span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+								<Film className="size-4" />
+							</span>
+							<div className="min-w-0 flex-1">
+								<p lang={d.titleTranslated ? "km" : undefined} className="truncate text-[13px]" title={d.titleTranslated ? `${d.titleTranslated}\n${d.name}` : d.name}>
+									{d.titleTranslated || d.name}
+								</p>
+								<p className="truncate text-[11px] text-muted-foreground">
+									{d.titleTranslated ? `${d.name} · ` : ""}
+									{dayText(d.added)} · {sizeText(d.size)}
+								</p>
+							</div>
+							<Button
+								variant="outline"
+								size="xs"
+								disabled={adding !== null}
+								onClick={async () => {
+									setAdding(d.path);
+									await addDownloaded(d.path);
+									setAdding(null);
+								}}
+							>
+								<Plus /> {t("Add")}
+							</Button>
+						</div>
+					))}
+				</Card>
+			)}
+		</Section>
 	);
 }
