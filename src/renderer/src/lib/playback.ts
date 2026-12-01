@@ -14,9 +14,11 @@ interface Playback {
 	muted: boolean;
 	/** The line played over and over, or null. */
 	loop: string | null;
+	/** Plays the intro, sponsors and outro too (Style → Brand), where the export puts them. */
+	withBrand: boolean;
 }
 
-export const usePlayback = create<Playback>(() => ({ rate: 1, muted: false, loop: null }));
+export const usePlayback = create<Playback>(() => ({ rate: 1, muted: false, loop: null, withBrand: false }));
 
 /** The line under the playhead, or the one just before it (between lines). */
 export function currentLineId(): string | null {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronFirst, FastForward, Pause, Play, Repeat1, Rewind, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { ChevronFirst, Clapperboard, FastForward, Pause, Play, Repeat1, Rewind, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -17,6 +17,8 @@ import { IconButton } from "./common";
 
 export { mediaUrl } from "@shared/media";
 import { mediaUrl } from "@shared/media";
+import { type Sponsor, brandParts, sponsorTime } from "@shared/brand";
+import { BrandOverlay, type BrandQueue } from "./BrandOverlay";
 import { EmptyIllustration } from "@/components/empty/EmptyState";
 import { t } from "@shared/i18n";
 
@@ -30,6 +32,23 @@ export function Preview() {
 	const current = useRef<PlacedClip | null>(null);
 	const switching = useRef(false);
 	const [box, setBox] = useState({ width: 0, height: 0 });
+	// "With brand": the intro, sponsors and outro playing over the player (BrandOverlay), with the video paused.
+	const [brandQueue, setBrandQueue] = useState<BrandQueue | null>(null);
+	const brandRef = useRef<BrandQueue | null>(null);
+	const showBrand = useCallback((clips: BrandQueue["clips"], after: () => void) => {
+		if (!clips.length) return after();
+		videoRef.current?.pause();
+		const queue: BrandQueue = {
+			clips,
+			onDone: () => {
+				brandRef.current = null;
+				setBrandQueue(null);
+				after();
+			},
+		};
+		brandRef.current = queue;
+		setBrandQueue(queue);
+	}, []);
 
 	const output = ASPECT_SIZE[project.aspect];
 	const placed = placeClips(project.clips);
@@ -86,7 +105,8 @@ export function Preview() {
 			const start = () => {
 				video.currentTime = target;
 				video.playbackRate = usePlayback.getState().rate;
-				if (play) void video.play().catch(() => useEditor.getState().setPlaying(false));
+				// A start cut short by a pause (the brand preview taking over, a quick seek) isn't a failure.
+				if (play) void video.play().catch((err: unknown) => err instanceof DOMException && err.name === "AbortError" ? undefined : useEditor.getState().setPlaying(false));
 			};
 			if (video.dataset.src !== src) {
 				switching.current = true;
@@ -117,24 +137,39 @@ export function Preview() {
 		if (!video) return;
 		if (!playing) {
 			video.pause();
+			// Pausing stops a brand clip too.
+			brandRef.current = null;
+			setBrandQueue(null);
 			return;
 		}
 		const state = useEditor.getState();
 		const t0 = state.time >= total - 0.05 ? 0 : state.time;
 		if (t0 !== state.time) state.setTime(0);
-		loadAt(t0, true);
+
+		// With brand: what plays before the video (from the start), where middle sponsors stop it, and what comes after.
+		const withBrand = usePlayback.getState().withBrand;
+		const { intro, outro, sponsors } = withBrand ? brandParts(state.project.brand) : { intro: undefined, outro: undefined, sponsors: [] };
+		const label = (s: Sponsor) => t("Sponsor {n}", { n: sponsors.indexOf(s) + 1 });
+		const before = t0 < 0.05 ? [...(intro ? [{ clip: intro, label: t("Intro") }] : []), ...sponsors.filter((s) => s.place === "start").map((s) => ({ clip: s.clip, label: label(s) }))] : [];
+		const after = [...sponsors.filter((s) => s.place === "end").map((s) => ({ clip: s.clip, label: label(s) })), ...(outro ? [{ clip: outro, label: t("Outro") }] : [])];
+		const middle = sponsors
+			.filter((s) => s.place === "middle")
+			.map((s) => ({ s, at: sponsorTime(s, state.project.cues, total) }))
+			.filter((m) => m.at > t0 + 0.05);
+		const shown = new Set<string>();
+		showBrand(before, () => loadAt(t0, true));
 
 		let frame = 0;
 		const tick = () => {
 			frame = requestAnimationFrame(tick);
 			const clip = current.current;
-			if (!clip || switching.current || video.seeking) return;
+			if (brandRef.current || !clip || switching.current || video.seeking) return;
 			const clips = placeClips(useEditor.getState().project.clips);
 			if (video.currentTime >= clip.out - 0.03 || video.ended) {
 				const next = clips[clips.findIndex((c) => c.id === clip.id) + 1];
 				if (!next) {
-					useEditor.getState().setPlaying(false);
 					useEditor.getState().setTime(clip.end);
+					showBrand(after.splice(0), () => useEditor.getState().setPlaying(false));
 					return;
 				}
 				if (next.mediaId === clip.mediaId && Math.abs(next.in - clip.out) < 0.05) current.current = next;
@@ -143,12 +178,20 @@ export function Preview() {
 			}
 			const now = clip.start + (video.currentTime - clip.in);
 			if (keepLooping(now)) return;
+			// A sponsor in the middle: the video stops there, the sponsor plays, then the video carries on.
+			const due = middle.find((m) => !shown.has(m.s.id) && now >= m.at);
+			if (due) {
+				shown.add(due.s.id);
+				useEditor.getState().setTime(due.at);
+				showBrand([{ clip: due.s.clip, label: label(due.s) }], () => loadAt(due.at, true));
+				return;
+			}
 			useEditor.getState().setTime(now);
 			drawBackground();
 		};
 		frame = requestAnimationFrame(tick);
 		return () => cancelAnimationFrame(frame);
-	}, [playing, loadAt, drawBackground, total]);
+	}, [playing, loadAt, drawBackground, total, showBrand]);
 
 	const togglePlay = () => total > 0 && useEditor.getState().setPlaying(!useEditor.getState().playing);
 
@@ -173,6 +216,7 @@ export function Preview() {
 						<ObjectLayer width={box.width} height={box.height} />
 						<SubtitleCanvas width={box.width} height={box.height} />
 						<VoicePlayer videoRef={videoRef} />
+						{brandQueue && <BrandOverlay queue={brandQueue} width={box.width} height={box.height} />}
 					</div>
 				)}
 			</div>
@@ -365,8 +409,12 @@ function Transport({ total, playing, onToggle }: { total: number; playing: boole
 	const time = useEditor((s) => s.time);
 	const seek = useEditor((s) => s.seek);
 	const hasLines = useEditor((s) => s.project.cues.length > 0);
-	const { rate, muted, loop } = usePlayback();
+	const { rate, muted, loop, withBrand } = usePlayback();
 	const none = !total;
+	const hasBrand = useEditor((s) => {
+		const b = brandParts(s.project.brand);
+		return Boolean(b.intro || b.outro || b.sponsors.length);
+	});
 	return (
 		<div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-border px-2">
 			{/* Left: the time (click to type one). */}
@@ -397,6 +445,17 @@ function Transport({ total, playing, onToggle }: { total: number; playing: boole
 			{/* Right: the line, speed and sound. */}
 			<div className="flex items-center gap-0.5">
 				<span className="mr-1 font-mono text-xs tabular-nums text-muted-foreground">{formatTime(total, true)}</span>
+				{hasBrand && (
+					<IconButton
+						label={withBrand ? t("Preview without the intro, sponsors and outro") : t("Preview with the intro, sponsors and outro (as exported)")}
+						onClick={() => usePlayback.setState({ withBrand: !withBrand })}
+						disabled={none}
+						aria-pressed={withBrand}
+						className={withBrand ? "bg-accent text-primary" : ""}
+					>
+						<Clapperboard className="size-4" />
+					</IconButton>
+				)}
 				<IconButton label={t("Replay this line (R)")} onClick={replayLine} disabled={none || !hasLines}>
 					<RotateCcw className="size-4" />
 				</IconButton>

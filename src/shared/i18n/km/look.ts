@@ -165,6 +165,10 @@ const km: Record<string, string> = {
 	"Logo": "ឡូហ្គោ",
 	"Logo size": "ទំហំឡូហ្គោ",
 	"At": "នៅ",
+	// ── The preview with the brand (components/BrandOverlay.tsx) ──
+	Skip: "រំលង",
+	"Preview without the intro, sponsors and outro": "មើលជាមុន ដោយគ្មានវីដេអូចាប់ផ្តើម អ្នកឧបត្ថម្ភ និងវីដេអូបញ្ចប់",
+	"Preview with the intro, sponsors and outro (as exported)": "មើលជាមុន ជាមួយវីដេអូចាប់ផ្តើម អ្នកឧបត្ថម្ភ និងវីដេអូបញ្ចប់ (ដូចពេលនាំចេញ)",
 };
 
 export default km;
