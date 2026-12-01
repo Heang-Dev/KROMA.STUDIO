@@ -8,7 +8,7 @@ export const en = {
 		docsTitle: "Docs · Kroma Studio",
 		changelogTitle: "Changelog · Kroma Studio",
 	},
-	nav: { channels: { github: "Code, issues and stars", discord: "Chat and help", telegram: "Group chat", facebook: "News and updates", youtube: "Videos" }, community: "Community", features: "Features", voices: "Voices", docs: "Docs", changelog: "Changelog", faq: "FAQ", download: "Download", github: "GitHub", menuOpen: "Open menu", menuClose: "Close menu", theme: "Switch light / dark", language: "Language" },
+	nav: { channels: { github: "Code and issues", discord: "Chat and help", telegram: "Group chat", facebook: "News and updates", youtube: "Videos" }, community: "Community", features: "Features", voices: "Voices", docs: "Docs", changelog: "Changelog", faq: "FAQ", download: "Download", github: "GitHub", menuOpen: "Open menu", menuClose: "Close menu", theme: "Switch light / dark", language: "Language" },
 	hero: {
 		pill: "New in 0.4: story recaps, one look for a whole series, voices with feeling",
 		pillTag: "New",
