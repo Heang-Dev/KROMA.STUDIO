@@ -474,14 +474,17 @@ const km: Record<string, string> = {
 	"Moving your work to {name}": "កំពុងផ្លាស់ការងាររបស់អ្នកទៅ {name}",
 	"Your work is in {name}": "ការងាររបស់អ្នកនៅក្នុង {name} ហើយ",
 	"Restart Kroma to use it.": "បើក Kroma ឡើងវិញ ដើម្បីប្រើវា។",
+	"Kroma restarts to use it.": "Kroma បើកឡើងវិញ ដើម្បីប្រើវា។",
+	"Your work is copied to {path}. Kroma is restarting to use it…": "ការងាររបស់អ្នកត្រូវបានចម្លងទៅ {path}។ Kroma កំពុងបើកឡើងវិញ ដើម្បីប្រើវា…",
 	"Move your work to {name}?": "ផ្លាស់ការងាររបស់អ្នកទៅ {name} ឬ?",
 	"Kroma copies your library there; then restart Kroma to use it. Your current folder isn't deleted: remove it yourself once you've checked the copy.": "Kroma ចម្លងបណ្ណាល័យរបស់អ្នកទៅទីនោះ បន្ទាប់មកបើក Kroma ឡើងវិញ ដើម្បីប្រើវា។ ថតបច្ចុប្បន្នរបស់អ្នកមិនត្រូវបានលុបទេ៖ លុបវាដោយខ្លួនឯង នៅពេលអ្នកបានពិនិត្យច្បាប់ចម្លងហើយ។",
 	From: "ពី",
 	To: "ទៅ",
 	"The cloud's app uploads the files in the background; big videos take a while. Make sure your plan has room for them.": "កម្មវិធីពពកផ្ទុកឯកសារឡើងនៅខាងក្រោយ៖ វីដេអូធំៗត្រូវការពេលបន្តិច។ ត្រូវប្រាកដថាគម្រោងរបស់អ្នកមានទំហំគ្រប់គ្រាន់សម្រាប់ពួកវា។",
 	"Move here": "ផ្លាស់មកទីនេះ",
-	"There's already a Kroma library here, from another computer. Kroma uses it and adds the work from this computer that isn't there yet. Nothing in it is replaced.": "មានបណ្ណាល័យ Kroma នៅទីនេះរួចហើយ ពីកុំព្យូទ័រផ្សេង។ Kroma ប្រើវា ហើយបន្ថែមការងារពីកុំព្យូទ័រនេះដែលមិនទាន់មាននៅទីនោះ។ គ្មានអ្វីនៅក្នុងវាត្រូវបានជំនួសទេ។",
-	"has your work from another computer": "មានការងាររបស់អ្នកពីកុំព្យូទ័រផ្សេង",
+	"There's already a Kroma library here (from another computer, or one you used before). Kroma keeps the newer copy of each file and adds what's missing.": "មានបណ្ណាល័យ Kroma នៅទីនេះរួចហើយ (ពីកុំព្យូទ័រផ្សេង ឬមួយដែលអ្នកធ្លាប់ប្រើ)។ Kroma រក្សាច្បាប់ចម្លងថ្មីជាងនៃឯកសារនីមួយៗ ហើយបន្ថែមអ្វីដែលខ្វះ។",
+	"already has a Kroma library": "មានបណ្ណាល័យ Kroma រួចហើយ",
+	"This folder isn't in your library, so videos downloaded there stay on this computer and their projects won't open on another one. Reset it to keep them in your library.": "ថតនេះមិននៅក្នុងបណ្ណាល័យរបស់អ្នកទេ ដូច្នេះវីដេអូដែលទាញយកទៅទីនោះ នៅលើកុំព្យូទ័រនេះ ហើយគម្រោងរបស់វានឹងមិនបើកនៅលើកុំព្យូទ័រផ្សេងទេ។ កំណត់វាឡើងវិញ ដើម្បីរក្សាវាក្នុងបណ្ណាល័យរបស់អ្នក។",
 };
 
 export default km;

@@ -593,7 +593,7 @@ function DownloadsSection({ settings, save }: SectionProps) {
 }
 
 function FoldersSection({ settings, save }: SectionProps) {
-	const [defaults, setDefaults] = useState<{ exportDir: string; downloadDir: string; libraryDir: string } | null>(null);
+	const [defaults, setDefaults] = useState<{ exportDir: string; downloadDir: string; libraryDir: string; cloudLibrary?: boolean } | null>(null);
 	useEffect(() => {
 		void window.kroma.folderDefaults().then(setDefaults);
 	}, []);
@@ -617,6 +617,10 @@ function FoldersSection({ settings, save }: SectionProps) {
 			<Group title={t("Downloads")} description={t("Videos downloaded from links, each in its own folder with the site's subtitles.")}>
 				<Card>
 					<FolderRow label={t("Download folder")} path={downloadDir} isDefault={!settings.downloadDir} onChoose={() => void choose("downloadDir", downloadDir)} onReset={() => void save({ downloadDir: "" })} />
+					{/* A cloud library keeps everything in it; a download folder elsewhere stays on this computer. */}
+					{settings.downloadDir && !settings.downloadDir.startsWith(defaults.libraryDir) && defaults.cloudLibrary && (
+						<p className="py-2 text-xs leading-relaxed text-warning">{t("This folder isn't in your library, so videos downloaded there stay on this computer and their projects won't open on another one. Reset it to keep them in your library.")}</p>
+					)}
 				</Card>
 			</Group>
 		</>

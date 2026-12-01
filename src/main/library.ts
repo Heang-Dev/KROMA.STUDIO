@@ -121,6 +121,7 @@ export function readStored<T>(path: string): T {
 
 /** Writes one of Kroma's JSON files with library paths relative, through a temporary file (never half-written). */
 export function writeStored(path: string, value: unknown): void {
+	mkdirSync(dirname(path), { recursive: true });
 	const tmp = join(dirname(path), `.${path.split(/[\\/]/).pop()}.${process.pid}.tmp`);
 	try {
 		writeFileSync(tmp, JSON.stringify(toStored(value), null, "\t"));
@@ -141,7 +142,7 @@ export function libraryInfo(): LibraryInfo {
 		const dir = clouds[c.id] ? join(clouds[c.id]!, LIBRARY_NAME) : undefined;
 		return { place: c.id, dir, current: LIBRARY.place === c.id && Boolean(dir) && dir === LIBRARY.dir, hasLibrary: Boolean(dir) && dir !== LIBRARY.dir && isLibrary(dir!) };
 	});
-	options.push({ place: "local", dir: computerLibrary(), current: LIBRARY.dir === computerLibrary() });
+	options.push({ place: "local", dir: computerLibrary(), current: LIBRARY.dir === computerLibrary(), hasLibrary: LIBRARY.dir !== computerLibrary() && isLibrary(computerLibrary()) });
 	if (LIBRARY.place === "custom" && LIBRARY.dir !== computerLibrary()) options.push({ place: "custom", dir: LIBRARY.dir, current: true });
 	return { current: LIBRARY, options, computerHasWork: LIBRARY.dir !== computerLibrary() && hasWork(computerLibrary()) };
 }
@@ -202,29 +203,30 @@ export async function moveLibrary(place: LibraryPlace, customDir: string | undef
 	const files = await listFiles(from);
 	const total = files.reduce((sum, f) => sum + f.size, 0) || 1;
 	let done = 0;
-	// Only what isn't there yet is copied: a file already in the new place (from another computer that keeps its
-	// library there, or a move that stopped halfway) is never replaced.
-	const copied: string[] = [];
+	// A file already in the new place is kept when it's as new as this one or newer (another computer's work, or a
+	// move that stopped halfway); an older copy there (say, the library you moved away from weeks ago) is replaced.
 	for (const [i, f] of files.entries()) {
 		if (signal.aborted) throw new Error("Cancelled");
 		const dest = join(target, f.rel);
-		if (!(await stat(dest).catch(() => null))) {
+		const there = await stat(dest).catch(() => null);
+		const mine = await stat(join(from, f.rel)).catch(() => null);
+		if (!there || (mine && mine.mtimeMs > there.mtimeMs + 1000)) {
 			await mkdir(dirname(dest), { recursive: true });
 			await copyWhole(join(from, f.rel), dest);
-			copied.push(f.rel);
 		}
 		done += f.size;
 		if (i % 5 === 0 || f.size > 20_000_000) progress(done / total, t("Copying {done} of {total} files…", { done: i + 1, total: files.length }));
 	}
-	// Kroma's files in the copy: paths into the old library become "@library/…", which opens in the new one.
+	// Every Kroma file in the new place (copied now or before, even by a move that stopped halfway): paths into the
+	// old library become "@library/…", which opens in the new one. Channel presets (kept with the settings) too.
 	progress(0.99, t("Updating projects…"));
-	for (const rel of copied.filter(isKromaFile)) {
-		const dest = join(target, rel);
+	const kromaFiles = [...(await listFiles(target)).map((f) => join(target, f.rel)).filter((path) => isKromaFile(relative(target, path))), join(app.getPath("userData"), "channels.json")];
+	for (const dest of kromaFiles) {
 		try {
 			const json = JSON.parse(readFileSync(dest, "utf8"));
 			writeFileSync(dest, JSON.stringify(toLibraryPaths(json, from), null, "\t"));
 		} catch {
-			// Not readable as JSON: copied as it is.
+			// Not there, or not readable as JSON: left as it is.
 		}
 	}
 	mkdirSync(target, { recursive: true });

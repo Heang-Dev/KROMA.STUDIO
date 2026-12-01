@@ -165,6 +165,17 @@ const km: Record<string, string> = {
 	"Logo": "ឡូហ្គោ",
 	"Logo size": "ទំហំឡូហ្គោ",
 	"At": "នៅ",
+	// ── The preview with the brand (components/BrandOverlay.tsx) ──
+	Skip: "រំលង",
+	"Preview without the intro, sponsors and outro": "មើលជាមុន ដោយគ្មានវីដេអូចាប់ផ្តើម អ្នកឧបត្ថម្ភ និងវីដេអូបញ្ចប់",
+	"Preview with the intro, sponsors and outro (as exported)": "មើលជាមុន ជាមួយវីដេអូចាប់ផ្តើម អ្នកឧបត្ថម្ភ និងវីដេអូបញ្ចប់ (ដូចពេលនាំចេញ)",
+	// Logo sizes (BrandSection, through t(label)), and messages from the fixes after 0.10.0.
+	Medium: "មធ្យម",
+	Large: "ធំ",
+	"A video in Style → Brand was moved or deleted ({name}). Choose it again, or remove it.": "វីដេអូមួយក្នុង Style → Brand ត្រូវបានផ្លាស់ទី ឬលុប ({name})។ ជ្រើសវាម្តងទៀត ឬដកវាចេញ។",
+	"Couldn't save the project": "មិនអាចរក្សាទុកគម្រោងបានទេ",
+	"Couldn't translate the title": "មិនអាចបកប្រែចំណងជើងបានទេ",
+	"Check your translator in Settings → Translation.": "ពិនិត្យអ្នកបកប្រែរបស់អ្នកក្នុង Settings → Translation។",
 };
 
 export default km;

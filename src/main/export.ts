@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { app, nativeImage } from "electron";
@@ -111,7 +111,10 @@ export async function exportVideo(
 					file = join(dir, `${name}.png`);
 					writeFileSync(file, clip.png);
 					args.push("-loop", "1", "-framerate", String(FPS), "-t", seconds, "-i", file);
-				} else args.push("-ss", (clip.start ?? 0).toFixed(3), "-t", seconds, "-i", file ?? "");
+				} else {
+					if (!file || !existsSync(file)) throw new Error(t("A video in Style → Brand was moved or deleted ({name}). Choose it again, or remove it.", { name: (file ?? "").split(/[\\/]/).pop() ?? "" }));
+					args.push("-ss", (clip.start ?? 0).toFixed(3), "-t", seconds, "-i", file);
+				}
 				const index = nextIndex++;
 				// A short fade into and out of it (Style → Brand), on the picture and the sound.
 				const fade = Math.min(clip.fade ?? 0, clip.seconds / 3);

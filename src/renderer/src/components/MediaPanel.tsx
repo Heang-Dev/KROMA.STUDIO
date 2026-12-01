@@ -154,10 +154,7 @@ function MediaMenu({ media }: { media: MediaItem }) {
 					</>
 				)}
 				<DropdownMenuItem
-					onClick={() => {
-						useEditor.getState().update((p) => ({ ...p, media: p.media.map((x) => (x.id === media.id ? { ...x, titleTranslated: undefined } : x)) }), false);
-						void translateMediaTitles();
-					}}
+					onClick={() => void translateMediaTitles([media.id])}
 				>
 					<Languages /> {t("Translate the title again")}
 				</DropdownMenuItem>

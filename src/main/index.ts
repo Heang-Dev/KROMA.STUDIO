@@ -495,7 +495,7 @@ function registerIpc(): void {
 		}),
 	);
 	ipcMain.handle("library:restart", () => restartForLibrary());
-	ipcMain.handle("folders:defaults", () => ({ exportDir: defaultExportDir(), downloadDir: defaultDownloadDir(), libraryDir: LIBRARY_DIR }));
+	ipcMain.handle("folders:defaults", () => ({ exportDir: defaultExportDir(), downloadDir: defaultDownloadDir(), libraryDir: LIBRARY_DIR, cloudLibrary: LIBRARY.place !== "local" }));
 	ipcMain.handle("shell:openFolder", (_e, dir: string) => {
 		mkdirSync(dir, { recursive: true });
 		void shell.openPath(dir);
@@ -540,7 +540,10 @@ function registerIpc(): void {
 	ipcMain.handle("downloads:show", (_e, id: string) => showDownload(id));
 	ipcMain.handle("downloads:platforms", () => listPlatforms());
 	ipcMain.handle("downloads:pickImport", (_e, kind: "files" | "folder") => pickImport(focused(), kind));
-	ipcMain.handle("downloads:import", (_e, files: { media: MediaItem; index: number }[], group: string, groupSize: number) => importProjects(files, group, groupSize));
+	// In a cloud library, imported files are copied in (./library), so their projects open on any computer.
+	ipcMain.handle("downloads:import", async (_e, files: { media: MediaItem; index: number }[], group: string, groupSize: number) =>
+		importProjects(await Promise.all(files.map(async (f) => ({ ...f, media: { ...f.media, path: await intoLibrary(f.media.path) } }))), group, groupSize),
+	);
 	// Batch (src/main/batch.ts): the list, picking projects, and where exports go.
 	ipcMain.handle("batch:read", () => readBatch());
 	ipcMain.handle("batch:write", (_e, state: BatchState) => writeBatch(state));
