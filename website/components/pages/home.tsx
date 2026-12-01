@@ -3,6 +3,7 @@ import { ArrowRight, Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandIcon } from "@/components/site/brand-icons";
 import { DownloadCards, HeroDownload } from "@/components/site/downloads";
+import { LiveCounts } from "@/components/site/live-counts";
 import { Faq } from "@/components/site/faq";
 import { Reveal } from "@/components/site/reveal";
 import { Showcase } from "@/components/site/showcase";
@@ -86,6 +87,7 @@ export function HomePage({ lang }: { lang: Lang }) {
 				</Reveal>
 				<Reveal delay={0.1}>
 					<HeroDownload lang={lang} />
+					<LiveCounts lang={lang} className="mt-4" />
 					<p className="mx-auto mt-6 max-w-[60ch] text-[12.5px] text-muted-foreground">{t.hero.trust}</p>
 				</Reveal>
 			</section>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, RotateCw } from "lucide-react";
 import { DownloadCards } from "@/components/site/downloads";
+import { LiveCounts } from "@/components/site/live-counts";
 import { Reveal } from "@/components/site/reveal";
 import { releases } from "@/lib/github";
 import { latestVersion } from "@/lib/docs";
@@ -33,6 +34,7 @@ export async function DownloadPage({ lang }: { lang: Lang }) {
 						<span className="text-foreground tabular-nums">{latest.tag}</span> · {t.released} {date(latest.date)}
 					</p>
 				)}
+				<LiveCounts lang={lang} className="mt-4 justify-start" />
 				<DownloadCards lang={lang} />
 			</section>
 

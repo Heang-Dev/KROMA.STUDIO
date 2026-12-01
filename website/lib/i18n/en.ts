@@ -138,6 +138,7 @@ export const en = {
 		text: "Kroma Studio is free and open source. Star it on GitHub, report a problem, suggest a feature, or send a fix.",
 		star: "Star on GitHub",
 	},
+	stats: { downloads: "{n} downloads", countries: "people in {n} countries" },
 	footer: {
 		tagline: "Turn any video into a Khmer video. Free and open source for macOS, Windows and Linux.",
 		product: "Product",

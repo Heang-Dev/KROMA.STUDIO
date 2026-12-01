@@ -140,6 +140,7 @@ export const km: Messages = {
 		text: "Kroma Studio ឥតគិតថ្លៃ និងជាកូដបើកចំហ។ ដាក់ផ្កាយលើ GitHub រាយការណ៍បញ្ហា ស្នើមុខងារថ្មី ឬផ្ញើការកែប្រែ។",
 		star: "ដាក់ផ្កាយលើ GitHub",
 	},
+	stats: { downloads: "ទាញយក {n} ដង", countries: "អ្នកប្រើនៅ {n} ប្រទេស" },
 	footer: {
 		tagline: "ប្តូរវីដេអូណាក៏បាន ទៅជាវីដេអូខ្មែរ។ ឥតគិតថ្លៃ និងកូដបើកចំហ សម្រាប់ macOS, Windows និង Linux។",
 		product: "ផលិតផល",
