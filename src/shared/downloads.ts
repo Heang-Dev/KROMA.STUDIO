@@ -281,14 +281,14 @@ export function numbered(index: number, groupSize: number | undefined, title: st
 }
 
 /** A new project with the video on the timeline, named after it (the same shape the editor saves). */
-export function buildProject(media: MediaItem, title: string, id: () => string): Project {
+export function buildProject(media: MediaItem, title: string, id: () => string, titleTranslated?: string): Project {
 	const portrait = media.height > media.width;
 	return {
 		version: 1,
 		name: title.slice(0, 80) || "Untitled",
 		aspect: portrait ? "9:16" : "16:9",
 		fit: "blur",
-		media: [{ ...media, name: title || media.name }],
+		media: [{ ...media, name: title || media.name, ...(titleTranslated ? { titleTranslated } : {}) }],
 		clips: [{ id: id(), mediaId: media.id, in: 0, out: media.duration }],
 		cues: [],
 		style: { ...DEFAULT_STYLE },

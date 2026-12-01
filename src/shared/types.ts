@@ -18,6 +18,8 @@ export interface MediaItem {
 	sourceUrl?: string;
 	/** Subtitle files the site provided, by language code (absolute paths to .srt). */
 	siteSubtitles?: Record<string, string>;
+	/** Its title in the subtitles' language (a Chinese title → Khmer), shown with the original in Media. */
+	titleTranslated?: string;
 }
 
 /** A piece of a media item placed on the main track. Clips play back to back. */

@@ -228,9 +228,11 @@ async function translateItemTitles(items: DownloadItem[]): Promise<void> {
 /** Writes a translated title into a project file (made before the translation came back). */
 function giveProjectTitle(path: string, title: string): void {
 	try {
-		const project = JSON.parse(readFileSync(path, "utf8")) as { titleTranslated?: string };
+		const project = JSON.parse(readFileSync(path, "utf8")) as { titleTranslated?: string; media?: { titleTranslated?: string }[] };
 		if (project.titleTranslated) return;
-		writeFileSync(path, JSON.stringify({ ...project, titleTranslated: title }, null, "\t"));
+		// The project's video gets it too (it's the downloaded one).
+		const media = project.media?.map((m, i) => (i === 0 && !m.titleTranslated ? { ...m, titleTranslated: title } : m));
+		writeFileSync(path, JSON.stringify({ ...project, titleTranslated: title, ...(media ? { media } : {}) }, null, "\t"));
 	} catch {
 		// the project was moved or isn't readable: the translation stays on the download
 	}
@@ -547,7 +549,7 @@ function ensureProject(item: DownloadItem, media: MediaItem): string {
 	const stem = numbered(item.index, item.groupSize, item.title);
 	let path = join(dir, `${stem}.kroma`);
 	for (let n = 2; existsSync(path); n++) path = join(dir, `${stem} (${n}).kroma`);
-	const fresh = buildProject(media, item.title, randomUUID);
+	const fresh = buildProject(media, item.title, randomUUID, item.titleTranslated);
 	writeFileSync(path, JSON.stringify(item.titleTranslated ? { ...fresh, titleTranslated: item.titleTranslated } : fresh, null, "\t"));
 	projects().set(item.url, path);
 	return path;
