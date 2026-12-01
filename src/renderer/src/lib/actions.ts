@@ -708,6 +708,9 @@ export async function removeOriginalVoices(quality: "fast" | "best"): Promise<bo
 
 /** Speaks every line that has no current recording (or only the `only` ones). True when every line has its voice. */
 export async function makeVoiceOver(only?: string[]): Promise<boolean> {
+	// No characters yet: find them first, so each one gets their own voice (Voice → "Find the characters first").
+	// Not for a batch (its own step does it) or when voicing just a few lines.
+	if (!only && !batchMode.on) await findCharactersFirst();
 	const { project } = state();
 	const lines = linesNeedingVoice(project).filter((l) => !only || only.includes(l.id));
 	if (!lines.length) {
@@ -834,6 +837,23 @@ export async function findCharacters(): Promise<boolean> {
 	});
 	notify({ kind: "voices", tone: "success", title: result.characters.length === 1 ? t("Found 1 character") : t("Found {n} characters", { n: result.characters.length }), detail: t("Each has a voice. Change any voice in the list, or who says a line in the subtitles.") });
 	return true;
+}
+
+/**
+ * Before a voice-over: finds the characters when the video has none yet and an AI key can do it, so each gets their
+ * own voice. Skipped when turned off, when there are characters already (yours are never redone), or without a key.
+ */
+async function findCharactersFirst(): Promise<void> {
+	const { project } = state();
+	const voice = voiceSettings(project);
+	if (voice.findCharactersFirst === false || voice.cast?.length || !project.cues.some((c) => c.text.trim())) return;
+	const settings = await window.kroma.getSettings().catch(() => null);
+	if (!settings?.hasGeminiKey && !settings?.hasAnthropicKey) {
+		state().showToast(t("One voice for every line"), "info", t("Finding the characters needs a Gemini or Claude key (Settings → Translation)."));
+		return;
+	}
+	// If it fails, the voice-over still goes ahead with one voice.
+	await findCharacters();
 }
 
 /** The lines in the main video's own time (for listening to them), with their text. */

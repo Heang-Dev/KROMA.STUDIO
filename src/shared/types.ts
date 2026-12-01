@@ -204,6 +204,8 @@ export interface VoiceSettings {
 	backgrounds?: Record<string, string>;
 	/** The characters, in order (their colour follows it); lines with a speaker use that character's voice. */
 	cast?: CastMember[];
+	/** Make voice-over finds the characters first when there are none (so each gets a voice). Missing: on. */
+	findCharactersFirst?: boolean;
 }
 
 /** Microsoft's instant Khmer voices. Other voice ids: "kvs-design:<preset>" and "kvs-clone:<id>" (Kroma's voice engine). */

@@ -74,6 +74,11 @@ const km: Record<string, string> = {
 	"Hear this line {emotion}": "ស្តាប់បន្ទាត់នេះបែប{emotion}",
 	"Point at an emotion and press ▶ to hear this line said that way.": "ដាក់កណ្តុរលើអារម្មណ៍មួយ ហើយចុច ▶ ដើម្បីស្តាប់បន្ទាត់នេះនិយាយបែបនោះ។",
 	"Hearing the line": "កំពុងរៀបចំស្តាប់បន្ទាត់",
+	// ── Make voice-over: find the characters first ──
+	"Find the characters first": "ស្វែងរកតួអង្គជាមុនសិន",
+	"Each character gets their own voice. Off: one voice reads every line.": "តួអង្គនីមួយៗទទួលបានសំឡេងផ្ទាល់ខ្លួន។ បិទ៖ សំឡេងតែមួយអានគ្រប់ឃ្លា។",
+	"One voice for every line": "សំឡេងតែមួយសម្រាប់គ្រប់ឃ្លា",
+	"Finding the characters needs a Gemini or Claude key (Settings → Translation).": "ការស្វែងរកតួអង្គត្រូវការ key របស់ Gemini ឬ Claude (Settings → Translation)។",
 };
 
 export default km;

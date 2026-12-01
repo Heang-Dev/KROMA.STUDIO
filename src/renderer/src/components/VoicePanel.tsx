@@ -127,6 +127,16 @@ export function VoicePanel() {
 				<Button className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!translated || busy || (isKvsVoice(voice.voice) && engineOffline)} onClick={() => void makeVoiceOver()}>
 					<Volume2 /> {voiced && missing ? t("Voice the {n} new lines", { n: missing }) : t("Make voice-over")}
 				</Button>
+				{/* No characters yet: Make voice-over can find them first, so each gets their own voice. */}
+				{!voice.cast?.length && translated > 0 && (
+					<label className="flex cursor-pointer items-start gap-2 text-xs leading-snug">
+						<Checkbox className="mt-0.5" checked={voice.findCharactersFirst !== false} onCheckedChange={(on) => setVoice({ findCharactersFirst: on === true ? undefined : false })} />
+						<span>
+							{t("Find the characters first")}
+							<span className="block text-muted-foreground">{t("Each character gets their own voice. Off: one voice reads every line.")}</span>
+						</span>
+					</label>
+				)}
 				{translated > 0 ? (
 					<div className="space-y-2">
 						<div className="flex items-center justify-between gap-2 text-xs">
