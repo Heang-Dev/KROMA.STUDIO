@@ -15,6 +15,7 @@ import { useNotifications } from "@/state/notifications";
 import { t, UI_LANGUAGES, type UiLanguageSetting } from "@shared/i18n";
 import { switchUiLanguage } from "@/lib/i18n";
 import { useUpdateState } from "../UpdateButton";
+import { LibraryPlaceGroup } from "./LibraryPlace";
 import { refreshEngineStatus } from "../EngineStatus";
 import { AppSelect, Card, ChoiceTiles, Group, Row, Segmented, SwitchRow, TaskProgress, useBusy } from "../common";
 
@@ -44,7 +45,7 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
 	{ id: "voice-engine", group: "AI services", title: "Voice Engine", icon: AudioLines, keywords: "kvs khmer voice studio clone design voxcpm colab gpu token engine", component: VoiceEngineSection },
 	{ id: "posting", group: "Social", title: "Posting", icon: Send, keywords: "upload post youtube facebook tiktok social connect accounts api key publish auto", component: PostingSection },
 	{ id: "downloads", group: "Media", title: "Downloads", icon: Download, keywords: "yt-dlp cookies browser login bilibili douyin youtube 1080p", component: DownloadsSection },
-	{ id: "folders", group: "Media", title: "Folders", icon: HardDrive, keywords: "export folder save location downloads library finder path", component: FoldersSection },
+	{ id: "folders", group: "Media", title: "Folders", icon: HardDrive, keywords: "export folder save location downloads library finder path google drive onedrive icloud dropbox cloud", component: FoldersSection },
 	{ id: "appearance", group: "Interface", title: "Appearance", icon: Palette, keywords: "theme dark light system mac zoom size scale bigger smaller interface", component: AppearanceSection },
 	{ id: "notifications", group: "Interface", title: "Notifications", icon: Bell, keywords: "notify notification alert background finished failed sound bell banner", component: NotificationsSection },
 	{ id: "shortcuts", group: "Interface", title: "Shortcuts", icon: Keyboard, keywords: "keyboard keys split undo play", component: ShortcutsSection },
@@ -606,6 +607,7 @@ function FoldersSection({ settings, save }: SectionProps) {
 
 	return (
 		<>
+			<LibraryPlaceGroup />
 			<Group title={t("Exports")} description={t("Finished videos and subtitle files.")}>
 				<Card>
 					<FolderRow label={t("Export folder")} path={exportDir} isDefault={!settings.exportDir} onChoose={() => void choose("exportDir", exportDir)} onReset={() => void save({ exportDir: "" })} />
@@ -615,11 +617,6 @@ function FoldersSection({ settings, save }: SectionProps) {
 			<Group title={t("Downloads")} description={t("Videos downloaded from links, each in its own folder with the site's subtitles.")}>
 				<Card>
 					<FolderRow label={t("Download folder")} path={downloadDir} isDefault={!settings.downloadDir} onChoose={() => void choose("downloadDir", downloadDir)} onReset={() => void save({ downloadDir: "" })} />
-				</Card>
-			</Group>
-			<Group title={t("Library")} description={t("Voice clips, cloned voices, timeline pictures and saved projects.")}>
-				<Card>
-					<FolderRow label={t("Library folder")} path={defaults.libraryDir} isDefault />
 				</Card>
 			</Group>
 		</>

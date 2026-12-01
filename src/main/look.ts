@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readStored, writeStored } from "./library";
 import { basename, dirname, join, resolve } from "node:path";
 import { type BrowserWindow, dialog } from "electron";
 import { type Look, type LookResult, type SeriesEpisode, applyLook, byEpisodeName, hasLook } from "@shared/look";
@@ -13,7 +14,7 @@ const isProject = (name: string) => name.toLowerCase().endsWith(".kroma") && !na
 const same = (a: string, b: string) => resolve(a) === resolve(b);
 
 function readProject(path: string): Project {
-	const project = JSON.parse(readFileSync(path, "utf8")) as Project;
+	const project = readStored<Project>(path);
 	if (!project || typeof project !== "object" || !project.style || !Array.isArray(project.cues)) throw new Error(t("Not a Kroma project"));
 	return project;
 }
@@ -38,14 +39,7 @@ export function listSeries(projectPath: string, look: Look): SeriesEpisode[] {
 
 /** Written to a temporary file next to it first, so a crash never leaves half a project. */
 function writeAtomically(path: string, project: Project): void {
-	const tmp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`);
-	try {
-		writeFileSync(tmp, JSON.stringify(project, null, "\t"));
-		renameSync(tmp, path);
-	} catch (err) {
-		rmSync(tmp, { force: true });
-		throw err;
-	}
+	writeStored(path, project);
 }
 
 /** Gives these projects the look. Files that can't be read or written are skipped and listed; `openPath` is never touched. */

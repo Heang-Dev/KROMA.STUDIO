@@ -17,6 +17,7 @@ type Place = { view: "editor"; panel: Panel } | { view: "downloads" } | { view: 
 /** Where each kind of task belongs, by its id's prefix (the ids are "<kind>-<start time>"). */
 const PLACES: [string, Place][] = [
 	["engine-install-", { view: "settings", section: "voice-engine" }],
+	["library-", { view: "settings", section: "folders" }],
 	["translate-", { view: "editor", panel: "ai" }],
 	["asr-", { view: "editor", panel: "ai" }],
 	["gaps-", { view: "editor", panel: "ai" }],
