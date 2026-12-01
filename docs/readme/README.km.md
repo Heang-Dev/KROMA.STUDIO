@@ -7,6 +7,7 @@
   <a href="https://github.com/Heang-Dev/kroma/releases"><img src="https://img.shields.io/github/downloads/Heang-Dev/kroma/total?style=flat&label=downloads&color=7F22FE" alt="ចំនួនទាញយកសរុប" /></a>
   <a href="https://github.com/Heang-Dev/KROMA.STUDIO"><img src="https://img.shields.io/github/stars/Heang-Dev/KROMA.STUDIO?style=flat&label=%E2%98%85&color=7F22FE" alt="ផ្កាយលើ GitHub" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-7F22FE?style=flat" alt="អាជ្ញាប័ណ្ណ MIT" /></a>
+  <a href="https://discord.gg/8rDXJB2WXC"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
   <a href="https://t.me/kromastudio_community"><img src="https://img.shields.io/badge/Telegram-26A5E4?logo=telegram&logoColor=white" alt="Telegram" /></a>
   <a href="https://www.facebook.com/profile.php?id=61596789763470"><img src="https://img.shields.io/badge/Facebook-0866FF?logo=facebook&logoColor=white" alt="Facebook" /></a>
   <a href="https://www.youtube.com/@KROMASTUDIOOO"><img src="https://img.shields.io/badge/YouTube-FF0000?logo=youtube&logoColor=white" alt="YouTube" /></a>
@@ -167,7 +168,7 @@ Kroma ធ្វើបច្ចុប្បន្នភាពខ្លួនឯ�
 
 ## ការរួមចំណែក
 
-សួរសំណួរ និងជជែក៖ ចូលរួម [ក្រុម Telegram](https://t.me/kromastudio_community)។ តាមដាន Kroma នៅលើ [Facebook](https://www.facebook.com/profile.php?id=61596789763470) និង [YouTube](https://www.youtube.com/@KROMASTUDIOOO)។
+សួរសំណួរ និងជជែក៖ ចូលរួម [Discord server](https://discord.gg/8rDXJB2WXC) ឬ [ក្រុម Telegram](https://t.me/kromastudio_community)។ តាមដាន Kroma នៅលើ [Facebook](https://www.facebook.com/profile.php?id=61596789763470) និង [YouTube](https://www.youtube.com/@KROMASTUDIOOO)។
 
 យើងស្វាគមន៍ការរាយការណ៍បញ្ហា គំនិត និងការកែលម្អ៖ [បើក issue](https://github.com/Heang-Dev/KROMA.STUDIO/issues) ឬផ្ញើ pull request។
 

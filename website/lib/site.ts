@@ -10,7 +10,7 @@ export const RELEASES_URL = `https://github.com/${RELEASES_REPO}/releases`;
 
 /** Community channels: set the link to show the button (here or as NEXT_PUBLIC_DISCORD_URL etc. at build time). */
 export const COMMUNITY = {
-	discord: process.env.NEXT_PUBLIC_DISCORD_URL || "",
+	discord: process.env.NEXT_PUBLIC_DISCORD_URL || "https://discord.gg/8rDXJB2WXC",
 	telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL || "https://t.me/kromastudio_community",
 	facebook: process.env.NEXT_PUBLIC_FACEBOOK_URL || "https://www.facebook.com/profile.php?id=61596789763470",
 	youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL || "https://www.youtube.com/@KROMASTUDIOOO",
