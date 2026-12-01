@@ -934,7 +934,7 @@ async function findCharactersByPitch(): Promise<boolean> {
 	if (!media) return false;
 	const timed = timedLines(project, media);
 	if (!timed.length) return false;
-	const genders = await runTask(`characters-${Date.now()}`, "Find characters", (id) => window.kroma.lineGenders(id, media.path, timed.map(({ id, start, end }) => ({ id, start, end }))), { kind: "voices", done: false, failed: t("Couldn't find the characters") });
+	const genders = await runTask(`characters-${Date.now()}`, "Find characters", (id) => window.kroma.lineGenders(id, media.path, timed.map(({ id, start, end }) => ({ id, start, end })), voiceSettings(project).backgrounds?.[media.id]), { kind: "voices", done: false, failed: t("Couldn't find the characters") });
 	if (!genders) return false;
 	const names = { man: t("Man"), woman: t("Woman") };
 	const speakers = speakersByGender(timed.map((l) => l.id), genders, names);
@@ -964,7 +964,10 @@ async function findCharactersByPitch(): Promise<boolean> {
 		voice: { ...voiceSettings(p), cast },
 	}));
 	void window.kroma.saveSeriesCast?.(state().projectPath, cast);
-	notify({ kind: "voices", tone: "success", title: t("Found a man's and a woman's voice"), detail: t("Told apart by how high the voices are. A free Gemini key finds each character by name.") });
+	// Lines it couldn't hear clearly went to whoever spoke before them: worth a look.
+	const unsure = timed.filter((l) => !genders[l.id]).length;
+	const how = t("Told apart by how high the voices are. A free Gemini key finds each character by name.");
+	notify({ kind: "voices", tone: "success", title: t("Found a man's and a woman's voice"), detail: unsure ? `${how} ${unsure === 1 ? t("1 line wasn't clear; check who says it.") : t("{n} lines weren't clear; check who says them.", { n: unsure })}` : how });
 	return true;
 }
 

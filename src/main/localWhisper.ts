@@ -6,8 +6,8 @@ import type { Settings } from "@shared/types";
 import { findTool, installHint, run } from "./tools";
 import { t } from "@shared/i18n";
 
-// Speech to text on this computer, with no key and nothing sent anywhere: Whisper (faster-whisper, through
-// whisper-ctranslate2), run with uv like voice removal. The first use downloads the tool and the model once; the
+// Speech to text on this computer, with no key and nothing sent anywhere: Whisper, run with uv like voice removal.
+// On a Mac with an Apple chip it runs on the GPU (mlx-whisper, ~15× faster); elsewhere on the CPU (whisper-ctranslate2). The first use downloads the tool and the model once; the
 // models are kept with Kroma's settings on this computer (not in a cloud library, where they'd be uploaded).
 
 export interface LocalSegment {
@@ -40,60 +40,109 @@ export async function transcribeLocally(
 	const uvx = findTool("uvx");
 	if (!uvx) throw new Error(t("Speech to text on this computer needs uv. Install it with: {command}", { command: installHint("uvx") }));
 	const size = (settings.localAsrModel ?? "good") as LocalModelSize;
-	const model = LOCAL_MODELS[size] ?? LOCAL_MODELS.good;
-	const out = mkdtempSync(join(tmpdir(), "kroma-whisper-"));
-	let started = false;
-	try {
-		await run(
-			uvx,
-			[
-				"--python",
-				"3.12",
-				"--from",
-				"whisper-ctranslate2",
-				"whisper-ctranslate2",
-				file,
-				"--model",
-				model,
-				"--model_dir",
-				modelDir(),
-				"--device",
-				"cpu",
-				"--compute_type",
-				"int8",
-				"--output_format",
-				"json",
-				"--output_dir",
-				out,
-				"--verbose",
-				"True",
-				// Skips music and silence (fewer made-up lines there).
-				"--vad_filter",
-				"True",
-				...(language && language !== "auto" ? ["--language", language] : []),
-				...(PROMPTS[language] ? ["--initial_prompt", PROMPTS[language]] : []),
-			],
-			{
-				signal,
-				onLine: (line) => {
-					// "[01:02.340 --> 01:05.120]  text": how far it has got.
-					const m = line.match(/-->\s*(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)\]/);
-					if (m) {
-						started = true;
-						const seconds = Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
-						onProgress(duration > 0 ? Math.min(0.99, seconds / duration) : -1, t("Transcribing on this computer · {done} of {total}", { done: clock(seconds), total: clock(duration) }));
-					} else if (!started && /download|fetch/i.test(line)) onProgress(-1, t("Getting speech-to-text ready (first time only: a download of about {size})", { size: SIZES[size] }));
-				},
-			},
-		);
-		const json = readdirSync(out).find((f) => f.endsWith(".json"));
-		if (!json) throw new Error(t("Speech to text finished without a result."));
-		const data = JSON.parse(readFileSync(join(out, json), "utf8")) as { segments?: { start: number; end: number; text: string }[] };
-		return (data.segments ?? []).map((s) => ({ start: s.start, end: s.end, text: s.text.trim() })).filter((s) => s.text);
-	} finally {
-		rmSync(out, { recursive: true, force: true });
+	const progress = (line: string, started: { value: boolean }) => {
+		// "[01:02.340 --> 01:05.120]  text": how far it has got.
+		const m = line.match(/-->\s*(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)\]/);
+		if (m) {
+			started.value = true;
+			const seconds = Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+			onProgress(duration > 0 ? Math.min(0.99, seconds / duration) : -1, t("Transcribing on this computer · {done} of {total}", { done: clock(seconds), total: clock(duration) }));
+		} else if (!started.value && /download|fetch/i.test(line)) onProgress(-1, t("Getting speech-to-text ready (first time only: a download of about {size})", { size: SIZES[size] }));
+	};
+	const engines = appleSilicon() ? [mlxArgs, ctranslate2Args] : [ctranslate2Args];
+	for (const [i, engine] of engines.entries()) {
+		const out = mkdtempSync(join(tmpdir(), "kroma-whisper-"));
+		const started = { value: false };
+		try {
+			const { args, env } = engine(file, size, out, language);
+			await run(uvx, ["--python", "3.12", ...args], { signal, env, onLine: (line) => progress(line, started) });
+			const json = readdirSync(out).find((f) => f.endsWith(".json"));
+			if (!json) throw new Error(t("Speech to text finished without a result."));
+			const data = JSON.parse(readFileSync(join(out, json), "utf8")) as { segments?: RawSegment[] };
+			return segmentsFrom(data.segments ?? []);
+		} catch (error) {
+			// The fast Apple-chip engine failed (an older Mac, a broken download…): the usual engine does the job.
+			if (signal?.aborted || i === engines.length - 1) throw error;
+			console.warn("Fast speech to text failed, using the usual engine:", error);
+		} finally {
+			rmSync(out, { recursive: true, force: true });
+		}
 	}
+	throw new Error(t("Speech to text finished without a result."));
 }
+
+interface RawSegment {
+	start: number;
+	end: number;
+	text: string;
+	no_speech_prob?: number;
+	avg_logprob?: number;
+}
+
+/** Lines with text, leaving out what Whisper made up over music or silence (it says it's unsure there). */
+export function segmentsFrom(raw: RawSegment[]): LocalSegment[] {
+	return raw
+		.filter((s) => !((s.no_speech_prob ?? 0) > 0.6 && (s.avg_logprob ?? 0) < -1))
+		.map((s) => ({ start: s.start, end: s.end, text: s.text.trim() }))
+		.filter((s) => s.text);
+}
+
+/** Macs with Apple chips run Whisper on the chip's GPU (MLX), many times faster than on the CPU. */
+const appleSilicon = () => process.platform === "darwin" && process.arch === "arm64";
+
+type Engine = (file: string, size: LocalModelSize, out: string, language: string) => { args: string[]; env?: Record<string, string> };
+
+const mlxArgs: Engine = (file, size, out, language) => ({
+	args: [
+		"--from",
+		"mlx-whisper",
+		"mlx_whisper",
+		file,
+		"--model",
+		`mlx-community/whisper-${LOCAL_MODELS[size] ?? LOCAL_MODELS.good}-mlx`,
+		"--output-format",
+		"json",
+		"--output-dir",
+		out,
+		"--verbose",
+		"True",
+		// No voice detection here: not feeding a line into the next keeps a made-up line from repeating.
+		"--condition-on-previous-text",
+		"False",
+		...(language && language !== "auto" ? ["--language", language] : []),
+		...(PROMPTS[language] ? ["--initial-prompt", PROMPTS[language]] : []),
+	],
+	// The models are kept with the others, on this computer.
+	env: { HF_HOME: join(modelDir(), "mlx") },
+});
+
+const ctranslate2Args: Engine = (file, size, out, language) => ({
+	args: [
+		"--from",
+		"whisper-ctranslate2",
+		"whisper-ctranslate2",
+		file,
+		"--model",
+		LOCAL_MODELS[size] ?? LOCAL_MODELS.good,
+		"--model_dir",
+		modelDir(),
+		"--device",
+		"cpu",
+		"--compute_type",
+		"int8",
+		"--output_format",
+		"json",
+		"--output_dir",
+		out,
+		"--verbose",
+		"True",
+		// Skips music and silence (fewer made-up lines there).
+		"--vad_filter",
+		"True",
+		...(language && language !== "auto" ? ["--language", language] : []),
+		...(PROMPTS[language] ? ["--initial_prompt", PROMPTS[language]] : []),
+	],
+});
 
 const SIZES: Record<LocalModelSize, string> = { fast: "150 MB", good: "500 MB", best: "1.5 GB" };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
