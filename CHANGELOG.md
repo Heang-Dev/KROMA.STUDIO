@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.9.0 — 2026-12-01
+
+Keep your work in Google Drive, and open it on any computer.
+
+- **Your work in the cloud.** Kroma can keep everything (projects, downloaded videos, voices, exports, Batch and stories) in **Google Drive**, **OneDrive**, **iCloud Drive** or **Dropbox**, on **This computer**, or in **Another folder**. Choose in **Settings → Folders → Where Kroma keeps your work**. Google Drive is the default: with Google Drive for desktop installed, a new Kroma keeps its work in `My Drive/Kroma Studio` from the start.
+- **Moving is safe.** **Move here…** shows how big your library is, copies it, then **Restart now** opens Kroma from the new place. Your old folder is never deleted; you remove it yourself once you've checked the copy. Already have work on this computer? Kroma offers the move once.
+- **Open your projects on another computer.** Projects, Batch, the Download Center and stories now point to their files inside the library, not by the full path, so a project saved on your Mac opens on a Windows PC signed in to the same Google Drive. Videos and logos you add from elsewhere (like the Desktop) are copied into the library, so nothing is left behind.
+- **New docs for 0.9.**
 ## 0.8.1 — 2026-12-01
 
 Posting fixes: Facebook Pages, honest results, and a warning before long YouTube videos.

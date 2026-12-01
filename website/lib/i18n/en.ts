@@ -76,7 +76,7 @@ export const en = {
 			["Open source", "MIT licensed, on GitHub. Read the code, change it, build your own version."],
 			["Light on your computer", "Speech-to-text, translation and voices run in the cloud: a 5-minute video is transcribed in about 3 seconds."],
 			["Free to start", "Gemini and Groq have free tiers; Google Translate and the instant voices need no key at all."],
-			["Your keys, your files", "Videos and projects stay on your computer. API keys are encrypted with your system's keychain."],
+			["Your keys, your files", "Your work stays yours: on your computer, or in your own Google Drive to open anywhere. API keys are encrypted with your system's keychain."],
 			["Made for Khmer", "Correct Khmer line breaking and shaping, common spellings, Khmer voices for every kind of character."],
 			["Made for series", "Download a whole drama, and let Batch subtitle, translate, voice, style and export every episode while you do something else."],
 			["Every platform", "macOS, Windows and Linux; 9:16 for TikTok and Reels, 16:9 for YouTube, 1:1, from the same project."],

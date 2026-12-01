@@ -1,5 +1,7 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { extname, join } from "node:path";
+import type { LibraryPlace } from "@shared/cloud";
+import { LIBRARY, intoLibrary, libraryInfo, librarySize, moveLibrary, readStored, restartForLibrary, toStored, writeStored } from "./library";
+import { extname, join, sep } from "node:path";
 import { Readable } from "node:stream";
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, protocol, session, shell, systemPreferences } from "electron";
 import { parseSubtitles } from "@shared/srt";
@@ -298,9 +300,10 @@ function registerIpc(): void {
 	ipcMain.handle("media:open", async () => {
 		const res = await dialog.showOpenDialog(focused(), { properties: ["openFile", "multiSelections"], filters: videoFilters() });
 		if (res.canceled) return [];
-		return Promise.all(res.filePaths.map((p) => probe(p)));
+		// In a cloud library, files from elsewhere are copied in (./library), so the project opens on any computer.
+		return Promise.all(res.filePaths.map(async (p) => probe(await intoLibrary(p))));
 	});
-	ipcMain.handle("media:probe", (_e, path: string) => probe(path));
+	ipcMain.handle("media:probe", async (_e, path: string) => probe(await intoLibrary(path)));
 	ipcMain.handle("media:visuals", (_e, path: string, duration: number) => mediaVisuals(path, duration));
 	ipcMain.handle("media:readSubtitles", (_e, path: string) => parseSubtitles(readFileSync(path, "utf8")));
 
@@ -461,12 +464,32 @@ function registerIpc(): void {
 	ipcMain.handle("dialog:saveVideo", (_e, name: string) => exportTarget(name, "mp4"));
 	ipcMain.handle("dialog:pickImage", async () => {
 		const res = await dialog.showOpenDialog(focused(), { properties: ["openFile"], filters: [{ name: t("Image"), extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
-		return res.canceled ? null : res.filePaths[0];
+		return res.canceled ? null : intoLibrary(res.filePaths[0]);
 	});
 	ipcMain.handle("dialog:chooseFolder", async (_e, current: string) => {
 		const res = await dialog.showOpenDialog(focused(), { defaultPath: current || app.getPath("videos"), properties: ["openDirectory", "createDirectory"] });
 		return res.canceled ? null : res.filePaths[0];
 	});
+	// Where Kroma keeps your work (./library): the clouds on this computer, moving the library, restarting into it.
+	ipcMain.handle("library:info", () => libraryInfo());
+	ipcMain.handle("library:size", () => librarySize());
+	ipcMain.handle("task:moveLibrary", (_e, taskId: string, place: LibraryPlace, customDir?: string) =>
+		task(taskId, async (p, s) => {
+			const from = LIBRARY.dir;
+			const to = await moveLibrary(place, customDir, p, s);
+			// Folders chosen inside the old library follow it.
+			const settings = loadSettings();
+			const moved = (dir: string) => (dir && (dir === from || dir.startsWith(from + sep)) ? join(to, dir.slice(from.length + 1)) : null);
+			const patch: Record<string, string> = {};
+			const exportDir = moved(settings.exportDir);
+			const downloadDir = moved(settings.downloadDir);
+			if (exportDir) patch.exportDir = exportDir;
+			if (downloadDir) patch.downloadDir = downloadDir;
+			if (Object.keys(patch).length) saveSettings(patch);
+			return to;
+		}),
+	);
+	ipcMain.handle("library:restart", () => restartForLibrary());
 	ipcMain.handle("folders:defaults", () => ({ exportDir: defaultExportDir(), downloadDir: defaultDownloadDir(), libraryDir: LIBRARY_DIR }));
 	ipcMain.handle("shell:openFolder", (_e, dir: string) => {
 		mkdirSync(dir, { recursive: true });
@@ -490,11 +513,11 @@ function registerIpc(): void {
 			if (res.canceled || !res.filePath) return null;
 			target = res.filePath;
 		}
-		writeWhole(target, JSON.stringify(project, null, "\t"));
+		writeStored(target, project);
 		return target;
 	});
 	// Opens a project by its path (the Download Center's "Open project").
-	ipcMain.handle("project:read", (_e, path: string) => JSON.parse(readFileSync(path, "utf8")) as Project);
+	ipcMain.handle("project:read", (_e, path: string) => readStored<Project>(path));
 	// Download Center (src/main/downloads.ts).
 	ipcMain.handle("downloads:list", (_e, text: string) => listLinks(text));
 	ipcMain.handle("downloads:listMore", (_e, url: string, start: number) => listSource(url, start));
@@ -525,16 +548,16 @@ function registerIpc(): void {
 	ipcMain.handle("project:open", async () => {
 		const res = await dialog.showOpenDialog(focused(), { properties: ["openFile"], defaultPath: LIBRARY_DIR, filters: [{ name: t("Kroma project"), extensions: ["kroma"] }] });
 		if (res.canceled) return null;
-		const project = JSON.parse(readFileSync(res.filePaths[0], "utf8")) as Project;
+		const project = readStored<Project>(res.filePaths[0]);
 		return { project, path: res.filePaths[0] };
 	});
 
 	// Autosave: the editor writes the open project here a moment after every change, and reopens it at launch.
 	// Each window has its own autosave file (see slots).
-	ipcMain.handle("autosave:write", (e, project: Project, path: string | null) => writeWhole(autosavePath(slotOf(e.sender)), JSON.stringify({ project, path })));
+	ipcMain.handle("autosave:write", (e, project: Project, path: string | null) => writeWhole(autosavePath(slotOf(e.sender)), JSON.stringify(toStored({ project, path }))));
 	ipcMain.handle("autosave:read", (e) => {
 		try {
-			return JSON.parse(readFileSync(autosavePath(slotOf(e.sender)), "utf8")) as { project: Project; path: string | null };
+			return readStored<{ project: Project; path: string | null }>(autosavePath(slotOf(e.sender)));
 		} catch {
 			return null;
 		}
