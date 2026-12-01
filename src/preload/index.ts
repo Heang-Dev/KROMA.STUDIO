@@ -8,7 +8,7 @@ import type { RecapLine, RecapRequest } from "@shared/recap";
 import type { ShortenLine } from "@shared/voicefit";
 import type { FoundSubtitles } from "@shared/hardsubs";
 import type { DownloadCenterState, DownloadOptions, FilledTitle, ImportPick, ListedSource, ListedVideo } from "@shared/downloads";
-import type { CaptionRequest, DownloadResult, ExportRequest, MediaItem, PlatformCaption, Project, Settings, SettingsView, SourceCue, TaskProgress, VoiceLine, MediaVisuals, KvsStatus, KvsVoice, StoryRecord, StoryRequest, PostAccount, PostProfile, PublishRequest, PublishResult, UpdateState, MyStyle } from "@shared/types";
+import type { CaptionRequest, DownloadResult, ExportRequest, MediaItem, PlatformCaption, Project, Settings, SettingsView, SourceCue, TaskProgress, VoiceLine, MediaVisuals, KvsStatus, KvsVoice, StoryRecord, StoryRequest, PostAccount, PostProfile, PublishPlatform, PublishRequest, PublishResult, UpdateState, MyStyle } from "@shared/types";
 import type { ChannelPreset } from "@shared/channels";
 import type { LibraryInfo, LibraryPlace } from "@shared/cloud";
 
@@ -83,6 +83,8 @@ const api = {
 	postProfiles: (): Promise<PostProfile[]> => ipcRenderer.invoke("post:profiles"),
 	postConnect: (): Promise<string> => ipcRenderer.invoke("post:connect"),
 	facebookPages: (): Promise<{ id: string; name: string }[]> => ipcRenderer.invoke("post:facebookPages"),
+	postedBefore: (wanted: { platform: PublishPlatform; title: string }[]): Promise<{ platform: PublishPlatform; url?: string; at?: string }[]> => ipcRenderer.invoke("post:postedBefore", wanted),
+	ask: (q: { message: string; detail?: string; buttons: string[]; cancelId: number }): Promise<number> => ipcRenderer.invoke("dialog:ask", q),
 	publish: (taskId: string, req: PublishRequest): Promise<PublishResult[]> => ipcRenderer.invoke("task:publish", taskId, req),
 	captions: (taskId: string, req: CaptionRequest): Promise<PlatformCaption[]> => ipcRenderer.invoke("task:captions", taskId, req),
 	exportVideo: (taskId: string, req: ExportRequest): Promise<string> => ipcRenderer.invoke("task:export", taskId, req),

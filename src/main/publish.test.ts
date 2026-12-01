@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublishRequest } from "@shared/types";
-import { facebookPageList, normaliseResults, uploadFields } from "./publish";
+import { facebookPageList, findPosted, normaliseResults, uploadFields } from "./publish";
 
 const req: PublishRequest = {
 	video: "/tmp/v.mp4",
@@ -79,5 +79,27 @@ describe("facebook pages", () => {
 	it("still reads the older page_id and page_name, and skips pages without an id", () => {
 		expect(facebookPageList([{ page_id: "9", page_name: "Old" }, { name: "No id" }])).toEqual([{ id: "9", name: "Old" }]);
 		expect(facebookPageList(undefined)).toEqual([]);
+	});
+});
+
+describe("already posted", () => {
+	const history = [
+		{ platform: "youtube", success: true, post_title: "រឿងប្រផេះ  ភាគបញ្ចប់", post_url: "https://www.youtube.com/watch?v=old", upload_timestamp: "2026-11-30T10:00:00Z", profile_username: "default" },
+		{ platform: "youtube", success: true, post_title: "រឿងប្រផេះ ភាគបញ្ចប់", post_url: "https://www.youtube.com/watch?v=new", upload_timestamp: "2026-12-01T07:20:48Z", profile_username: "default" },
+		{ platform: "facebook", success: false, post_title: "FB title", post_url: null, upload_timestamp: "2026-12-01T07:00:00Z", profile_username: "default" },
+		{ platform: "tiktok", success: true, post_title: "Other video", post_url: "https://tiktok.com/x", upload_timestamp: "2026-12-01T07:00:00Z", profile_username: "default" },
+	];
+	it("finds the same title on the same platform, newest first, whatever the spacing", () => {
+		expect(findPosted(history, [{ platform: "youtube", title: " រឿងប្រផេះ ភាគបញ្ចប់ " }], "default")).toEqual([{ platform: "youtube", url: "https://www.youtube.com/watch?v=new", at: "2026-12-01T07:20:48Z" }]);
+	});
+	it("ignores failed posts, other titles and other profiles", () => {
+		expect(findPosted(history, [{ platform: "facebook", title: "FB title" }, { platform: "tiktok", title: "This video" }], "default")).toEqual([]);
+		expect(findPosted(history, [{ platform: "youtube", title: "រឿងប្រផេះ ភាគបញ្ចប់" }], "other")).toEqual([]);
+	});
+	it("matches a long title the way it was clipped for the upload", () => {
+		const long = "x".repeat(150);
+		const sent = uploadFields({ ...req, platforms: ["youtube"], youtube: { ...req.youtube!, title: long } });
+		const title = sent.find(([n]) => n === "youtube_title")![1];
+		expect(findPosted([{ platform: "youtube", success: true, post_title: title, post_url: "u" }], [{ platform: "youtube", title: long }], "")).toHaveLength(1);
 	});
 });

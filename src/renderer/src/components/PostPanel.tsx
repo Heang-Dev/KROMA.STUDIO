@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PLATFORM_NAMES, exportSrt, publishVideo, updatePost, videoFingerprint, writePosts } from "@/lib/actions";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/state/store";
-import { Card, Row, Section, Segmented, TaskProgress, useBusy } from "./common";
+import { Card, Row, Section, Segmented, TaskProgress, TaskProgressAll, useBusy } from "./common";
 import { CoverSection } from "./CoverSection";
 import { t } from "@shared/i18n";
 
@@ -218,7 +218,7 @@ export function PostPanel() {
 							<p className="text-xs text-muted-foreground">{t("Tick at least one platform above.")}</p>
 						) : null)}
 						<TaskProgress prefix="export" />
-						<TaskProgress prefix="publish" />
+						<TaskProgressAll prefix="publish" />
 					</>
 				}
 			</Section>
