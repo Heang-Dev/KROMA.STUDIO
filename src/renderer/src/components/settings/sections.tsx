@@ -502,11 +502,26 @@ function PostingSection({ settings, save }: SectionProps) {
 								description={t("Videos are posted to this Page (Facebook doesn't allow apps to post to personal profiles).")}
 								control={
 									pages.length ? (
-										<AppSelect label={t("Facebook Page")} value={settings.facebookPageId || pages[0].id} options={pages.map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => void save({ facebookPageId: v })} />
+										<AppSelect
+											label={t("Facebook Page")}
+											// Only a Page that's saved (or the only one there is) shows as chosen: that's the one posts go to.
+											value={pages.some((p) => p.id === settings.facebookPageId) ? settings.facebookPageId : pages.length === 1 ? pages[0].id : ""}
+											placeholder={t("Choose a Page")}
+											options={pages.map((p) => ({ value: p.id, label: p.name }))}
+											onChange={(v) => void save({ facebookPageId: v })}
+										/>
 									) : (
 										<span className="text-xs text-muted-foreground">{t("No Pages found")}</span>
 									)
 								}
+							/>
+						)}
+						{profile?.accounts.youtube && (
+							<SwitchRow
+								label={t("YouTube long videos are on")}
+								description={t("YouTube removes videos over 15 minutes unless the channel has long videos turned on: verify it at youtube.com/verify, then check YouTube Studio → Settings → Channel → Feature eligibility. Until this is on, Kroma asks before posting a long video.")}
+								checked={settings.youtubeLongVideos}
+								onChange={(v) => void save({ youtubeLongVideos: v })}
 							/>
 						)}
 						<Row

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublishRequest } from "@shared/types";
-import { normaliseResults, uploadFields } from "./publish";
+import { facebookPageList, normaliseResults, uploadFields } from "./publish";
 
 const req: PublishRequest = {
 	video: "/tmp/v.mp4",
@@ -52,5 +52,32 @@ describe("results", () => {
 			{ platform: "facebook", state: "working", url: undefined, message: undefined },
 			{ platform: "tiktok", state: "done", url: "https://tiktok.com/@a/1", message: undefined },
 		]);
+	});
+	it("doesn't call a platform failed while it's still going", () => {
+		expect(normaliseResults([{ platform: "youtube", success: false }])[0].state).toBe("working");
+		expect(normaliseResults([{ platform: "youtube", success: false, status: "processing" }])[0].state).toBe("working");
+		expect(normaliseResults([{ platform: "youtube", success: true, message: "Queued" }])[0].state).toBe("working");
+		expect(normaliseResults([{ platform: "youtube", success: false, status: "retryable", error_message: "timeout" }])[0].state).toBe("working");
+	});
+	it("reads the reason from error_message", () => {
+		expect(normaliseResults([{ platform: "facebook", success: false, error_message: "Page not allowed" }])[0]).toEqual({ platform: "facebook", state: "failed", url: undefined, message: "Page not allowed" });
+		expect(normaliseResults([{ platform: "facebook", status: "failed", error_message: null, message: "Rejected" }])[0]).toMatchObject({ state: "failed", message: "Rejected" });
+	});
+	it("counts a finished post as done", () => {
+		expect(normaliseResults([{ platform: "youtube", success: true, post_url: "https://www.youtube.com/watch?v=x", error_message: null }])[0]).toMatchObject({ state: "done", url: "https://www.youtube.com/watch?v=x" });
+		expect(normaliseResults([{ platform: "facebook", status: "completed" }])[0].state).toBe("done");
+	});
+});
+
+describe("facebook pages", () => {
+	it("reads Upload-Post's id and name", () => {
+		expect(facebookPageList([{ id: "152", name: "KROMA Studio" }, { id: "151", name: "Other" }])).toEqual([
+			{ id: "152", name: "KROMA Studio" },
+			{ id: "151", name: "Other" },
+		]);
+	});
+	it("still reads the older page_id and page_name, and skips pages without an id", () => {
+		expect(facebookPageList([{ page_id: "9", page_name: "Old" }, { name: "No id" }])).toEqual([{ id: "9", name: "Old" }]);
+		expect(facebookPageList(undefined)).toEqual([]);
 	});
 });

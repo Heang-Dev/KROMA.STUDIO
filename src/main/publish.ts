@@ -72,8 +72,16 @@ export async function connectLink(key: string, profile: string): Promise<string>
 }
 
 export async function facebookPages(key: string, profile: string): Promise<{ id: string; name: string }[]> {
-	const res = await call<{ pages?: { page_id: string; page_name: string }[] }>(key, `/api/uploadposts/facebook/pages?profile=${encodeURIComponent(profile)}`);
-	return (res.pages ?? []).map((p) => ({ id: p.page_id, name: p.page_name }));
+	const res = await call<{ pages?: { id?: string; name?: string; page_id?: string; page_name?: string }[] }>(key, `/api/uploadposts/facebook/pages?profile=${encodeURIComponent(profile)}`);
+	return facebookPageList(res.pages);
+}
+
+/** Upload-Post names a Page `id`/`name` (older answers said `page_id`/`page_name`). Pages without an id are left out. */
+export function facebookPageList(pages: { id?: string; name?: string; page_id?: string; page_name?: string }[] | undefined): { id: string; name: string }[] {
+	return (pages ?? []).flatMap((p) => {
+		const id = p.id ?? p.page_id;
+		return id ? [{ id: String(id), name: p.name ?? p.page_name ?? String(id) }] : [];
+	});
 }
 
 // Platform limits for the text (YouTube title 100, description 5000, tags 500 in all; TikTok caption 2200).
@@ -118,24 +126,35 @@ interface StatusResult {
 	status?: string;
 	message?: string;
 	error?: string;
+	error_message?: string | null;
 	url?: string;
 	post_url?: string | null;
 }
 
-/** Upload-Post answers with results keyed by platform (sync) or as a list (async status): one shape for Kroma. */
+/** A platform's own status while Upload-Post works on it; only `completed`, `skipped` and `failed` are final. */
+const FINAL_DONE = new Set(["completed", "skipped"]);
+/** What Upload-Post says while a platform is still queued or uploading, even when `success` is already set. */
+const STILL_WORKING = /^(queued|pending|processing|in[ _]progress|uploading|retryable)/i;
+
+/**
+ * Upload-Post answers with results keyed by platform (sync) or as a list (async status): one shape for Kroma.
+ * While a post is still going, a platform's entry can carry `success: false` (or `true` with "Queued") before it has
+ * finished, so a failure counts only with a `failed` status or an error message, and a success only once it says so.
+ */
 export function normaliseResults(results: unknown): PublishResult[] {
 	const list: (StatusResult & { platform: string })[] = Array.isArray(results)
 		? (results as StatusResult[]).filter((r) => r.platform).map((r) => ({ ...r, platform: r.platform! }))
 		: Object.entries((results ?? {}) as Record<string, StatusResult>).map(([platform, r]) => ({ ...r, platform }));
 	return list.map((r) => {
-		const failed = r.success === false || r.status === "failed";
-		const done = r.success === true || r.status === "completed";
-		return {
-			platform: r.platform as PublishPlatform,
-			state: failed ? "failed" : done ? "done" : "working",
-			url: r.post_url || r.url || undefined,
-			message: r.error || r.message || undefined,
-		};
+		const error = r.error_message || r.error || undefined;
+		const url = r.post_url || r.url || undefined;
+		const status = r.status?.toLowerCase();
+		let state: PublishResult["state"];
+		if (status) state = status === "failed" ? "failed" : FINAL_DONE.has(status) ? "done" : "working";
+		else if (r.success === false) state = error ? "failed" : "working";
+		else if (r.success === true) state = url || !STILL_WORKING.test(r.message ?? "") ? "done" : "working";
+		else state = "working";
+		return { platform: r.platform as PublishPlatform, state, url, message: error || r.message || undefined };
 	});
 }
 
@@ -165,7 +184,8 @@ async function publishOne(key: string, req: PublishRequest, onProgress: (p: numb
 	form.append("video", await openAsBlob(req.video, { type: "video/mp4" }), basename(req.video));
 	onProgress(-1, req.platforms.length === 1 ? t("Uploading the video to 1 platform…") : t("Uploading the video to {n} platforms…", { n: req.platforms.length }));
 	const started = await call<{ request_id?: string; results?: unknown }>(key, "/api/upload", { method: "POST", body: form, headers: { "Idempotency-Key": req.idempotencyKey }, signal }, 60 * 60_000);
-	if (!started.request_id) return normaliseResults(started.results);
+	// Without a request id the answer is final: nothing is still going.
+	if (!started.request_id) return normaliseResults(started.results).map((r) => (r.state === "working" ? { ...r, state: "failed" } : r));
 
 	// Videos take a while on each platform: Upload-Post suggests checking every 10–15 s.
 	const deadline = Date.now() + 30 * 60_000;
@@ -173,10 +193,15 @@ async function publishOne(key: string, req: PublishRequest, onProgress: (p: numb
 	await new Promise((r) => setTimeout(r, 5000));
 	while (Date.now() < deadline) {
 		if (signal?.aborted) throw new Error(t("Stopped following the post. It may still finish on the platforms."));
-		const status = await call<{ status?: string; completed?: number; total?: number; results?: unknown }>(key, `/api/uploadposts/status?request_id=${encodeURIComponent(started.request_id)}`).catch(() => null);
+		const status = await call<{ status?: string; message?: string; completed?: number; total?: number; results?: unknown }>(key, `/api/uploadposts/status?request_id=${encodeURIComponent(started.request_id)}`).catch(() => null);
 		if (status) {
 			const now = normaliseResults(status.results);
-			last = req.platforms.map((p) => now.find((r) => r.platform === p) ?? { platform: p, state: status.status === "failed" ? "failed" : "working" });
+			// Once the whole post is finished, a platform still marked as working has finished the same way.
+			const settled = status.status === "completed" ? "done" : status.status === "failed" ? "failed" : null;
+			last = req.platforms.map((p) => {
+				const r: PublishResult = now.find((x) => x.platform === p) ?? { platform: p, state: "working" };
+				return settled && r.state === "working" ? { ...r, state: settled, message: settled === "failed" ? r.message || status.message : r.message } : r;
+			});
 			const done = last.filter((r) => r.state !== "working").length;
 			onProgress(done / req.platforms.length, t("Posting · {done}/{total} platforms done", { done, total: req.platforms.length }));
 			if (done === req.platforms.length || status.status === "completed" || status.status === "failed") return last;

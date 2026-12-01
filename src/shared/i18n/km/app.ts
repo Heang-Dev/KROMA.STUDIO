@@ -285,6 +285,9 @@ const km: Record<string, string> = {
 	"Facebook Page": "Facebook Page",
 	"Videos are posted to this Page (Facebook doesn't allow apps to post to personal profiles).": "វីដេអូត្រូវបានបង្ហោះទៅ Page នេះ (Facebook មិនអនុញ្ញាតឱ្យកម្មវិធីបង្ហោះទៅប្រូហ្វាល់ផ្ទាល់ខ្លួនទេ)។",
 	"No Pages found": "រកមិនឃើញ Page ទេ",
+	"Choose a Page": "ជ្រើស Page",
+	"YouTube long videos are on": "YouTube បានបើកវីដេអូវែងហើយ",
+	"YouTube removes videos over 15 minutes unless the channel has long videos turned on: verify it at youtube.com/verify, then check YouTube Studio → Settings → Channel → Feature eligibility. Until this is on, Kroma asks before posting a long video.": "YouTube លុបវីដេអូដែលវែងជាង 15 នាទី លុះត្រាតែឆានែលបានបើកវីដេអូវែង៖ ផ្ទៀងផ្ទាត់នៅ youtube.com/verify រួចពិនិត្យក្នុង YouTube Studio → Settings → Channel → Feature eligibility។ ដរាបណាមិនទាន់បើកនេះ Kroma នឹងសួរអ្នកមុនបង្ហោះវីដេអូវែង។",
 	"Connect accounts": "ភ្ជាប់គណនី",
 	"Opens a secure Upload-Post page in your browser. TikTok needs Upload-Post's Basic plan; YouTube and Facebook work on the free plan (10 posts a month).":
 		"បើកទំព័រ Upload-Post ដែលមានសុវត្ថិភាពក្នុងកម្មវិធីរុករករបស់អ្នក។ TikTok ត្រូវការគម្រោង Basic របស់ Upload-Post។ YouTube និង Facebook ប្រើបានជាមួយគម្រោងឥតគិតថ្លៃ (10 ការបង្ហោះក្នុងមួយខែ)។",
