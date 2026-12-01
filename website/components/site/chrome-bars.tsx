@@ -8,6 +8,7 @@ import { langOf, localize, messages } from "@/lib/i18n";
 import { GITHUB_URL, RELEASES_URL, asset, communityLinks } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { BrandIcon } from "./brand-icons";
+import { CommunityMenu } from "./community-menu";
 import { LangSwitcher } from "./lang-switcher";
 import { MobileMenu } from "./mobile-menu";
 
@@ -40,22 +41,16 @@ export function HeaderBar({ stars }: { stars: number | null }) {
 						// The page you're on (Voices, Docs, Changelog) is marked in Kroma's purple.
 						const on = !l.href.includes("#") && pathname.startsWith(l.href);
 						return (
-							<Link key={l.href} href={l.href} aria-current={on ? "page" : undefined} className={cn("no-underline transition-colors", on ? "font-medium text-brand" : "text-muted-foreground hover:text-foreground")}>
+							<Link key={l.href} href={l.href} aria-current={on ? "page" : undefined} className={cn("whitespace-nowrap no-underline transition-colors", on ? "font-medium text-brand" : "text-muted-foreground hover:text-foreground")}>
 								{l.label}
 							</Link>
 						);
 					})}
 				</nav>
-				{/* GitHub, language and theme sit together in one slim toolbar, as tall as the Download button. */}
+				{/* Community, GitHub, language and theme sit together in one slim toolbar, as tall as the Download button. */}
 				<div className="ml-auto flex items-center gap-2">
 					<div className="flex h-8 items-center rounded-md border bg-background p-0.5">
-						{communityLinks().map((c) => (
-							<Button key={c.name} asChild variant="ghost" size="icon-sm" className={cn(TOOL, "hidden w-7 lg:inline-flex")}>
-								<a href={c.href} target="_blank" rel="noreferrer" aria-label={c.label} title={c.label}>
-									<BrandIcon name={c.name} />
-								</a>
-							</Button>
-						))}
+						<CommunityMenu label={t.community} className={cn(TOOL, "hidden lg:inline-flex")} />
 						<Button asChild variant="ghost" size="sm" className={cn(TOOL, "hidden gap-1.5 px-2 sm:inline-flex", !showStars && "w-7 px-0")}>
 							<a href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label={`GitHub${showStars ? `, ${stars} stars` : ""}`} title="GitHub">
 								<BrandIcon name="github" />

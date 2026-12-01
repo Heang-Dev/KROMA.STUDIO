@@ -10,7 +10,7 @@ export const km: Messages = {
 		docsTitle: "ឯកសារណែនាំ · Kroma Studio",
 		changelogTitle: "អ្វីដែលថ្មី · Kroma Studio",
 	},
-	nav: { features: "មុខងារ", voices: "សំឡេង", docs: "ឯកសារណែនាំ", changelog: "អ្វីដែលថ្មី", faq: "សំណួរ", download: "ទាញយក", github: "GitHub", menuOpen: "បើកម៉ឺនុយ", menuClose: "បិទម៉ឺនុយ", theme: "ប្តូរពន្លឺ / ងងឹត", language: "ភាសា" },
+	nav: { community: "សហគមន៍", features: "មុខងារ", voices: "សំឡេង", docs: "ឯកសារណែនាំ", changelog: "អ្វីដែលថ្មី", faq: "សំណួរ", download: "ទាញយក", github: "GitHub", menuOpen: "បើកម៉ឺនុយ", menuClose: "បិទម៉ឺនុយ", theme: "ប្តូរពន្លឺ / ងងឹត", language: "ភាសា" },
 	hero: {
 		pill: "ថ្មីក្នុង 0.4៖ សម្រាយរឿង រូបរាងតែមួយសម្រាប់រឿងភាគទាំងមូល សំឡេងដែលមានអារម្មណ៍",
 		pillTag: "ថ្មី",
