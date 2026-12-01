@@ -10,8 +10,8 @@ export const RELEASES_URL = `https://github.com/${RELEASES_REPO}/releases`;
 
 /** Anonymous analytics (GoatCounter site code) and its public dashboard; empty turns each off. */
 export const ANALYTICS = {
-	goatcounter: process.env.NEXT_PUBLIC_GOATCOUNTER || "",
-	publicStats: process.env.NEXT_PUBLIC_STATS_URL || "",
+	goatcounter: process.env.NEXT_PUBLIC_GOATCOUNTER || "kromastudio",
+	publicStats: process.env.NEXT_PUBLIC_STATS_URL || "https://kromastudio.goatcounter.com",
 };
 
 /** The totals the hourly stats job publishes (Heang-Dev/kroma, branch "stats"). */
