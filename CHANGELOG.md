@@ -4,6 +4,19 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.10.0 — 2026-12-01
+
+Your brand on every video: an intro, an outro and your sponsors, plus easier access to everything you've downloaded.
+
+- **Intro and outro.** In **Style → Brand**, add an intro and an outro to your videos: **A video of mine…** (your channel's opening or end screen) or **A title card** that Kroma makes, with your logo, a **Big line** and a **Second line**, this episode's title, your **Font**, **Text colour**, **Background** colour or picture, and its **Length**. They're added when the video is exported and fitted to every format, so your timeline, subtitles and voices don't move.
+- **Sponsors.** **Add a sponsor** puts a sponsor's video or title card **After the intro**, **Before the outro**, or **In the middle** of the video. One in the middle moves to the nearest gap between two lines, so it never cuts a sentence; set its moment with the **At** slider or **Use the playhead**.
+- **See the whole video in order.** **Brand** shows every part as a tile (intro, your video, sponsors, outro) with its picture and length. Click one to edit it with a live preview: a video plays only the part you keep (**Starts at**, **Ends at**) at its **Volume**, and a title card plays with its fade. **Fade in and out** smooths every cut, and **Exported length** shows the final length.
+- **On the timeline too.** A locked tag shows what plays before your video, an amber **Sponsor** marker shows where a sponsor plays, and a locked block after the end shows the outro. Click any of them to open **Brand**.
+- **Saved with your channel.** The intro, outro and sponsors are part of the look, so channel presets, **Use this look for other episodes…** and **Batch** give them to every video. **Add them to this video** turns them off for one video.
+- **Your downloads, always at hand.** **Media** now lists every video you've downloaded that isn't in the open project (**Your downloads**), with **Add**, so starting a **New project** never loses track of them. Downloads keep their titles and links.
+- **A menu for each video.** The **⋯** next to a video in **Media**: **Add to the end of the timeline**, **Show in folder**, **Open the video's page**, **Copy the link**, **Translate the title again**, and **Remove from project** (with **Undo**; the file itself is never deleted).
+- **New docs for 0.10.**
+
 ## 0.9.0 — 2026-12-01
 
 Keep your work in Google Drive, and open it on any computer.

@@ -56,7 +56,7 @@ export const en = {
 			{
 				title: "Post everywhere in one click",
 				text: "The AI writes a title, text and hashtags for each platform. Connect YouTube, Facebook and TikTok once, tick where to post, and Kroma exports the right format for each, uploads, and follows each post to the end.",
-				points: ["YouTube in 16:9, TikTok and Reels in 9:16, from one project", "Episode covers with the number: ភាគ ៥, EP 5", "Batch: check a whole series, then post it from Ready to post", "Channel presets: your look and steps saved once, used for every video"],
+				points: ["YouTube in 16:9, TikTok and Reels in 9:16, from one project", "Episode covers with the number: ភាគ ៥, EP 5", "Batch: check a whole series, then post it from Ready to post", "Channel presets: your look and steps saved once, used for every video", "Your intro, outro and sponsors added to every video"],
 				alt: "The Post panel with Khmer titles, text and hashtags for YouTube, Facebook and TikTok.",
 			},
 		],
