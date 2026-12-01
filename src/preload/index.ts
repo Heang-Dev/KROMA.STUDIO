@@ -113,7 +113,7 @@ const api = {
 		ipcRenderer.invoke("task:charactersListen", taskId, mediaPath, lines, voices, notes, existing, fixed),
 	recap: (taskId: string, request: RecapRequest): Promise<{ lines: RecapLine[]; failed: number; error?: string }> => ipcRenderer.invoke("task:recap", taskId, request),
 	/** Man or woman for each line, by the pitch of the voice (no AI, no key). */
-	lineGenders: (taskId: string, mediaPath: string, lines: { id: string; start: number; end: number }[]): Promise<Record<string, "male" | "female" | null>> => ipcRenderer.invoke("task:genders", taskId, mediaPath, lines),
+	lineGenders: (taskId: string, mediaPath: string, lines: { id: string; start: number; end: number }[], backgroundPath?: string): Promise<Record<string, "male" | "female" | null>> => ipcRenderer.invoke("task:genders", taskId, mediaPath, lines, backgroundPath),
 	voiceOver: (taskId: string, lines: { id: string; text: string; style?: string }[], voice: string, rate: number): Promise<Record<string, VoiceLine>> =>
 		ipcRenderer.invoke("task:voice", taskId, lines, voice, rate),
 	kvsStatus: (): Promise<KvsStatus> => ipcRenderer.invoke("kvs:status"),

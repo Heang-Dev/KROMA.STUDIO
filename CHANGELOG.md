@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.1 — 2026-12-01
+
+Speech to text on your computer is much faster on a Mac with an Apple chip, and telling a man's voice from a woman's works better under music.
+
+- **Much faster speech to text on Apple-chip Macs.** With **Settings → Speech to Text → On this computer**, a Mac with an Apple chip (M1 or later) now runs Whisper on its graphics chip: in our test, 2 minutes of speech took 5 seconds instead of more than a minute. The first time downloads the model again, once. If it can't run, Kroma uses the usual way automatically.
+- **Fewer made-up lines on your computer.** Lines Whisper isn't sure of over music or silence are left out.
+- **A man's and a woman's voice, told apart better under music.** When you've used **Remove original voices**, **Find characters** without a key listens to the voices alone, without the music, so loud music no longer makes a woman sound like a man. When some lines weren't clear, the message says how many, so you can check who says them.
+
 ## 0.12.0 — 2026-12-01
 
 Works with no key at all, keeps every character's voice the same, and adds speed, reframing and a one-click job.

@@ -614,6 +614,8 @@ const km: Record<string, string> = {
 	"Add a free Gemini key (Settings → Translation) to find the characters by listening.": "បន្ថែម key Gemini ឥតគិតថ្លៃ (Settings → Translation) ដើម្បីស្វែងរកតួអង្គដោយការស្តាប់។",
 	"Found a man's and a woman's voice": "បានរកឃើញសំឡេងបុរស និងស្ត្រី",
 	"Told apart by how high the voices are. A free Gemini key finds each character by name.": "បែងចែកតាមកម្រិតខ្ពស់ទាបនៃសំឡេង។ key Gemini ឥតគិតថ្លៃ ស្វែងរកតួអង្គនីមួយៗតាមឈ្មោះ។",
+	"1 line wasn't clear; check who says it.": "មាន ១ ឃ្លាដែលស្តាប់មិនច្បាស់ សូមពិនិត្យថាអ្នកណានិយាយ។",
+	"{n} lines weren't clear; check who says them.": "មាន {n} ឃ្លាដែលស្តាប់មិនច្បាស់ សូមពិនិត្យថាអ្នកណានិយាយ។",
 };
 
 export default km;
