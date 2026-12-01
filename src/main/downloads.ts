@@ -38,7 +38,7 @@ import {
 	safeName,
 	splitLinks,
 } from "@shared/downloads";
-import { downloadErrorMessage } from "@shared/links";
+import { downloadErrorMessage, needsBrowserCookies } from "@shared/links";
 import type { MediaItem, Project } from "@shared/types";
 import type { StoredAction } from "@shared/notify";
 import { defaultDownloadDir, formatFor, LIBRARY_DIR, PROGRESS_ARGS, SUB_ARGS, ytdlpCommon } from "./download";
@@ -97,7 +97,8 @@ export async function listSource(url: string, start: number): Promise<ListedSour
 		const json = await run(ytdlp, [...args, "--flat-playlist", "--yes-playlist", "-J", "--playlist-start", String(start), "--playlist-end", String(start + size - 1), url], { env });
 		return parseListing(json, url, start, size);
 	} catch (err) {
-		return { url, title: url, kind: "video", items: [], hasMore: false, error: downloadErrorMessage(err instanceof Error ? err.message : String(err)) };
+		const raw = err instanceof Error ? err.message : String(err);
+		return { url, title: url, kind: "video", items: [], hasMore: false, error: downloadErrorMessage(raw, url), needsCookies: needsBrowserCookies(raw) };
 	}
 }
 
@@ -361,8 +362,8 @@ async function download(item: DownloadItem): Promise<void> {
 			// resumes next time), which stays.
 			if (state.items.find((i) => i.id === item.id)?.status === "downloading") patch(item.id, { status: "cancelled", progress: 0, message: undefined, speed: undefined, secondsLeft: undefined });
 		} else {
-			patch(item.id, { status: "failed", progress: 0, error: downloadErrorMessage(raw), message: undefined, speed: undefined, secondsLeft: undefined });
-			finished(false, item.title, undefined, downloadErrorMessage(raw));
+			patch(item.id, { status: "failed", progress: 0, error: downloadErrorMessage(raw, item.url), message: undefined, speed: undefined, secondsLeft: undefined });
+			finished(false, item.title, undefined, downloadErrorMessage(raw, item.url));
 			// More downloads now would only make the site stricter: stop starting new ones until you resume.
 			if (isRateLimited(raw)) {
 				state = { ...state, paused: true, pauseReason: t("The site wants a break (too many downloads in a row). Wait a while (Bilibili: a few minutes, YouTube: up to an hour) and press Resume, or turn on browser logins in Settings → Downloads.") };

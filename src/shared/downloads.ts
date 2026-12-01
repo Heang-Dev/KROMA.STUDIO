@@ -107,6 +107,8 @@ export interface ListedSource {
 	/** More videos can be listed (the listing stopped at its page size). */
 	hasMore: boolean;
 	error?: string;
+	/** The error would go away with a browser's cookies (offered right there; see shared/links needsBrowserCookies). */
+	needsCookies?: boolean;
 }
 
 /** Every http(s) link in pasted text, in order and without repeats (one per line, or inside share messages). */

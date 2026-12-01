@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { create } from "zustand";
 import { ArrowRight, Ban, Check, ExternalLink, CircleAlert, CircleCheck, Clock, Download, FileInput, FileVideo, FolderInput, FolderOpen, Loader2, Pause, Play, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { DEFAULT_DOWNLOAD_OPTIONS, type DownloadCenterState, type DownloadItem, type DownloadQuality, type ImportPick, type ListedSource, type ListedVideo, PLATFORMS, queueSummary } from "@shared/downloads";
 import { t } from "@shared/i18n";
@@ -11,6 +12,7 @@ import { addToBatch, useBatch } from "@/lib/batch";
 import { STEP_SHORT, planSteps } from "@shared/batch";
 import { formatTime } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
+import { isMac } from "@/lib/platform";
 import { useEditor } from "@/state/store";
 import { AppSelect, Card, IconButton, ProgressBar, Row, Section, Segmented } from "./common";
 import { PageHeader, PageSection } from "./PageHeader";
@@ -75,15 +77,37 @@ export function DownloadsPage() {
 
 // ── Adding videos ──
 
+/** "Add videos" as you left it: kept while you visit other pages (until you add the videos, or start over). */
+interface Draft {
+	text: string;
+	sources: ListedSource[];
+	selected: Set<string>;
+	imports: ImportPick | null;
+	importSel: Set<string>;
+}
+const useDraftStore = create<Draft>(() => ({ text: "", sources: [], selected: new Set(), imports: null, importSel: new Set() }));
+
+/** Like useState, for one field of the kept draft. */
+function useDraft<K extends keyof Draft>(field: K): [Draft[K], (value: Draft[K] | ((prev: Draft[K]) => Draft[K])) => void] {
+	const value = useDraftStore((s) => s[field]);
+	const set = useCallback(
+		(next: Draft[K] | ((prev: Draft[K]) => Draft[K])) =>
+			useDraftStore.setState((s) => ({ [field]: typeof next === "function" ? (next as (prev: Draft[K]) => Draft[K])(s[field]) : next }) as Partial<Draft>),
+		[field],
+	);
+	return [value, set];
+}
+
 function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: () => void }) {
-	const [text, setText] = useState("");
-	const [sources, setSources] = useState<ListedSource[]>([]);
-	const [selected, setSelected] = useState<Set<string>>(new Set());
+	// Kept while you visit other pages (the links, what they found, what's ticked).
+	const [text, setText] = useDraft("text");
+	const [sources, setSources] = useDraft("sources");
+	const [selected, setSelected] = useDraft("selected");
 	const [finding, setFinding] = useState(false);
 	const [titles, setTitles] = useState<{ done: number; total: number } | null>(null);
 	const [loadingMore, setLoadingMore] = useState<string | null>(null);
-	const [imports, setImports] = useState<ImportPick | null>(null);
-	const [importSel, setImportSel] = useState<Set<string>>(new Set());
+	const [imports, setImports] = useDraft("imports");
+	const [importSel, setImportSel] = useDraft("importSel");
 	const [importing, setImporting] = useState(false);
 	/** Bumped by each new search, so titles still coming in for an old one are dropped. */
 	const search = useRef(0);
@@ -130,6 +154,22 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 			useEditor.getState().showToast(t("Couldn't read the links"), "error", cleanError(err));
 		} finally {
 			if (search.current === run) setFinding(false);
+		}
+	};
+
+	/** Reads one link again (after choosing a browser's cookies, say), in its place in the list. */
+	const retry = async (source: ListedSource) => {
+		setLoadingMore(source.url);
+		try {
+			const [found] = await window.kroma.listDownloads(source.url);
+			if (!found) return;
+			setSources((current) => current.map((s) => (s.url === source.url ? found : s)));
+			setSelected((current) => new Set([...current, ...found.items.filter((v) => !queued.has(v.url)).map((v) => key(found, v))]));
+			void fillTitles([found], search.current);
+		} catch (err) {
+			useEditor.getState().showToast(t("Couldn't read the links"), "error", cleanError(err));
+		} finally {
+			setLoadingMore(null);
 		}
 	};
 
@@ -289,7 +329,7 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 						<span />
 					</Section>
 				) : (
-					sources.map((source) => <SourceGroup key={source.url} source={source} selected={selected} queued={queued} loadingMore={loadingMore === source.url} onToggle={toggle} onSelectAll={selectAll} onLoadMore={() => void loadMore(source)} onPickLatest={(n) => void pickLatest(source, n)} />)
+					sources.map((source) => <SourceGroup key={source.url} source={source} selected={selected} queued={queued} loadingMore={loadingMore === source.url} onToggle={toggle} onSelectAll={selectAll} onLoadMore={() => void loadMore(source)} onPickLatest={(n) => void pickLatest(source, n)} onRetry={() => retry(source)} />)
 				)}
 
 				<Section title={t("Options")} hint={t("For the videos you download next.")}>
@@ -386,6 +426,7 @@ function SourceGroup({
 	onSelectAll,
 	onLoadMore,
 	onPickLatest,
+	onRetry,
 }: {
 	source: ListedSource;
 	selected: Set<string>;
@@ -395,6 +436,7 @@ function SourceGroup({
 	onSelectAll: (source: ListedSource, on: boolean) => void;
 	onLoadMore: () => void;
 	onPickLatest: (n: number) => void;
+	onRetry: () => void;
 }) {
 	const count = source.count ?? source.items.length;
 	const [latest, setLatest] = useState("10");
@@ -435,7 +477,14 @@ function SourceGroup({
 				</form>
 			)}
 			{source.error ? (
-				<p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{source.error}</p>
+				<div className="space-y-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5">
+					<p className="text-xs leading-relaxed text-destructive">{t(source.error)}</p>
+					{source.needsCookies ? <CookieFix url={source.url} busy={loadingMore} onRetry={onRetry} /> : (
+						<Button variant="outline" size="xs" disabled={loadingMore} onClick={onRetry}>
+							{loadingMore ? <Loader2 className="animate-spin" /> : <RotateCcw />} {t("Try again")}
+						</Button>
+					)}
+				</div>
 			) : (
 				<Card className="px-0">
 					{source.items.map((v) => {
@@ -776,4 +825,69 @@ function Sites() {
 function cleanError(err: unknown): string {
 	const text = err instanceof Error ? err.message : String(err);
 	return text.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+}
+
+const COOKIE_BROWSERS = [
+	{ value: "chrome", label: "Chrome" },
+	{ value: "safari", label: "Safari" },
+	{ value: "firefox", label: "Firefox" },
+	{ value: "edge", label: "Edge" },
+	{ value: "brave", label: "Brave" },
+];
+
+/**
+ * A link that needs a browser's cookies, fixed where it failed: which browser's cookies to use (the same setting as
+ * Settings → Downloads), the site to open in it once, and Try again for this link.
+ */
+function CookieFix({ url, busy, onRetry }: { url: string; busy: boolean; onRetry: () => void }) {
+	const [browser, setBrowser] = useState<string | null>(null);
+	useEffect(() => {
+		void window.kroma.getSettings().then((s) => setBrowser(s.cookiesBrowser || ""));
+	}, []);
+	const site = (() => {
+		try {
+			const host = new URL(url).hostname.replace(/^(www|m|v)\./, "");
+			return /douyin\.com$/.test(host) ? "douyin.com" : host;
+		} catch {
+			return "";
+		}
+	})();
+	const choose = async (value: string) => {
+		setBrowser(value);
+		await window.kroma.saveSettings({ cookiesBrowser: value });
+	};
+	if (browser === null) return null;
+	return (
+		<ol className="space-y-2 text-xs text-foreground">
+			<li className="flex flex-wrap items-center gap-2">
+				<span className="w-4 text-muted-foreground">1</span>
+				<span>{t("Use cookies from")}</span>
+				<AppSelect label={t("Browser")} className="h-7 w-32" value={browser || "chrome"} options={COOKIE_BROWSERS} onChange={(v) => void choose(v)} />
+				{!browser && <span className="text-muted-foreground">{t("(not chosen yet)")}</span>}
+			</li>
+			{site && (
+				<li className="flex flex-wrap items-center gap-2">
+					<span className="w-4 text-muted-foreground">2</span>
+					<span>{t("Open {site} in that browser once", { site })}</span>
+					<Button variant="outline" size="xs" onClick={() => void window.kroma.openExternal(`https://www.${site}/`)}>
+						<ExternalLink /> {t("Open {site}", { site })}
+					</Button>
+				</li>
+			)}
+			<li className="flex flex-wrap items-center gap-2">
+				<span className="w-4 text-muted-foreground">{site ? 3 : 2}</span>
+				<Button
+					size="xs"
+					disabled={busy}
+					onClick={async () => {
+						if (!browser) await choose("chrome");
+						onRetry();
+					}}
+				>
+					{busy ? <Loader2 className="animate-spin" /> : <RotateCcw />} {t("Try again")}
+				</Button>
+				{isMac && <span className="text-muted-foreground">{t("Your Mac may ask to let Kroma read the browser's cookies: allow it.")}</span>}
+			</li>
+		</ol>
+	);
 }

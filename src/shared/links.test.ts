@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloadErrorMessage, extractLink, extractShareTitle, normalizeLink } from "./links";
+import { needsBrowserCookies, downloadErrorMessage, extractLink, extractShareTitle, normalizeLink } from "./links";
 
 describe("normalizeLink", () => {
 	it("drops Bilibili's language path and share tracking", () => {
@@ -24,7 +24,13 @@ describe("downloadErrorMessage", () => {
 		expect(downloadErrorMessage("WARNING: [generic] Falling back on generic information extractor\nERROR: The extracted extension ('html') is unusual and will be skipped")).toMatch(/isn't a video page/);
 	});
 	it("explains a login wall", () => {
-		expect(downloadErrorMessage("ERROR: Private video. Sign in if you've been granted access")).toMatch(/signed in/);
+		expect(downloadErrorMessage("ERROR: Private video. Sign in if you've been granted access")).toMatch(/sign-in/);
+		// Douyin wants a browser's cookies, not an account.
+		const douyin = "ERROR: [Douyin] 7350000000: Fresh cookies (not necessarily logged in) are needed";
+		expect(downloadErrorMessage(douyin, "https://www.douyin.com/video/7350000000")).toMatch(/No account needed/);
+		expect(needsBrowserCookies(douyin)).toBe(true);
+		expect(needsBrowserCookies("ERROR: Sign in to confirm you're not a bot")).toBe(false);
+		expect(needsBrowserCookies("ERROR: HTTP Error 404: Not Found")).toBe(false);
 	});
 	it("explains encryption", () => {
 		expect(downloadErrorMessage("ERROR: This video is DRM protected")).toMatch(/protected/);
