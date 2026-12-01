@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.11.1 — 2026-12-01
+
+The Download Center remembers what you were doing, and helps when a link needs your browser.
+
+- **Nothing is lost when you switch pages.** **Add videos** keeps your pasted links, the videos it found, what you ticked and any errors while you visit other pages.
+- **Fix a link that needs your browser, right there.** Some sites (Douyin, or a video that needs a sign-in) only answer a browser. The error now shows how to fix it: **Use cookies from** your browser, **Open** the site in it once, then **Try again** for just that link. For Douyin no account is needed.
+- **Try again for any link** that couldn't be read.
+
 ## 0.11.0 — 2026-12-01
 
 Preview your video with its intro, sponsors and outro, and a voice for every character in one click.

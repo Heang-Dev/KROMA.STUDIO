@@ -479,6 +479,15 @@ const km: Record<string, string> = {
 	"{n} downloaded videos went to Batch": "វីដេអូដែលបានទាញយក {n} បានទៅ Batch",
 	"Batch runs its steps on them now.": "Batch កំពុងដំណើរការជំហានរបស់វាលើពួកវាឥឡូវនេះ។",
 	"Batch starts when your current task finishes.": "Batch នឹងចាប់ផ្តើមពេលការងារបច្ចុប្បន្នរបស់អ្នកចប់។",
+	// ── Download Center: a link that needs a browser's cookies ──
+	"Use cookies from": "ប្រើ cookies ពី",
+	"Browser": "កម្មវិធីរុករក",
+	"(not chosen yet)": "(មិនទាន់ជ្រើសនៅឡើយ)",
+	"Open {site} in that browser once": "បើក {site} ក្នុងកម្មវិធីរុករកនោះម្តង",
+	"Open {site}": "បើក {site}",
+	"Your Mac may ask to let Kroma read the browser's cookies: allow it.": "Mac របស់អ្នកអាចសួរថា ឱ្យ Kroma អាន cookies របស់កម្មវិធីរុករកឬទេ៖ សូមអនុញ្ញាត។",
+	"Douyin only gives videos to a browser that has visited it. No account needed: choose your browser below, open douyin.com in it once, then try again.": "Douyin ផ្តល់វីដេអូតែទៅកម្មវិធីរុករកដែលធ្លាប់ចូលមើលវាប៉ុណ្ណោះ។ មិនត្រូវការគណនីទេ៖ ជ្រើសកម្មវិធីរុករករបស់អ្នកខាងក្រោម បើក douyin.com ក្នុងវាម្តង រួចសាកម្តងទៀត។",
+	"This video needs your browser's sign-in. Choose your browser below (or in Settings → Downloads), sign in to the site there, then try again.": "វីដេអូនេះត្រូវការការចូលគណនីពីកម្មវិធីរុករករបស់អ្នក។ ជ្រើសកម្មវិធីរុករករបស់អ្នកខាងក្រោម (ឬក្នុង Settings → Downloads) ចូលគណនីគេហទំព័រនៅទីនោះ រួចសាកម្តងទៀត។",
 };
 
 export default km;

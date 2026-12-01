@@ -114,7 +114,7 @@ export async function downloadLink(
 		}
 	} catch (err) {
 		if (signal?.aborted) throw err;
-		throw new Error(downloadErrorMessage(err instanceof Error ? err.message : String(err)));
+		throw new Error(downloadErrorMessage(err instanceof Error ? err.message : String(err), url));
 	}
 	if (!file) throw new Error(t("The download finished but no video file was found."));
 
