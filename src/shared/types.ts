@@ -440,9 +440,11 @@ export interface ExportRequest {
 	};
 	/** Khmer voice-over lines to mix in, timed on the timeline. */
 	voice?: { lines: VoiceCue[]; originalVolume: number };
-	/** Your intro and outro (shared/brand), played before and after everything above: a video file, or a title card drawn by the editor as a PNG. */
-	intro?: ExportBrandClip;
-	outro?: ExportBrandClip;
+	/**
+	 * Your intro, sponsors and outro around and inside everything above (shared/brand exportPlan), in order: a brand
+	 * clip (a video file, or a title card drawn by the editor as a PNG), or a stretch of the content in timeline seconds.
+	 */
+	sequence?: ({ clip: ExportBrandClip } | { from: number; to: number })[];
 }
 
 export interface ExportBrandClip {

@@ -48,7 +48,7 @@ export function lookOf(project: Project): Look {
 		fit: project.fit,
 		language: project.language ?? "km",
 		voice: defined(Object.fromEntries(VOICE_KEYS.map((k) => [k, voice[k]])) as LookVoice),
-		brand: defined({ intro: project.brand?.intro, outro: project.brand?.outro }),
+		brand: defined({ intro: project.brand?.intro, outro: project.brand?.outro, sponsors: project.brand?.sponsors?.length ? project.brand.sponsors : undefined }),
 	};
 }
 
