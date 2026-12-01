@@ -14,6 +14,8 @@ Kroma Studio is an Electron app (this repo) with its website and docs in `websit
 
 ## Releasing a new version
 
+**To release, run `/release` (or `/release patch|minor|major|X.Y.Z`).** The skill in `.claude/skills/release/` does every step below in order, with one check-in before anything goes public, and resumes a release that was interrupted. Changes merged to `main` wait there until the next `/release`.
+
 **Write the changelog first.** Before anything else, before the version bump, add the release's section to `CHANGELOG.md`. Don't tag a version that has no changelog entry.
 
 0. **Add the changelog entry.**
