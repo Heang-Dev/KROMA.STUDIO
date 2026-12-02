@@ -28,7 +28,8 @@ describe("transcription cleanup", () => {
 });
 
 describe("lines no one could say", async () => {
-	const { clean, impossible } = await import("./transcribe");
+	const { clean } = await import("./transcribe");
+	const { impossible } = await import("@shared/gaps");
 	it("drops the hint echoed back over music, and one sound said over and over", () => {
 		const cues = clean([
 			{ start: 0, end: 30, text: "使用简体中文。" },

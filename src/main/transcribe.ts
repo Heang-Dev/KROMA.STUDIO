@@ -6,7 +6,7 @@ import { geminiWithFallback } from "./gemini";
 import { findTool, mapLimit, requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
 import { transcribeLocally } from "./localWhisper";
-import { type Span, findGaps, keepInGaps, listenWindow } from "@shared/gaps";
+import { type Span, findGaps, impossible, keepInGaps, listenWindow } from "@shared/gaps";
 
 // Cloud speech-to-text through an OpenAI-compatible endpoint (Groq by default).
 // The audio is cut into small pieces and sent in parallel, so a long movie takes about as long as one piece.
@@ -82,10 +82,24 @@ async function gapLines(mediaPath: string, duration: number, cues: SourceCue[], 
 	}
 }
 
-/** Lines in the stretches with none: each gap listened to again in a short piece, and only what belongs there kept. */
+/**
+ * Lines in the stretches with none: each gap listened to again in a short piece, and only what belongs there kept. A
+ * cloud service can hear nothing where speech starts under music (OpenAI's Whisper over a video's opening): those
+ * stretches are tried once more with Whisper on this computer, when it's there.
+ */
 async function listenToGaps(mediaPath: string, duration: number, gaps: Span[], language: string, settings: Settings, signal: AbortSignal | undefined, onProgress: (done: number, total: number) => void): Promise<SourceCue[]> {
 	const heard = await listen(mediaPath, gaps.map((g) => listenWindow(g, duration)), language, settings, signal, (done, total) => onProgress(done, total));
-	return keepInGaps(clean(heard.segments), gaps);
+	const kept = keepInGaps(clean(heard.segments), gaps);
+	if (settings.asrProvider === "local" || !findTool("uvx")) return kept;
+	const empty = gaps.filter((g) => !kept.some((c) => c.start < g.end && c.end > g.start));
+	if (!empty.length) return kept;
+	try {
+		const local = await listen(mediaPath, empty.map((g) => listenWindow(g, duration)), language, { ...settings, asrProvider: "local" }, signal, (done, total) => onProgress(done, total));
+		return [...kept, ...keepInGaps(clean(local.segments), empty)].sort((a, b) => a.start - b.start);
+	} catch (err) {
+		if (signal?.aborted) throw err;
+		return kept;
+	}
 }
 
 /**
@@ -221,18 +235,6 @@ async function geminiTranscription(file: string, length: number, language: strin
 }
 
 /** Drops invented lines and splits long segments at punctuation so each line fits on screen. */
-/**
- * A line no one could say in that time: a few characters stretched over many seconds (Whisper's way of filling music:
- * "使用简体中文。" over 30 s), or one sound said over and over ("嗯嗯嗯嗯嗯嗯…"). Dropped, so that stretch counts as empty
- * and is listened to again in short pieces.
- */
-export function impossible(seg: Pick<Segment, "start" | "end" | "text">): boolean {
-	const said = seg.text.replace(/[\s\p{P}\p{S}]/gu, "");
-	const seconds = seg.end - seg.start;
-	if (/(.)\1{5,}/u.test(said)) return true;
-	return seconds >= 8 && said.length / seconds < 0.5;
-}
-
 export function clean(segments: Segment[]): SourceCue[] {
 	const out: SourceCue[] = [];
 	for (const seg of segments) {

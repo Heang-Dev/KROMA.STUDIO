@@ -4,8 +4,10 @@ import { DEFAULT_SETTINGS } from "@shared/types";
 
 // Fake ffmpeg (writes an empty audio file) and a fake Whisper that, like the real one under music, leaves a stretch
 // out on the first listen and hears it when that stretch is sent on its own.
+let uvx: string | null = null;
 vi.mock("./tools", () => ({
 	requireTool: () => "ffmpeg",
+	findTool: (name: string) => (name === "uvx" ? uvx : "ffmpeg"),
 	mapLimit: async <T, R>(items: T[], _n: number, fn: (item: T, i: number) => Promise<R>) => Promise.all(items.map(fn)),
 	run: async (_cmd: string, args: string[]) => {
 		writeFileSync(args[args.length - 1], "");
@@ -13,6 +15,9 @@ vi.mock("./tools", () => ({
 	},
 }));
 vi.mock("./gemini", () => ({ geminiWithFallback: async () => ({ segments: [] }) }));
+// Whisper on this computer: hears the line the cloud missed, 2 s into the piece it's given.
+const localCalls: number[] = [];
+vi.mock("./localWhisper", () => ({ transcribeLocally: async (_file: string, length: number) => (localCalls.push(length), [{ start: 2, end: 4, text: "谁在敲门?", no_speech_prob: 0.1, avg_logprob: -0.2 }]) }));
 const { transcribe, transcribeGaps, isSilence, clean } = await import("./transcribe");
 
 const calls: { length: number }[] = [];
@@ -25,6 +30,8 @@ function fakeWhisper(answer: (call: number) => object[]) {
 }
 afterEach(() => {
 	calls.length = 0;
+	localCalls.length = 0;
+	uvx = null;
 	vi.unstubAllGlobals();
 });
 const settings = { ...DEFAULT_SETTINGS, asrProvider: "whisper", asrKey: "k", concurrency: 2 } as typeof DEFAULT_SETTINGS;
@@ -58,5 +65,24 @@ describe("speech that Whisper misses", () => {
 		fakeWhisper(() => [{ start: 1, end: 3, text: "补上", no_speech_prob: 0, avg_logprob: -0.1 }]);
 		const found = await transcribeGaps("/video.mp4", 100, [{ start: 20, end: 30 }], "zh", settings, () => undefined);
 		expect(found).toEqual([{ start: 20.5, end: 22.5, text: "补上" }]);
+	});
+
+	it("asks Whisper on this computer for a stretch the cloud heard nothing in", async () => {
+		uvx = "/usr/local/bin/uvx";
+		fakeWhisper(() => []);
+		const found = await transcribeGaps("/video.mp4", 61, [{ start: 0, end: 30 }], "zh", settings, () => undefined);
+		expect(found).toEqual([{ start: 2, end: 4, text: "谁在敲门?" }]);
+		expect(localCalls.length).toBe(1);
+	});
+
+	it("doesn't when the cloud heard the stretch, or when there's no Whisper on this computer", async () => {
+		uvx = "/usr/local/bin/uvx";
+		fakeWhisper(() => [{ start: 1, end: 3, text: "补上", no_speech_prob: 0, avg_logprob: -0.1 }]);
+		await transcribeGaps("/video.mp4", 100, [{ start: 20, end: 30 }], "zh", settings, () => undefined);
+		expect(localCalls.length).toBe(0);
+		uvx = null;
+		fakeWhisper(() => []);
+		expect(await transcribeGaps("/video.mp4", 61, [{ start: 0, end: 30 }], "zh", settings, () => undefined)).toEqual([]);
+		expect(localCalls.length).toBe(0);
 	});
 });
