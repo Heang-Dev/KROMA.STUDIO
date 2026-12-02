@@ -39,8 +39,8 @@ import {
 	splitLinks,
 } from "@shared/downloads";
 import { downloadErrorMessage, needsBrowserCookies } from "@shared/links";
-import { isDouyinVideo } from "@shared/douyin";
-import { readDouyinVideo } from "./douyinPage";
+import { douyinCollectionUrl, isDouyinCollection, isDouyinVideo } from "@shared/douyin";
+import { readDouyinCollection, readDouyinVideo } from "./douyinPage";
 import type { MediaItem, Project } from "@shared/types";
 import type { StoredAction } from "@shared/notify";
 import { defaultDownloadDir, formatFor, LIBRARY_DIR, PROGRESS_ARGS, SUB_ARGS, ytdlpCommon } from "./download";
@@ -92,10 +92,19 @@ export async function fetchTitles(urls: string[]): Promise<FilledTitle[]> {
 export async function listSource(url: string, start: number): Promise<ListedSource> {
 	if (isDouyinProfile(url))
 		return { url, title: t("Douyin profile"), kind: "video", items: [], hasMore: false, error: t("Douyin only lists a profile's videos for logged-in accounts, so Kroma can't list this one. Paste the videos' share links instead (one per line), or use the same creator's TikTok, YouTube or Bilibili page.") };
+	if (isDouyinCollection(url)) {
+		try {
+			const { title, videos } = await readDouyinCollection(url);
+			return { url, title, kind: "playlist", count: videos.length, items: videos, hasMore: false };
+		} catch (err) {
+			return { url, title: url, kind: "playlist", items: [], hasMore: false, error: err instanceof Error ? err.message : String(err) };
+		}
+	}
 	if (isDouyinVideo(url)) {
 		try {
 			const video = await readDouyinVideo(url);
-			return { url, title: video.title, kind: "video", count: 1, items: [{ url, videoId: video.id, title: video.title, duration: video.duration, index: 1 }], hasMore: false };
+			const collection = video.collection && video.collection.count > 1 ? { url: douyinCollectionUrl(video.collection.id), title: video.collection.title, count: video.collection.count } : undefined;
+			return { url, title: video.title, kind: "video", count: 1, items: [{ url, videoId: video.id, title: video.title, duration: video.duration, index: 1 }], hasMore: false, ...(collection ? { collection } : {}) };
 		} catch (err) {
 			return { url, title: url, kind: "video", items: [], hasMore: false, error: err instanceof Error ? err.message : String(err) };
 		}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
-import { ArrowRight, Ban, Check, ExternalLink, CircleAlert, CircleCheck, Clock, Download, FileInput, FileVideo, FolderInput, FolderOpen, Loader2, Pause, Play, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArrowRight, Ban, Check, ExternalLink, CircleAlert, CircleCheck, Clock, Download, FileInput, FileVideo, FolderInput, FolderOpen, Layers, Loader2, Pause, Play, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { DEFAULT_DOWNLOAD_OPTIONS, type DownloadCenterState, type DownloadItem, type DownloadQuality, type ImportPick, type ListedSource, type ListedVideo, PLATFORMS, queueSummary } from "@shared/downloads";
 import { t } from "@shared/i18n";
 import { Button } from "@/components/ui/button";
@@ -154,6 +154,30 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 			useEditor.getState().showToast(t("Couldn't read the links"), "error", cleanError(err));
 		} finally {
 			if (search.current === run) setFinding(false);
+		}
+	};
+
+	/** A video that's an episode of a collection: lists the whole collection in its place, every episode picked. */
+	const wholeCollection = async (source: ListedSource) => {
+		if (!source.collection) return;
+		setLoadingMore(source.url);
+		try {
+			const [found] = await window.kroma.listDownloads(source.collection.url);
+			if (!found) return;
+			if (found.error) {
+				useEditor.getState().showToast(t("Couldn't list the collection"), "error", t(found.error));
+				return;
+			}
+			setSources((current) => (current.some((s) => s.url === found.url) ? current.filter((s) => s.url !== source.url) : current.map((s) => (s.url === source.url ? found : s))));
+			setSelected((current) => {
+				const next = new Set([...current].filter((k) => !k.startsWith(`${source.url}\n`)));
+				for (const v of found.items) if (!queued.has(v.url)) next.add(key(found, v));
+				return next;
+			});
+		} catch (err) {
+			useEditor.getState().showToast(t("Couldn't list the collection"), "error", cleanError(err));
+		} finally {
+			setLoadingMore(null);
 		}
 	};
 
@@ -329,7 +353,7 @@ function AddVideos({ center, onAdded }: { center: DownloadCenterState; onAdded: 
 						<span />
 					</Section>
 				) : (
-					sources.map((source) => <SourceGroup key={source.url} source={source} selected={selected} queued={queued} loadingMore={loadingMore === source.url} onToggle={toggle} onSelectAll={selectAll} onLoadMore={() => void loadMore(source)} onPickLatest={(n) => void pickLatest(source, n)} onRetry={() => retry(source)} />)
+					sources.map((source) => <SourceGroup key={source.url} source={source} selected={selected} queued={queued} loadingMore={loadingMore === source.url} onToggle={toggle} onSelectAll={selectAll} onLoadMore={() => void loadMore(source)} onPickLatest={(n) => void pickLatest(source, n)} onRetry={() => retry(source)} onWholeCollection={() => void wholeCollection(source)} />)
 				)}
 
 				<Section title={t("Options")} hint={t("For the videos you download next.")}>
@@ -427,6 +451,7 @@ function SourceGroup({
 	onLoadMore,
 	onPickLatest,
 	onRetry,
+	onWholeCollection,
 }: {
 	source: ListedSource;
 	selected: Set<string>;
@@ -437,6 +462,7 @@ function SourceGroup({
 	onLoadMore: () => void;
 	onPickLatest: (n: number) => void;
 	onRetry: () => void;
+	onWholeCollection: () => void;
 }) {
 	const count = source.count ?? source.items.length;
 	const [latest, setLatest] = useState("10");
@@ -503,6 +529,19 @@ function SourceGroup({
 						);
 					})}
 				</Card>
+			)}
+			{source.collection && !source.error && (
+				<div className="space-y-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-xs">
+					<p className="flex min-w-0 items-start gap-2 text-muted-foreground">
+						<Layers className="mt-px size-3.5 shrink-0" />
+						<span className="min-w-0">
+							{t("An episode of")} <span className="font-medium text-foreground">{source.collection.title}</span> · {t("{n} videos", { n: source.collection.count })}
+						</span>
+					</p>
+					<Button variant="outline" size="xs" className="w-full" disabled={loadingMore} onClick={onWholeCollection}>
+						{loadingMore ? <Loader2 className="animate-spin" /> : <Layers />} {t("Get the whole collection")}
+					</Button>
+				</div>
 			)}
 			{source.hasMore && (
 				<Button variant="outline" size="xs" disabled={loadingMore} onClick={onLoadMore}>

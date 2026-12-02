@@ -109,6 +109,8 @@ export interface ListedSource {
 	error?: string;
 	/** The error would go away with a browser's cookies (offered right there; see shared/links needsBrowserCookies). */
 	needsCookies?: boolean;
+	/** A single video that's an episode of a collection (Douyin's 合集): its whole list can be listed instead. */
+	collection?: { url: string; title: string; count: number };
 }
 
 /** Every http(s) link in pasted text, in order and without repeats (one per line, or inside share messages). */

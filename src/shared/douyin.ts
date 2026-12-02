@@ -7,6 +7,11 @@
  * A single Douyin video's link: a share link (v.douyin.com/…), a video page, or a video opened over a feed or search
  * (…?modal_id=…). Not a profile.
  */
+export const isDouyinCollection = (url: string): boolean => /^https?:\/\/(www\.)?douyin\.com\/collection\/\d+/i.test(url);
+
+/** A collection's (合集) link, from its number. */
+export const douyinCollectionUrl = (id: string): string => `https://www.douyin.com/collection/${id}`;
+
 export const isDouyinVideo = (url: string): boolean =>
 	/^https?:\/\/v\.douyin\.com\/[\w-]+/i.test(url) || /^https?:\/\/(www\.)?(douyin|iesdouyin)\.com\/(video|note|share\/video)\/\d+/i.test(url) || /^https?:\/\/(www\.)?douyin\.com\/.*[?&]modal_id=\d+/i.test(url);
 
@@ -33,6 +38,7 @@ export interface DouyinDetail {
 		aweme_id?: string;
 		desc?: string;
 		duration?: number;
+		mix_info?: { mix_id?: string; mix_name?: string; statis?: { updated_to_episode?: number; current_episode?: number } } | null;
 		video?: {
 			play_addr?: Address;
 			bit_rate?: { bit_rate?: number; is_h265?: number; format?: string; play_addr?: Address }[];
@@ -48,6 +54,8 @@ export interface DouyinFile {
 	/** The video file (with its sound), straight from Douyin's servers. */
 	url: string;
 	height?: number;
+	/** The collection (合集) it's an episode of. */
+	collection?: { id: string; title: string; count: number };
 }
 
 /**
@@ -67,5 +75,32 @@ export function bestDouyinFile(detail: DouyinDetail, maxHeight = 1080): DouyinFi
 	const url = pick?.url ?? fallback;
 	if (!url) return null;
 	const title = (aweme.desc ?? "").replace(/\s+/g, " ").trim() || `Douyin ${aweme.aweme_id}`;
-	return { id: aweme.aweme_id, title, url, ...(aweme.duration ? { duration: aweme.duration / 1000 } : {}), ...(pick?.height ? { height: pick.height } : {}) };
+	const mix = aweme.mix_info;
+	const collection = mix?.mix_id ? { id: mix.mix_id, title: mix.mix_name?.trim() || `Douyin ${mix.mix_id}`, count: mix.statis?.updated_to_episode ?? 0 } : undefined;
+	return { id: aweme.aweme_id, title, url, ...(aweme.duration ? { duration: aweme.duration / 1000 } : {}), ...(pick?.height ? { height: pick.height } : {}), ...(collection ? { collection } : {}) };
+}
+
+/** One episode as the collection's list gives it (read in the page, see main/douyinPage). */
+export interface RawEpisode {
+	id: string;
+	desc?: string;
+	/** Milliseconds. */
+	duration?: number;
+	episode?: number;
+}
+
+/** A collection's episodes as videos to download, in episode order, each once. */
+export function collectionVideos(raw: RawEpisode[]): { url: string; videoId: string; title: string; duration?: number; index: number }[] {
+	const seen = new Set<string>();
+	return raw
+		.filter((e) => e.id && !seen.has(e.id) && seen.add(e.id))
+		.map((e, i) => ({ e, index: e.episode && e.episode > 0 ? e.episode : i + 1 }))
+		.sort((a, b) => a.index - b.index)
+		.map(({ e, index }) => ({
+			url: `https://www.douyin.com/video/${e.id}`,
+			videoId: e.id,
+			title: (e.desc ?? "").replace(/\s+/g, " ").trim() || `Douyin ${e.id}`,
+			...(e.duration ? { duration: e.duration / 1000 } : {}),
+			index,
+		}));
 }

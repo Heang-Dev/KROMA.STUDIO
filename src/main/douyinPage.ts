@@ -1,5 +1,5 @@
 import { BrowserWindow, session } from "electron";
-import { bestDouyinFile, type DouyinDetail, type DouyinFile, douyinPageUrl, douyinVideoId } from "@shared/douyin";
+import { bestDouyinFile, collectionVideos, type DouyinDetail, type DouyinFile, douyinCollectionUrl, douyinPageUrl, douyinVideoId, type RawEpisode } from "@shared/douyin";
 import { t } from "@shared/i18n";
 
 // Reads a Douyin video's details the way a visitor's browser does (shared/douyin explains why): the video page opens
@@ -43,7 +43,41 @@ async function opened(url: string, signal?: AbortSignal): Promise<string> {
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-function pageDetail(pageUrl: string, signal?: AbortSignal): Promise<DouyinDetail> {
+/**
+ * A collection's (合集) episodes. Its link opens its first episode's page; the list is then asked for from inside the
+ * page, so Douyin's own scripts sign each request, a page of 20 at a time.
+ */
+export async function readDouyinCollection(url: string, signal?: AbortSignal): Promise<{ title: string; videos: ReturnType<typeof collectionVideos> }> {
+	const id = url.match(/collection\/(\d+)/)?.[1];
+	if (!id) throw new Error(t("This Douyin collection isn't available (removed, private, or the link is wrong)."));
+	const { detail, list } = await pageDetail(douyinCollectionUrl(id), signal, async (detail, win) => ({ detail, list: (await win.webContents.executeJavaScript(listScript(id))) as { name?: string; episodes: RawEpisode[] } }));
+	const videos = collectionVideos(list.episodes);
+	if (!videos.length) throw new Error(t("This Douyin collection isn't available (removed, private, or the link is wrong)."));
+	const title = list.name?.trim() || bestDouyinFile(detail)?.collection?.title || `Douyin ${id}`;
+	return { title, videos };
+}
+
+/** Runs in the page: every page of the collection's list (at most 1,000 videos), cut down to what Kroma needs. */
+const listScript = (id: string) => `(async () => {
+	const episodes = [];
+	let name;
+	let cursor = 0;
+	for (let page = 0; page < 50; page++) {
+		const response = await fetch("/aweme/v1/web/mix/aweme/?device_platform=webapp&aid=6383&channel=channel_pc_web&mix_id=${id}&count=20&cursor=" + cursor, { credentials: "include" });
+		const json = await response.json();
+		for (const a of json.aweme_list || []) {
+			name = name || (a.mix_info && a.mix_info.mix_name);
+			episodes.push({ id: a.aweme_id, desc: a.desc, duration: a.duration, episode: a.mix_info && a.mix_info.statis && a.mix_info.statis.current_episode });
+		}
+		if (!json.has_more || !(json.aweme_list || []).length) break;
+		cursor = json.cursor;
+	}
+	return { name, episodes };
+})()`;
+
+function pageDetail(pageUrl: string, signal?: AbortSignal): Promise<DouyinDetail>;
+function pageDetail<T>(pageUrl: string, signal: AbortSignal | undefined, use: (detail: DouyinDetail, win: BrowserWindow) => Promise<T>): Promise<T>;
+function pageDetail<T>(pageUrl: string, signal?: AbortSignal, use?: (detail: DouyinDetail, win: BrowserWindow) => Promise<T>): Promise<T | DouyinDetail> {
 	const pageSession = session.fromPartition(PARTITION);
 	// A plain Chrome, as Douyin expects (Electron's own name in it gets a different page).
 	const agent = pageSession.getUserAgent().replace(/\s(Electron|kroma-studio|Kroma Studio)\/\S+/gi, "");
@@ -57,7 +91,7 @@ function pageDetail(pageUrl: string, signal?: AbortSignal): Promise<DouyinDetail
 	// Nothing on the page may open other windows.
 	win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
-	return new Promise<DouyinDetail>((resolve, reject) => {
+	return new Promise<T | DouyinDetail>((resolve, reject) => {
 		const requests = new Set<string>();
 		let done = false;
 		const finish = (error: Error | null, detail?: DouyinDetail) => {
@@ -70,9 +104,23 @@ function pageDetail(pageUrl: string, signal?: AbortSignal): Promise<DouyinDetail
 			} catch {
 				// Already detached.
 			}
-			if (!win.isDestroyed()) win.destroy();
-			if (error) reject(error);
-			else resolve(detail!);
+			const close = () => !win.isDestroyed() && win.destroy();
+			if (error) {
+				close();
+				reject(error);
+			} else if (use) {
+				// Still in the page (the window closes after): what else is needed from it.
+				const late = setTimeout(close, TIMEOUT);
+				use(detail!, win)
+					.then(resolve, (e: unknown) => reject(signal?.aborted ? new Error("Cancelled") : e instanceof Error ? e : new Error(String(e))))
+					.finally(() => {
+						clearTimeout(late);
+						close();
+					});
+			} else {
+				close();
+				resolve(detail!);
+			}
 		};
 		const onAbort = () => finish(new Error("Cancelled"));
 		const seen: string[] = [];
