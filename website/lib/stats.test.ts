@@ -12,21 +12,22 @@ describe("displayCount", () => {
 });
 
 describe("publicCounts", () => {
-	it("hides the counter under 100 downloads", () => {
-		expect(publicCounts({ downloads: { total: 99 }, countries: 4 })).toBeNull();
+	it("counts real downloads from the site, not GitHub's total (bots and app updates)", () => {
+		expect(publicCounts({ downloads: { total: 274 }, siteDownloads: { total: 5 }, countries: 4 })).toBeNull();
+		expect(publicCounts({ downloads: { total: 20 }, siteDownloads: { total: 154 }, countries: 4 })).toEqual({ downloads: "150+", countries: 4 });
+	});
+	it("hides the counter under 100 site downloads", () => {
+		expect(publicCounts({ siteDownloads: { total: 99 }, countries: 4 })).toBeNull();
 	});
 	it("hides it for missing or broken data", () => {
 		expect(publicCounts(null)).toBeNull();
 		expect(publicCounts("nope")).toBeNull();
 		expect(publicCounts({})).toBeNull();
-		expect(publicCounts({ downloads: { total: "x" } })).toBeNull();
-		expect(publicCounts({ downloads: { total: Number.NaN } })).toBeNull();
-	});
-	it("gives the rounded downloads and the countries", () => {
-		expect(publicCounts({ downloads: { total: 274 }, countries: 3 })).toEqual({ downloads: "270+", countries: 3 });
+		expect(publicCounts({ siteDownloads: { total: "x" } })).toBeNull();
+		expect(publicCounts({ siteDownloads: { total: Number.NaN } })).toBeNull();
 	});
 	it("treats missing or broken countries as none", () => {
-		expect(publicCounts({ downloads: { total: 274 } })).toEqual({ downloads: "270+", countries: 0 });
-		expect(publicCounts({ downloads: { total: 274 }, countries: -2 })).toEqual({ downloads: "270+", countries: 0 });
+		expect(publicCounts({ siteDownloads: { total: 274 } })).toEqual({ downloads: "270+", countries: 0 });
+		expect(publicCounts({ siteDownloads: { total: 274 }, countries: -2 })).toEqual({ downloads: "270+", countries: 0 });
 	});
 });
