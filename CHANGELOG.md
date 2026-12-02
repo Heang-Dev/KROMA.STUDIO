@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.2 — 2026-12-02
+
+Douyin links download again, and a Douyin collection downloads in one go.
+
+- **Douyin links work again.** Douyin now only answers its own page, so share links failed with "Douyin only gives videos to a browser that has visited it", even after choosing a browser. Kroma now opens the video's page itself, hidden and muted, with no account and without your browser's cookies, and downloads the video in up to 1080p with its title. Share links (`v.douyin.com/…`), video pages, and videos opened from Douyin's feed or search (links with `modal_id=`) all work.
+- **Whole Douyin collections.** When a video you paste is an episode of a collection (合集), **Downloads** says so under it: **Get the whole collection** lists every episode in order, all ticked, ready to download into one folder. A collection's own link (`douyin.com/collection/…`) works too.
+- **A clear message when Douyin holds back.** Douyin sometimes checks for robots and stops giving videos for a while. Kroma now says so and asks you to wait a few minutes, instead of blaming your connection.
+
 ## 0.12.1 — 2026-12-01
 
 Speech to text on your computer is much faster on a Mac with an Apple chip, and telling a man's voice from a woman's works better under music.

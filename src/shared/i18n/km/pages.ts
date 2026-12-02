@@ -488,6 +488,15 @@ const km: Record<string, string> = {
 	"Your Mac may ask to let Kroma read the browser's cookies: allow it.": "Mac របស់អ្នកអាចសួរថា ឱ្យ Kroma អាន cookies របស់កម្មវិធីរុករកឬទេ៖ សូមអនុញ្ញាត។",
 	"Douyin only gives videos to a browser that has visited it. No account needed: choose your browser below, open douyin.com in it once, then try again.": "Douyin ផ្តល់វីដេអូតែទៅកម្មវិធីរុករកដែលធ្លាប់ចូលមើលវាប៉ុណ្ណោះ។ មិនត្រូវការគណនីទេ៖ ជ្រើសកម្មវិធីរុករករបស់អ្នកខាងក្រោម បើក douyin.com ក្នុងវាម្តង រួចសាកម្តងទៀត។",
 	"This video needs your browser's sign-in. Choose your browser below (or in Settings → Downloads), sign in to the site there, then try again.": "វីដេអូនេះត្រូវការការចូលគណនីពីកម្មវិធីរុករករបស់អ្នក។ ជ្រើសកម្មវិធីរុករករបស់អ្នកខាងក្រោម (ឬក្នុង Settings → Downloads) ចូលគណនីគេហទំព័រនៅទីនោះ រួចសាកម្តងទៀត។",
+	"An episode of": "វគ្គមួយនៃ",
+	"Get the whole collection": "យកបណ្តុំទាំងមូល",
+	"Couldn't list the collection": "មិនអាចរាយបញ្ជីបណ្តុំបានទេ",
+	"This Douyin collection isn't available (removed, private, or the link is wrong).": "បណ្តុំ Douyin នេះមិនមានទេ (ត្រូវបានលុប ឯកជន ឬតំណខុស)។",
+	"Opening the Douyin page…": "កំពុងបើកទំព័រ Douyin…",
+	"This Douyin video isn't available (removed, private, or the link is wrong).": "វីដេអូ Douyin នេះមិនមានទេ (ត្រូវបានលុប ឯកជន ឬតំណខុស)។",
+	"Douyin didn't send the video's details in time. Check your connection and try again.": "Douyin មិនបានផ្ញើព័ត៌មានវីដេអូទាន់ពេលទេ។ សូមពិនិត្យការតភ្ជាប់ រួចសាកម្តងទៀត។",
+	"Douyin is checking for robots and holding videos back for now. Wait a few minutes, then try again.": "Douyin កំពុងត្រួតពិនិត្យរកកម្មវិធីស្វ័យប្រវត្តិ ហើយផ្អាកការផ្តល់វីដេអូមួយរយៈ។ សូមរង់ចាំពីរបីនាទី រួចសាកម្តងទៀត។",
+	"Couldn't reach Douyin. Check your connection and try again.": "មិនអាចភ្ជាប់ទៅ Douyin បានទេ។ សូមពិនិត្យការតភ្ជាប់ រួចសាកម្តងទៀត។",
 };
 
 export default km;

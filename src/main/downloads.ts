@@ -5,7 +5,7 @@
 
 import { randomUUID } from "node:crypto";
 import { readStored, writeStored } from "./library";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { hasWrongScript } from "@shared/languages";
 import { translateTitles } from "./ai";
 import { basename, dirname, extname, join } from "node:path";
@@ -39,6 +39,8 @@ import {
 	splitLinks,
 } from "@shared/downloads";
 import { downloadErrorMessage, needsBrowserCookies } from "@shared/links";
+import { douyinCollectionUrl, isDouyinCollection, isDouyinVideo } from "@shared/douyin";
+import { readDouyinCollection, readDouyinVideo } from "./douyinPage";
 import type { MediaItem, Project } from "@shared/types";
 import type { StoredAction } from "@shared/notify";
 import { defaultDownloadDir, formatFor, LIBRARY_DIR, PROGRESS_ARGS, SUB_ARGS, ytdlpCommon } from "./download";
@@ -90,6 +92,23 @@ export async function fetchTitles(urls: string[]): Promise<FilledTitle[]> {
 export async function listSource(url: string, start: number): Promise<ListedSource> {
 	if (isDouyinProfile(url))
 		return { url, title: t("Douyin profile"), kind: "video", items: [], hasMore: false, error: t("Douyin only lists a profile's videos for logged-in accounts, so Kroma can't list this one. Paste the videos' share links instead (one per line), or use the same creator's TikTok, YouTube or Bilibili page.") };
+	if (isDouyinCollection(url)) {
+		try {
+			const { title, videos } = await readDouyinCollection(url);
+			return { url, title, kind: "playlist", count: videos.length, items: videos, hasMore: false };
+		} catch (err) {
+			return { url, title: url, kind: "playlist", items: [], hasMore: false, error: err instanceof Error ? err.message : String(err) };
+		}
+	}
+	if (isDouyinVideo(url)) {
+		try {
+			const video = await readDouyinVideo(url);
+			const collection = video.collection && video.collection.count > 1 ? { url: douyinCollectionUrl(video.collection.id), title: video.collection.title, count: video.collection.count } : undefined;
+			return { url, title: video.title, kind: "video", count: 1, items: [{ url, videoId: video.id, title: video.title, duration: video.duration, index: 1 }], hasMore: false, ...(collection ? { collection } : {}) };
+		} catch (err) {
+			return { url, title: url, kind: "video", items: [], hasMore: false, error: err instanceof Error ? err.message : String(err) };
+		}
+	}
 	const ytdlp = requireTool("yt-dlp");
 	const { args, env } = ytdlpCommon(loadSettings().cookiesBrowser);
 	try {
@@ -398,6 +417,7 @@ function endOfRun(): void {
 
 /** Downloads one video with yt-dlp. `skipped`: the archive says it's done already (media is then the earlier file, if found). */
 async function fetchVideo(listed: DownloadItem, signal: AbortSignal): Promise<{ media: MediaItem | null; skipped: boolean; title: string }> {
+	if (isDouyinVideo(listed.url)) return fetchDouyinVideo(listed, signal);
 	let item = listed;
 	const ytdlp = requireTool("yt-dlp");
 	const dir = itemDir(item.group);
@@ -477,6 +497,69 @@ async function fetchVideo(listed: DownloadItem, signal: AbortSignal): Promise<{ 
 	}
 	if (!file || !existsSync(file)) throw new Error(t("The download finished but no video file was found."));
 	return { media: await describe(file, item), skipped: false, title: item.title };
+}
+
+/**
+ * A Douyin video: its file's address comes from the video page (main/douyinPage), then yt-dlp downloads the file
+ * itself, with the usual progress. Kept in the same archive as yt-dlp's own ("douyin <id>"), so it isn't downloaded twice.
+ */
+async function fetchDouyinVideo(listed: DownloadItem, signal: AbortSignal): Promise<{ media: MediaItem | null; skipped: boolean; title: string }> {
+	let item = listed;
+	const dir = itemDir(item.group);
+	mkdirSync(dir, { recursive: true });
+	if (item.videoId && inArchive(`douyin ${item.videoId}`)) {
+		const earlier = findFile(dir, item.videoId);
+		if (earlier) return { media: await describe(earlier, item), skipped: true, title: item.title };
+	}
+	patch(item.id, { progress: -1, message: t("Opening the Douyin page…") });
+	const video = await readDouyinVideo(item.url, Number(item.quality) || 1080, signal).catch((err) => {
+		if (signal.aborted) throw new Error("Cancelled");
+		throw err;
+	});
+	if (video.title !== item.title) {
+		item = { ...item, title: video.title, videoId: video.id, untitled: undefined };
+		patch(item.id, { title: video.title, untitled: undefined });
+	}
+	const number = item.index ? numbered(item.index, item.groupSize, "x").slice(0, -1) : "";
+	const name = `${literal(`${number}${safeName(video.title)}`)} [${video.id}].%(ext)s`;
+	const { args, env } = ytdlpCommon("");
+	let file = "";
+	const onLine = (line: string) => {
+		if (line.startsWith("KROMA_FILE ")) file = line.slice(11).trim();
+		else if (line.startsWith("KROMA_PROGRESS ")) {
+			const [pct, , , speed, eta] = line.slice(15).split("|");
+			const value = Number.parseFloat(pct) / 100;
+			if (!Number.isFinite(value)) return;
+			const bytes = Number.parseFloat(speed);
+			const left = Number.parseFloat(eta);
+			patch(item.id, { progress: Math.min(0.99, value), message: undefined, speed: Number.isFinite(bytes) ? bytes : undefined, secondsLeft: Number.isFinite(left) ? left : undefined });
+		}
+	};
+	try {
+		await run(
+			requireTool("yt-dlp"),
+			[...args, "--no-playlist", "--referer", "https://www.douyin.com/", "-o", join(literal(dir), name), ...PROGRESS_ARGS, "--progress-template", "download:KROMA_PROGRESS %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.speed)s|%(progress.eta)s|%(progress.filename)s", video.url],
+			{ onLine, signal, env },
+		);
+	} catch (err) {
+		if (signal.aborted) throw new Error("Cancelled");
+		throw err;
+	}
+	if (!file || !existsSync(file)) throw new Error(t("The download finished but no video file was found."));
+	try {
+		appendFileSync(archiveFile(), `douyin ${video.id}\n`);
+	} catch {
+		// Only the "already downloaded" check is lost.
+	}
+	return { media: await describe(file, item), skipped: false, title: item.title };
+}
+
+function inArchive(line: string): boolean {
+	try {
+		return readFileSync(archiveFile(), "utf8").split("\n").some((l) => l.trim() === line);
+	} catch {
+		return false;
+	}
 }
 
 /** The downloaded file as a media item, with the site's subtitles that came with it. */

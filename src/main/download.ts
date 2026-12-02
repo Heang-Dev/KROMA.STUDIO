@@ -5,6 +5,8 @@ import type { DownloadResult } from "@shared/types";
 import { probe } from "./media";
 import { findTool, requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
+import { isDouyinVideo } from "@shared/douyin";
+import { readDouyinVideo } from "./douyinPage";
 import { LIBRARY } from "./library";
 
 /**
@@ -84,7 +86,8 @@ export async function downloadLink(
 		join(dir, "%(id)s.%(ext)s"),
 		...PROGRESS_ARGS,
 	];
-	const subArgs = SUB_ARGS;
+	let subArgs = SUB_ARGS;
+	let pageTitle = "";
 
 	let title = "";
 	let file = "";
@@ -100,9 +103,19 @@ export async function downloadLink(
 	};
 
 	onProgress(-1, t("Reading the link…"));
+	// Douyin: the file's address comes from the video page (main/douyinPage); yt-dlp then downloads the file.
+	let target = url;
+	if (isDouyinVideo(url)) {
+		onProgress(-1, t("Opening the Douyin page…"));
+		const video = await readDouyinVideo(url, 1080, signal);
+		target = video.url;
+		baseArgs.push("--referer", "https://www.douyin.com/", "-o", join(dir, `${video.id}.%(ext)s`));
+		subArgs = [];
+		pageTitle = video.title;
+	}
 	try {
 		try {
-			await run(ytdlp, [...baseArgs, ...subArgs, url], { onLine, signal, env });
+			await run(ytdlp, [...baseArgs, ...subArgs, target], { onLine, signal, env });
 		} catch (err) {
 			if (signal?.aborted) throw err;
 			const message = err instanceof Error ? err.message : String(err);
@@ -110,7 +123,7 @@ export async function downloadLink(
 			// A link yt-dlp can't read at all fails the same way twice, so don't retry those.
 			if (file || /unsupported url|generic information extractor|drm|private|sign in/i.test(message)) throw err;
 			onProgress(-1, t("Retrying without the site's subtitles…"));
-			await run(ytdlp, [...baseArgs, url], { onLine, signal, env });
+			await run(ytdlp, [...baseArgs, target], { onLine, signal, env });
 		}
 	} catch (err) {
 		if (signal?.aborted) throw err;
@@ -124,6 +137,7 @@ export async function downloadLink(
 		const match = name.match(/\.([A-Za-z-]+)\.srt$/);
 		if (match) siteSubtitles[match[1]] = join(dir, name);
 	}
+	title = pageTitle || title;
 	media.name = title || media.name;
 	media.sourceUrl = url;
 	media.siteSubtitles = siteSubtitles;
