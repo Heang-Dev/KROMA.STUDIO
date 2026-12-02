@@ -511,6 +511,7 @@ const km: Record<string, string> = {
 	"Your file": "ឯកសាររបស់អ្នក",
 	"project ready": "គម្រោងរួចរាល់",
 	"Watch it before posting": "មើលវាមុនពេលប្រកាស",
+	"Watch the video": "មើលវីដេអូ",
 };
 
 export default km;

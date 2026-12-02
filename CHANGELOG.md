@@ -4,6 +4,11 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.7 — 2026-12-02
+
+- **Watch a downloaded video.** In **Downloads → Downloaded**, click a video's picture to play it right there, in the same player as **Ready to post**, with **Open project** next to it.
+- **Series pictures show the episode.** Each video in **Downloaded** now shows the site's own cover when there is one, and otherwise a moment from inside the episode instead of the opening seconds, which in a series are often the same logo for every episode.
+
 ## 0.12.6 — 2026-12-02
 
 - **Watch a video before posting it.** In **Batch → Ready to post**, each video now shows a picture from its export instead of a plain icon. Click it to play the video right there, and switch between the **16:9** and **9:16** exports to check both before you post.

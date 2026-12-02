@@ -44,24 +44,28 @@ export function siteThumbnail(url: string): Promise<string | null> {
 	});
 }
 
-/** A frame from a video file on this computer, a little way in (the very start is often black). */
-export function fileThumbnail(file: string): Promise<string | null> {
+/**
+ * A frame from a video file on this computer, `at` seconds in (3 by default: the very start is often black; an
+ * episode of a series is better a little further in, past its opening titles).
+ */
+export function fileThumbnail(file: string, at = 3): Promise<string | null> {
 	let stat: ReturnType<typeof statSync>;
 	try {
 		stat = statSync(file);
 	} catch {
 		return Promise.resolve(null);
 	}
-	const out = join(dir(), `${key(`${file}|${stat.size}|${stat.mtimeMs}`)}.jpg`);
+	const seconds = Math.max(0, Math.round(Number.isFinite(at) ? at : 3));
+	const out = join(dir(), `${key(`${file}|${stat.size}|${stat.mtimeMs}|${seconds === 3 ? "" : seconds}`)}.jpg`);
 	if (existsSync(out)) return Promise.resolve(out);
 	const ffmpeg = findTool("ffmpeg");
 	if (!ffmpeg) return Promise.resolve(null);
 	return once(out, async () => {
 		mkdirSync(dir(), { recursive: true });
 		const part = `${out}.part.jpg`;
-		// 3 s in, or the first frame of a shorter video.
-		for (const at of ["3", "0"]) {
-			await run(ffmpeg, ["-y", "-v", "error", "-ss", at, "-i", file, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5", part]).catch(() => "");
+		// That far in, or the first frame of a shorter video.
+		for (const from of [String(seconds), "0"]) {
+			await run(ffmpeg, ["-y", "-v", "error", "-ss", from, "-i", file, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5", part]).catch(() => "");
 			if (existsSync(part) && statSync(part).size > 0) {
 				renameSync(part, out);
 				return out;
