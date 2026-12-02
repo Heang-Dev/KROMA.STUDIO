@@ -475,7 +475,7 @@ function Transport({ total, playing, onToggle }: { total: number; playing: boole
 			<div className="flex items-center gap-0.5">
 				<span className="mr-1 font-mono text-xs tabular-nums text-muted-foreground">{formatTime(total, true)}</span>
 				{/* What the preview plays: the original sound, the voice-over, the subtitles (the export keeps them all). */}
-				<div className="mr-1 flex items-center rounded-md border p-0.5" role="group" aria-label={t("What the preview plays")}>
+				<div className="mr-1 flex items-center gap-0.5 rounded-md border p-0.5" role="group" aria-label={t("What the preview plays")}>
 					<Chip on={!originalOff} label={t("Original")} tip={t("The video's own sound (preview only)")} onClick={() => usePlayback.setState({ originalOff: !originalOff })} disabled={none} />
 					{hasVoice && <Chip on={!voiceOff} label={t("Voice")} tip={t("The Khmer voice-over (preview only)")} onClick={() => usePlayback.setState({ voiceOff: !voiceOff })} disabled={none} />}
 					<Chip on={!subtitlesOff} label="CC" tip={t("Subtitles (preview only)")} onClick={() => usePlayback.setState({ subtitlesOff: !subtitlesOff })} disabled={none} />
@@ -550,7 +550,7 @@ function Chip({ on, label, tip, onClick, disabled }: { on: boolean; label: strin
 					aria-pressed={on}
 					disabled={disabled}
 					onClick={onClick}
-					className={`h-6 rounded-sm px-1.5 text-[11px] transition-colors disabled:opacity-50 ${on ? "bg-accent text-foreground" : "text-muted-foreground line-through decoration-muted-foreground/60 hover:text-foreground"}`}
+					className={`h-6 rounded-sm px-2 text-[11px] whitespace-nowrap transition-colors disabled:opacity-50 ${on ? "bg-accent text-foreground" : "text-muted-foreground line-through decoration-muted-foreground/60 hover:text-foreground"}`}
 				>
 					{label}
 				</button>

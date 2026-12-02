@@ -364,8 +364,10 @@ async function download(item: DownloadItem): Promise<void> {
 		} else projectPath = findProject(item);
 		// A video listed without its title (a Bilibili channel) has one now: translate it too.
 		const now = state.items.find((i) => i.id === item.id);
-		if (now && !now.titleTranslated && result.title) void translateItemTitles([{ ...now, title: result.title }]);
-		if (!result.skipped) finished(true, result.title || item.title, projectPath ? { kind: "openProject", path: projectPath } : result.media ? { kind: "showFile", path: result.media.path } : undefined);
+		// The notice names it by its translated title: wait a little for one being made (never long).
+		if (now && !now.titleTranslated && result.title) await Promise.race([translateItemTitles([{ ...now, title: result.title }]), new Promise((r) => setTimeout(r, 8000))]);
+		const shown = state.items.find((i) => i.id === item.id)?.titleTranslated || result.title || item.title;
+		if (!result.skipped) finished(true, shown, projectPath ? { kind: "openProject", path: projectPath } : result.media ? { kind: "showFile", path: result.media.path } : undefined);
 		patch(item.id, {
 			status: result.skipped ? "skipped" : "done",
 			progress: 1,
@@ -383,7 +385,7 @@ async function download(item: DownloadItem): Promise<void> {
 			if (state.items.find((i) => i.id === item.id)?.status === "downloading") patch(item.id, { status: "cancelled", progress: 0, message: undefined, speed: undefined, secondsLeft: undefined });
 		} else {
 			patch(item.id, { status: "failed", progress: 0, error: downloadErrorMessage(raw, item.url), message: undefined, speed: undefined, secondsLeft: undefined });
-			finished(false, item.title, undefined, downloadErrorMessage(raw, item.url));
+			finished(false, state.items.find((i) => i.id === item.id)?.titleTranslated || item.title, undefined, downloadErrorMessage(raw, item.url));
 			// More downloads now would only make the site stricter: stop starting new ones until you resume.
 			if (isRateLimited(raw)) {
 				state = { ...state, paused: true, pauseReason: t("The site wants a break (too many downloads in a row). Wait a while (Bilibili: a few minutes, YouTube: up to an hour) and press Resume, or turn on browser logins in Settings → Downloads.") };

@@ -1,3 +1,4 @@
+import { shownName } from "./actions";
 import { languageOf } from "@shared/languages";
 import type { RecapLine, RecapOptions, RecapRequest } from "@shared/recap";
 import type { Cue, Project } from "@shared/types";
@@ -81,7 +82,7 @@ export async function writeRecapNarration(choice: RecapChoice): Promise<boolean>
 	notify(
 		result.failed
 			? { kind: "subtitles", tone: "error", title: t("Recap written, {n} parts missing", { n: result.failed }), detail: t("{error} To fill them, undo and write the recap again.", { error: result.error ?? "" }), action }
-			: { kind: "subtitles", tone: "success", title: t("Recap ready · {n} {language} lines", { n: result.lines.length, language: lang }), detail: short(project.name), action },
+			: { kind: "subtitles", tone: "success", title: t("Recap ready · {n} {language} lines", { n: result.lines.length, language: lang }), detail: short(shownName(project)), action },
 	);
 	return true;
 }

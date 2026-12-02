@@ -13,7 +13,7 @@ const km: Record<string, string> = {
 	Post: "បង្ហោះ",
 	"Find burned-in subtitles": "រកអក្សររត់ដែលដិតក្នុងវីដេអូ",
 	"Clone voice": "ក្លូនសំឡេង",
-	Story: "Story",
+	Story: "រឿង",
 	"Install the voice engine": "ដំឡើងម៉ាស៊ីនសំឡេង",
 	"The story failed": "រឿងមិនបានសម្រេច",
 	"Couldn't install the voice engine": "មិនអាចដំឡើងម៉ាស៊ីនសំឡេងបានទេ",

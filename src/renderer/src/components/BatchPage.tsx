@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { PLATFORM_NAMES, openProjectAt } from "@/lib/actions";
-import { addToBatch, clearFromBatch, exportBatchItemAgain, loadBatch, makeBatchItemCovers, postBatchItems, readyState, removeFromBatch, retryBatchFrom, retryBatchItem, setBatchOptions, showBatchItem, startBatch, stopBatch, useBatch } from "@/lib/batch";
+import { addToBatch, beginCoverDesign, clearFromBatch, endCoverDesign, exportBatchItemAgain, loadBatch, postBatchItems, readyState, removeFromBatch, retryBatchFrom, retryBatchItem, setBatchOptions, showBatchItem, startBatch, stopBatch, useBatch } from "@/lib/batch";
 import { PRESET_OPTIONS } from "@/lib/stylePresets";
 import { formatTime } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
@@ -27,8 +27,10 @@ import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ProjectThumb, Thumb, useProjectVideo } from "./Thumb";
 import { VideoPreview } from "./VideoPreview";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CoverSection } from "./CoverSection";
 import { useMyStyles } from "@/state/myStyles";
-import { projectTitle } from "@shared/batch";
+import { itemName, projectTitle } from "@shared/batch";
 import { BatchPresetPicker } from "./ChannelPresets";
 import { LookThumb, projectFrame } from "./LookThumb";
 import { presetIdOf } from "@shared/channels";
@@ -60,7 +62,7 @@ export function BatchPage() {
 					size="sm"
 					value={tab}
 					options={[
-						{ value: "process", label: `Process${active ? ` (${active})` : ""}` },
+						{ value: "process", label: `${t("Process")}${active ? ` (${active})` : ""}` },
 						{ value: "ready", label: `${t("Ready to post")}${ready.length ? ` (${ready.length})` : ""}` },
 					]}
 					onChange={(next) => useEditor.getState().openBatch(next)}
@@ -385,7 +387,7 @@ const chosenSteps = (item: BatchItem, planned: BatchStep[]): BatchStep[] => (ite
  * Rows: narrow → title, status and actions on top, the steps across the full width under them; wide (the list ≥ 64rem)
  * → one line: Video | Steps | Status | actions.
  */
-const ROW_GRID = "grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2.5 px-4 @5xl/queue:grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)_10.5rem_auto]";
+const ROW_GRID = "grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2.5 px-4 @5xl/queue:grid-cols-[minmax(14rem,19rem)_minmax(0,1fr)_10.5rem_auto]";
 
 /** What the list shows, with counts: the same tab group as the Style panel's choices (Segmented). */
 function FilterTabs({ value, counts, onChange }: { value: BatchFilter; counts: Record<BatchFilter, number>; onChange: (v: BatchFilter) => void }) {
@@ -574,12 +576,15 @@ function trackSteps(item: BatchItem, steps: BatchStep[], describe = false, fullN
 }
 
 /** When the video started and how long its steps took (so far). */
+/**
+ * How long a video's work took (its steps added up, not the time from its first step to its last: a retry hours later
+ * isn't work) and when it last ran.
+ */
 function timing(item: BatchItem): { took: number; at: number } | null {
-	const logs = Object.values(item.log ?? {});
+	const logs = Object.values(item.log ?? {}).filter(Boolean) as { start: number; end?: number; status: string }[];
 	if (!logs.length) return null;
-	const start = Math.min(...logs.map((l) => l!.start));
-	const end = item.status === "running" ? Date.now() : Math.max(...logs.map((l) => l!.end ?? l!.start));
-	return { took: end - start, at: start };
+	const took = logs.reduce((sum, l) => sum + Math.max(0, (l.end ?? (l.status === "running" ? Date.now() : l.start)) - l.start), 0);
+	return { took, at: Math.max(...logs.map((l) => l.end ?? l.start)) };
 }
 
 function QueueRow({ item, selected, steps }: { item: BatchItem; selected: boolean; steps: BatchStep[] }) {
@@ -611,28 +616,46 @@ function QueueRow({ item, selected, steps }: { item: BatchItem; selected: boolea
 			aria-selected={selected}
 		>
 			<div className="flex min-w-0 items-start gap-2.5">
-				<ProjectThumb projectPath={item.projectPath} className="aspect-video w-16" />
+				{/* As tall as the row (its steps): 112 × 63. */}
+				<ProjectThumb projectPath={item.projectPath} className="aspect-video w-28" />
 				<div className="min-w-0 flex-1">
 					<p lang={video.titleTranslated ? "km" : undefined} className="line-clamp-2 text-[13px] leading-snug font-medium" title={video.titleTranslated ? `${video.titleTranslated}\n${item.title}` : item.title}>
-						{video.titleTranslated || item.title}
+						{video.titleTranslated || itemName(item)}
 					</p>
 					<p className="truncate text-[11px] text-muted-foreground" title={item.projectPath}>
-						{item.group}
+						{t(item.group)}
 					</p>
 				</div>
 			</div>
 			<div className="col-span-3 row-start-2 min-w-0 @5xl/queue:col-span-1 @5xl/queue:col-start-2 @5xl/queue:row-start-1">
 				<Steps variant="stacked" size="sm" className="-mx-2" steps={trackSteps(item, steps, true, false)} />
 			</div>
-			<div className="max-w-44 min-w-0 @5xl/queue:max-w-none" title={item.status === "failed" ? item.error : undefined}>
-				<span className={cn("flex min-w-0 items-center gap-1.5 text-xs", item.status === "failed" && "text-destructive", item.status === "done" && "text-success", item.status === "running" && "text-primary", (item.status === "waiting" || item.status === "stopped") && "text-muted-foreground")}>
+			<div className="max-w-48 min-w-0 space-y-1 @5xl/queue:max-w-none" title={item.status === "failed" ? item.error : undefined}>
+				{/* The state as a badge (green ready, red failed, blue running), then how long it took and when. */}
+				<span
+					className={cn(
+						"inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+						item.status === "failed" && "border-destructive/30 bg-destructive/10 text-destructive",
+						item.status === "done" && "border-success/30 bg-success/10 text-success",
+						item.status === "running" && "border-primary/30 bg-primary/10 text-primary",
+						(item.status === "waiting" || item.status === "stopped") && "border-border bg-muted/40 text-muted-foreground",
+					)}
+				>
 					<StatusIcon status={item.status} />
 					<span className="truncate">{status}</span>
 				</span>
-				<p className="mt-0.5 flex min-w-0 items-center gap-1.5 pl-5 text-[11px] text-muted-foreground tabular-nums">
-					<span className="truncate">{timed ? `${took(timed.took)} · ${new Date(timed.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : t("Not started")}</span>
+				<p className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-0.5 text-[11px] text-muted-foreground tabular-nums">
+					{timed ? (
+						<>
+							<span className="whitespace-nowrap">{took(timed.took)}</span>
+							<span aria-hidden>·</span>
+							<span className="whitespace-nowrap">{new Date(timed.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+						</>
+					) : (
+						<span>{t("Not started")}</span>
+					)}
 					{item.status === "failed" && (
-						<button type="button" className="shrink-0 text-destructive underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); showBatchItem(item.id); }}>
+						<button type="button" className="whitespace-nowrap font-medium text-destructive underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); showBatchItem(item.id); }}>
 							{t("See why")}
 						</button>
 					)}
@@ -650,7 +673,7 @@ function QueueRow({ item, selected, steps }: { item: BatchItem; selected: boolea
 						</IconButton>
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
-								<Button variant="ghost" size="icon-xs" aria-label={t("More for {name}", { name: item.title })}>
+								<Button variant="ghost" size="icon-xs" aria-label={t("More for {name}", { name: video.titleTranslated || itemName(item) })}>
 									<Ellipsis />
 								</Button>
 							</DropdownMenuTrigger>
@@ -677,7 +700,8 @@ function QueueRow({ item, selected, steps }: { item: BatchItem; selected: boolea
 }
 
 const clock = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const took = (ms: number) => (ms < 1000 ? "<1 s" : ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
+const took = (ms: number) =>
+	ms < 1000 ? t("<1 s") : ms < 60_000 ? t("{s} s", { s: Math.round(ms / 1000) }) : ms < 3_600_000 ? t("{m} min {s} s", { m: Math.floor(ms / 60_000), s: Math.round((ms % 60_000) / 1000) }) : t("{h} h {m} min", { h: Math.floor(ms / 3_600_000), m: Math.round((ms % 3_600_000) / 60_000) });
 
 /** One video's history, in a sheet from the right: every step top to bottom with its time, message and fixes. */
 function Details({ item }: { item: BatchItem | undefined }) {
@@ -689,6 +713,7 @@ function Details({ item }: { item: BatchItem | undefined }) {
 }
 
 function DetailsBody({ item }: { item: BatchItem }) {
+	const video = useProjectVideo(item.projectPath);
 	const options = useBatch((s) => s.state.options);
 	const busy = useBatch((s) => s.busy);
 	const planned = planSteps(options);
@@ -741,8 +766,8 @@ function DetailsBody({ item }: { item: BatchItem }) {
 			<SheetHeader>
 				<SheetTitle className="flex min-w-0 items-center gap-2">
 					<StatusIcon status={item.status} />
-					<span className="truncate" title={item.title}>
-						{item.title}
+					<span className="truncate" lang={video.titleTranslated || item.titleTranslated ? "km" : undefined} title={item.title}>
+						{video.titleTranslated || itemName(item)}
 					</span>
 				</SheetTitle>
 				<p className="truncate text-[11px] text-muted-foreground" title={item.projectPath}>
@@ -946,6 +971,7 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 	// back (it may have been edited) and after anything this card did.
 	const [state, setState] = useState<{ stale: PostFormat[]; covers: Partial<Record<PostFormat, string>>; titleTranslated?: string } | null>(null);
 	const [version, setVersion] = useState(0);
+	const [designing, setDesigning] = useState(false);
 	useEffect(() => {
 		let live = true;
 		const load = () => void readyState(item).then((s) => live && setState(s));
@@ -963,7 +989,7 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 	return (
 		<div className="overflow-hidden rounded-lg border bg-card/50">
 			<div className="flex items-center gap-3 px-3.5 py-2.5">
-				<Checkbox checked={ready.selected.has(item.id)} onCheckedChange={(on) => useReady.set((s) => (on === true ? s.selected.add(item.id) : s.selected.delete(item.id)))} aria-label={t("Select {name}", { name: item.title })} />
+				<Checkbox checked={ready.selected.has(item.id)} onCheckedChange={(on) => useReady.set((s) => (on === true ? s.selected.add(item.id) : s.selected.delete(item.id)))} aria-label={t("Select {name}", { name: state?.titleTranslated || itemName(item) })} />
 				<button
 					type="button"
 					disabled={!exported.length}
@@ -987,7 +1013,7 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 				<div className="min-w-0 flex-1">
 					{/* The translated title first, with the original under it. */}
 					<p lang={state?.titleTranslated ? "km" : undefined} className="truncate text-[13px] font-medium" title={state?.titleTranslated ? `${state.titleTranslated}\n${item.title}` : item.title}>
-						{state?.titleTranslated || item.title}
+						{state?.titleTranslated || itemName(item)}
 					</p>
 					{state?.titleTranslated && <p className="truncate text-[11px] text-muted-foreground">{item.title}</p>}
 					<p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground tabular-nums">
@@ -997,15 +1023,17 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 							</button>
 						))}
 						{!exported.length && t("Not exported yet")}
-						{state && (cover ? (
-							<button type="button" className="rounded-sm border px-1 text-[10px] hover:bg-foreground/5" title={t("The cover ({formats}): posted as the video's thumbnail. Click to show it.", { formats: coverFormats.join(", ") })} onClick={() => void window.kroma.showInFolder(cover)}>
-								{t("Cover")}
+						{state && (
+							<button
+								type="button"
+								disabled={busy !== null}
+								className={cn("flex items-center gap-0.5 rounded-sm border px-1 text-[10px] hover:bg-foreground/5 hover:text-foreground disabled:opacity-50", !cover && "border-dashed")}
+								title={t("Design the episode's cover (with its number). It's posted as the video's thumbnail.")}
+								onClick={() => setDesigning(true)}
+							>
+								<ImagePlus className="size-3" /> {cover ? t("Edit cover") : t("Cover")}
 							</button>
-						) : (
-							<button type="button" disabled={busy !== null} className="flex items-center gap-0.5 rounded-sm border border-dashed px-1 text-[10px] hover:bg-foreground/5 hover:text-foreground disabled:opacity-50" title={t("Make the episode's cover (Post → Cover's design, with its number). It's posted as the video's thumbnail.")} onClick={() => void makeBatchItemCovers(item.id).then(() => setVersion((v) => v + 1))}>
-								<ImagePlus className="size-3" /> {t("Make cover")}
-							</button>
-						))}
+						)}
 						{item.posted && <span className="text-success">· {t("Posted {date}", { date: new Date(item.posted.at).toLocaleDateString() })}</span>}
 					</p>
 				</div>
@@ -1060,9 +1088,19 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 				{open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />} {t("Post text")}
 			</button>
 			{open && <PostTexts path={item.projectPath} platforms={choice.platforms} />}
+			{designing && (
+				<CoverDesignDialog
+					id={item.id}
+					name={state?.titleTranslated || itemName(item)}
+					onClose={() => {
+						setDesigning(false);
+						setVersion((v) => v + 1);
+					}}
+				/>
+			)}
 			{watching && (
 				<VideoPreview
-					title={item.title}
+					title={state?.titleTranslated || itemName(item)}
 					versions={exported.map((f) => ({ key: f, label: f, path: item.exports![f]! }))}
 					value={watching}
 					onValue={setWatching}
@@ -1070,6 +1108,40 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 				/>
 			)}
 		</div>
+	);
+}
+
+/** The cover editor (Post → Cover) for a finished video, over Ready to post. Done saves it into the project. */
+function CoverDesignDialog({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+	const [ready, setReady] = useState(false);
+	const [closing, setClosing] = useState(false);
+	useEffect(() => {
+		void beginCoverDesign(id).then((ok) => (ok ? setReady(true) : onClose()));
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [id]);
+	const close = async () => {
+		if (closing) return;
+		setClosing(true);
+		await endCoverDesign(true);
+		onClose();
+	};
+	return (
+		<Dialog open onOpenChange={(on) => !on && void close()}>
+			<DialogContent className="max-h-[90vh] gap-3 overflow-y-auto p-4 sm:max-w-[min(560px,calc(100vw-2rem))] [&>*]:min-w-0">
+				<DialogHeader>
+					<DialogTitle className="truncate pr-6 text-sm" title={name}>
+						{t("Cover")} · {name}
+					</DialogTitle>
+					<DialogDescription className="text-xs">{t("Posted as the video's thumbnail, in each platform's format.")}</DialogDescription>
+				</DialogHeader>
+				{ready ? <CoverSection /> : <Loader2 className="mx-auto my-8 size-5 animate-spin text-muted-foreground" />}
+				<div className="flex justify-end">
+					<Button size="sm" disabled={!ready || closing} onClick={() => void close()}>
+						{closing ? <Loader2 className="animate-spin" /> : <Check />} {t("Done")}
+					</Button>
+				</div>
+			</DialogContent>
+		</Dialog>
 	);
 }
 

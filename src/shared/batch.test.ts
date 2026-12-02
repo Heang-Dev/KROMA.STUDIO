@@ -260,3 +260,13 @@ describe("the episode cover with a post", async () => {
 		expect(publishRequest({ ...base, choice }).covers).toBeUndefined();
 	});
 });
+
+describe("a project's title as shown", async () => {
+	const { projectDisplayTitle } = await import("./batch");
+	const media = [{ id: "m", titleTranslated: "ណៃឡុងប្រញាប់ឡើង" }] as never;
+	it("prefers the project's translated title, then its video's, then the original", () => {
+		expect(projectDisplayTitle({ name: "奶龙急", titleTranslated: "ណៃឡុង", media, clips: [{ mediaId: "m" }] as never })).toBe("ណៃឡុង");
+		expect(projectDisplayTitle({ name: "奶龙急", media, clips: [{ mediaId: "m" }] as never })).toBe("ណៃឡុងប្រញាប់ឡើង");
+		expect(projectDisplayTitle({ name: "奶龙急", media: [], clips: [] })).toBe("奶龙急");
+	});
+});
