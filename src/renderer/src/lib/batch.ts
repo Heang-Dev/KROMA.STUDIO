@@ -399,7 +399,7 @@ async function runStep(step: BatchStep, item: BatchItem): Promise<boolean> {
 			return Boolean(saved);
 		}
 		case "posts":
-			return writePosts();
+			return writePosts(item.log?.subtitles?.message === t(NO_SPEECH));
 		default:
 			return false;
 	}
