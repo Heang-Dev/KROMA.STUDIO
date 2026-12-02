@@ -1227,7 +1227,11 @@ export async function publishVideo(options: PublishOptions): Promise<PublishResu
 	// Each format once, however many platforms share it.
 	const files: Partial<Record<PostFormat, string>> = {};
 	for (const format of neededFormats(options)) {
-		const file = await exportFormat(format, options.quality);
+		// In Batch, a video edited since its export is exported again over the same file (Exports/<series>/…), never
+		// to a new name next to it, and never with a save dialog nobody is there to answer.
+		const path = state().projectPath;
+		const out = batchMode.on && path ? await window.kroma.batchExportPath(path, format) : undefined;
+		const file = await exportFormat(format, options.quality, out);
 		if (!file) return null;
 		files[format] = file;
 	}
@@ -1238,6 +1242,7 @@ export async function publishVideo(options: PublishOptions): Promise<PublishResu
 		posts: project.posts ?? [],
 		choice: options,
 		files,
+		covers: project.covers,
 		duration: totalDuration(project.clips),
 		profile: settings.postProfile,
 		pageId,

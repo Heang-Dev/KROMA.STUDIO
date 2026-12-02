@@ -4,6 +4,15 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.11 — 2026-12-02
+
+**Ready to post** keeps up with your edits, shows the Khmer titles, and sends each episode's cover as the video's thumbnail.
+
+- **Edited after exporting?** A video you changed after it was exported now says so in **Ready to post**: "Edited since it was exported", with **Export again**. Exporting again (and posting, which re-exports an edited video by itself) now replaces the old files in your export folder instead of saving a second copy next to them, and never asks where to save in the middle of a batch.
+- **The cover is the picture.** Each video in **Ready to post** shows its episode cover (**Post → Cover**'s design, with the episode number) as its picture, or **Make cover** when there's none yet. Click the picture to watch the video.
+- **Covers go with the post.** When you post, each platform gets the cover in its own format as the video's thumbnail: YouTube (custom thumbnails need a verified channel), Facebook, and TikTok when your TikTok connection allows covers.
+- **Khmer titles.** **Ready to post** and **Batch → Process** show each video's Khmer title, with the original under it.
+
 ## 0.12.10 — 2026-12-02
 
 - **Find missed lines fills a video's opening.** A line speech to text made up over music (like "使用简体中文。" over the first 30 seconds) used to hide the stretch under it, so **Find missed lines** said nothing was missing. It now removes such a line first and listens to that stretch again, without touching your other lines, their characters or their voice-over. When OpenAI's Whisper hears nothing in a stretch, Whisper on this computer listens to it too. To fix a video: timeline **⋯ → Find missed lines**, then **Make voice-over** for the new lines.
