@@ -36,8 +36,16 @@ export function seriesCoverFor(projectPath: string | null): Promise<SeriesCover 
 }
 const forgetSeriesCover = (projectPath: string) => seriesCovers.delete(folderOf(projectPath));
 
-/** A project's cover settings: its own, with the series' design over them (its number and frame stay its own). */
-export const coverSettingsOf = (p: Project, series?: SeriesCover | null): CoverSettings => ({ ...DEFAULT_COVER, ...p.cover, ...series?.design });
+/**
+ * A project's cover settings: its own, with the series' design over them (its number and frame stay its own). A loose
+ * video (Single videos) has no episode number on it unless one was chosen: "01 - " in its file name isn't an episode.
+ */
+export const coverSettingsOf = (p: Project, series?: SeriesCover | null, projectPath: string | null = state().projectPath): CoverSettings => ({
+	...DEFAULT_COVER,
+	...(projectPath && !isSeriesFolder(projectPath) ? { label: "none" as const } : {}),
+	...p.cover,
+	...series?.design,
+});
 
 /**
  * The project's blur boxes as parts of the video picture (the cover shows the picture itself, not the output frame),
@@ -61,7 +69,7 @@ export function coverEpisode(p: Project, projectPath: string | null): number | n
 
 /** What the cover says: the label ("ភាគ ៥") and the title. */
 export function coverWords(p: Project, projectPath: string | null, series?: SeriesCover | null): { label: string; title: string } {
-	const s = coverSettingsOf(p, series);
+	const s = coverSettingsOf(p, series, projectPath);
 	const n = coverEpisode(p, projectPath);
 	return { label: n === null ? "" : episodeLabel(n, s.label, s.customWord), title: s.title?.trim() || defaultCoverTitle(projectPath, p.titleTranslated || p.name) };
 }
@@ -89,7 +97,7 @@ export async function coverImage(p: Project, projectPath: string | null, series?
 	if (series?.picture) return pictureBitmap(series.picture);
 	const media = coverMedia(p);
 	if (!media) throw new Error(t("Add a video first."));
-	const s = coverSettingsOf(p, series);
+	const s = coverSettingsOf(p, series, projectPath);
 	return coverFrame(media.path, s.time ?? (await window.kroma.pickCoverTime(media.path, media.duration)));
 }
 
@@ -109,7 +117,7 @@ const translatedTitles = new Map<string, Promise<string>>();
 async function coverTitle(p: Project, projectPath: string | null, series?: SeriesCover | null): Promise<string | null> {
 	const words = coverWords(p, projectPath, series);
 	const lang = languageOf(p.language).code;
-	if (coverSettingsOf(p, series).title || !words.title || !hasWrongScript(words.title, lang)) return null;
+	if (coverSettingsOf(p, series, projectPath).title || !words.title || !hasWrongScript(words.title, lang)) return null;
 	const view = await window.kroma.getSettings().catch(() => null);
 	if (view?.translateTitles === false) return null;
 	let job = translatedTitles.get(`${lang}|${words.title}`);
@@ -218,9 +226,9 @@ export async function remakeSeriesCovers(): Promise<number> {
 			const formats = (Object.keys(p.covers ?? {}) as PostFormat[]).filter((f) => f in COVER_SIZE);
 			if (!formats.length) continue;
 			const title = await coverTitle(p, path, series);
-			const project = title ? { ...p, cover: { ...coverSettingsOf(p), title } } : p;
+			const project = title ? { ...p, cover: { ...coverSettingsOf(p, null, path), ...p.cover, title } } : p;
 			const image = await coverImage(project, path, series);
-			const settings = coverSettingsOf(project, series);
+			const settings = coverSettingsOf(project, series, path);
 			const words = coverWords(project, path, series);
 			const covers = { ...project.covers };
 			for (const format of formats) covers[format] = await window.kroma.saveCover(path, project.name, format, await renderCover(image, format, settings, words, series?.picture ? [] : coverBlurs(project)));

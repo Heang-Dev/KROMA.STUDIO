@@ -642,6 +642,7 @@ const km: Record<string, string> = {
 	"Stop using the series cover": "ឈប់ប្រើរូបគម្របរឿង",
 	"Use for the whole series": "ប្រើសម្រាប់រឿងទាំងមូល",
 	"Save covers for every episode": "រក្សាទុករូបគម្របសម្រាប់គ្រប់វគ្គ",
+	"No number": "គ្មានលេខ",
 };
 
 export default km;

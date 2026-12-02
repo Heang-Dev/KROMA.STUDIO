@@ -19,6 +19,8 @@ export function MediaPanel() {
 	const translatedTitle = useEditor((s) => s.project.titleTranslated);
 	// The video the project is about (its first clip): the translated title belongs to it.
 	const titled = useEditor((s) => s.project.clips[0]?.mediaId ?? s.project.media[0]?.id);
+	const mainId = titled;
+	const cover = useEditor((s) => s.project.covers?.["16:9"] ?? s.project.covers?.["9:16"]);
 	// Videos without a translated title (added before, or in an older project) get one.
 	const untranslated = media.filter((m) => !m.titleTranslated).map((m) => m.id).join();
 	useEffect(() => {
@@ -82,7 +84,8 @@ export function MediaPanel() {
 							const shown = m.titleTranslated ?? (titled === m.id ? translatedTitle : undefined);
 							return (
 								<div key={m.id} className="flex items-center gap-2.5 px-3 py-2.5">
-									<Thumb file={m.path} at={m.duration ? Math.min(60, Math.max(3, m.duration * 0.2)) : undefined} className="aspect-video w-16" />
+									{/* The project's video shows its cover when it has one (what's posted). */}
+									<Thumb file={(m.id === mainId && cover) || m.path} at={m.duration ? Math.min(60, Math.max(3, m.duration * 0.2)) : undefined} className="aspect-video w-16" />
 									<div className="min-w-0 flex-1">
 										{/* The translated title, with the original under it. */}
 										{shown ? (

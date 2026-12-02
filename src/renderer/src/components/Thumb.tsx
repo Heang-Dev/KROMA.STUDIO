@@ -13,6 +13,7 @@ export function Thumb({
 	url,
 	at,
 	siteFirst = false,
+	version = 0,
 	className,
 	children,
 }: {
@@ -22,6 +23,8 @@ export function Thumb({
 	at?: number;
 	/** The site's picture before a frame of the file (a series' covers name the episode; its frames often show the opening). */
 	siteFirst?: boolean;
+	/** Changes when the picture file was made again under the same name (a remade cover): shown fresh. */
+	version?: number;
 	className?: string;
 	children?: React.ReactNode;
 }) {
@@ -34,13 +37,14 @@ export function Thumb({
 			// A picture (a cover) is shown as it is; a video gets a frame.
 			const frame = () => (file ? (/\.(png|jpe?g|webp|gif)$/i.test(file) ? Promise.resolve(file) : window.kroma.fileThumbnail(file, at).catch(() => null)) : Promise.resolve(null));
 			const path = siteFirst ? ((await site()) ?? (await frame())) : ((await frame()) ?? (await site()));
-			if (live && path) setSrc(mediaUrl(path));
+			// A picture file can be made again under its name (a cover): asking with the time keeps it from the cache.
+			if (live && path) setSrc(`${mediaUrl(path)}?v=${version || Date.now()}`);
 		};
 		void load();
 		return () => {
 			live = false;
 		};
-	}, [file, url, at, siteFirst]);
+	}, [file, url, at, siteFirst, version]);
 	return (
 		<div className={cn("relative shrink-0 overflow-hidden rounded-md bg-muted", className)}>
 			{src ? (
@@ -55,7 +59,7 @@ export function Thumb({
 	);
 }
 
-type ProjectVideo = { path?: string; duration?: number; titleTranslated?: string };
+type ProjectVideo = { path?: string; duration?: number; titleTranslated?: string; cover?: string };
 const projectVideos = new Map<string, Promise<ProjectVideo>>();
 
 /** A project's video (its first), read once per project file: rows that only know the project show its picture. */
@@ -67,7 +71,7 @@ export function useProjectVideo(projectPath: string): ProjectVideo {
 		if (!job) {
 			job = window.kroma
 				.readProject(projectPath)
-				.then((p) => ({ path: p.media[0]?.path, duration: p.media[0]?.duration, titleTranslated: projectDisplayTitle(p) !== p.name ? projectDisplayTitle(p) : undefined }))
+				.then((p) => ({ path: p.media[0]?.path, duration: p.media[0]?.duration, titleTranslated: projectDisplayTitle(p) !== p.name ? projectDisplayTitle(p) : undefined, cover: p.covers?.["16:9"] ?? p.covers?.["9:16"] }))
 				.catch(() => ({}));
 			projectVideos.set(projectPath, job);
 		}
@@ -79,8 +83,11 @@ export function useProjectVideo(projectPath: string): ProjectVideo {
 	return video;
 }
 
-/** A project's picture: a frame of its video, a little way in. */
+/** A project's picture: its cover when it has one, else a frame of its video a little way in. */
 export function ProjectThumb({ projectPath, className }: { projectPath: string; className?: string }) {
 	const video = useProjectVideo(projectPath);
-	return <Thumb file={video.path} at={video.duration ? Math.min(60, Math.max(3, video.duration * 0.2)) : undefined} className={className} />;
+	return <Thumb file={video.cover ?? video.path} at={video.duration ? Math.min(60, Math.max(3, video.duration * 0.2)) : undefined} className={className} />;
 }
+
+/** Forgets what was read of a project (its cover changed): rows read it again. */
+export const forgetProjectVideo = (projectPath: string) => projectVideos.delete(projectPath);
