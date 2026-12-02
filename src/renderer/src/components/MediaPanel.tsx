@@ -1,5 +1,6 @@
+import { Thumb } from "./Thumb";
 import { useEffect, useState } from "react";
-import { Captions, ChevronDown, Copy, Download, Ellipsis, ExternalLink, Film, FolderOpen, Languages, Plus, Trash2 } from "lucide-react";
+import { Captions, ChevronDown, Copy, Download, Ellipsis, ExternalLink, FolderOpen, Languages, Plus, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { MediaItem } from "@shared/types";
 import { Badge } from "@/components/ui/badge";
@@ -81,9 +82,7 @@ export function MediaPanel() {
 							const shown = m.titleTranslated ?? (titled === m.id ? translatedTitle : undefined);
 							return (
 								<div key={m.id} className="flex items-center gap-2.5 px-3 py-2.5">
-									<span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-										<Film className="size-4" />
-									</span>
+									<Thumb file={m.path} at={m.duration ? Math.min(60, Math.max(3, m.duration * 0.2)) : undefined} className="aspect-video w-16" />
 									<div className="min-w-0 flex-1">
 										{/* The translated title, with the original under it. */}
 										{shown ? (
@@ -202,9 +201,7 @@ function YourDownloads({ inProject }: { inProject: MediaItem[] }) {
 				<Card className="px-0 [&>*+*]:border-t">
 					{shown.map((d) => (
 						<div key={d.path} className="flex items-center gap-2.5 px-3 py-2">
-							<span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-								<Film className="size-4" />
-							</span>
+							<Thumb file={d.path} at={20} className="aspect-video w-16" />
 							<div className="min-w-0 flex-1">
 								<p lang={d.titleTranslated ? "km" : undefined} className="truncate text-[13px]" title={d.titleTranslated ? `${d.titleTranslated}\n${d.name}` : d.name}>
 									{d.titleTranslated || d.name}

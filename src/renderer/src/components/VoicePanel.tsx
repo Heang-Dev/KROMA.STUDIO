@@ -139,11 +139,11 @@ export function VoicePanel() {
 				)}
 				{translated > 0 ? (
 					<div className="space-y-2">
-						<div className="flex items-center justify-between gap-2 text-xs">
-							<span className="text-muted-foreground">{t("Lines voiced")}</span>
-							<span className="ml-auto tabular-nums">
-								{voiced} / {translated}
+						<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+							<span className="whitespace-nowrap text-muted-foreground">
+								{t("Lines voiced")} <span className="text-foreground tabular-nums">{voiced} / {translated}</span>
 							</span>
+							<span className="flex-1" />
 							{voiced > 0 && (
 								<Button variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-xs" onClick={playSample}>
 									<Play className="size-3" /> {t("Hear the first line")}
@@ -214,6 +214,7 @@ export function VoicePanel() {
 						) : (
 							<SliderField label={t("Original sound")} value={voice.originalVolume} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setVoice({ originalVolume: v })} />
 						)}
+						<SliderField label={t("Voice-over")} value={voice.voiceVolume ?? 1} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setVoice({ voiceVolume: v })} />
 					</Card>
 					<TaskProgress prefix="separate" />
 				</Section>

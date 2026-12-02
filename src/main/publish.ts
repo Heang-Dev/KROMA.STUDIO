@@ -21,15 +21,44 @@ async function call<T>(key: string, path: string, init: RequestInit = {}, timeou
 	}
 	const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 	if (response.status === 401) throw new Error(t("Upload-Post refused the API key. Copy it again from app.upload-post.com → API Keys into Settings → Posting."));
-	if (response.status === 429) throw new Error(t("This month's Upload-Post uploads are used up (the free plan has 10). Upgrade the plan or wait for next month."));
-	if (!response.ok || body.success === false) throw new Error(String(body.message ?? body.error ?? t("Upload-Post error {status}", { status: response.status })));
+	if (!response.ok || body.success === false) throw new Error(postError(String(body.error_code ?? body.code ?? ""), String(body.message ?? body.error ?? ""), response.status));
 	return body as T;
 }
 
-/** Checks the key and says whose account and plan it is. */
+/**
+ * A people-friendly reason for what Upload-Post refused: its monthly allowance, a platform's daily cap, a platform the
+ * plan doesn't include (TikTok on the free plan). Anything else keeps Upload-Post's own words.
+ */
+export function postError(code: string, message: string, status = 0): string {
+	const text = `${code} ${message}`.toLowerCase();
+	if (/monthly_limit_reached|monthly (upload )?(limit|allowance)|uploads? (are )?used up/.test(text))
+		return t("This month's Upload-Post uploads are used up (the free plan has 10: one per platform per video). Upgrade the plan or wait until they reset.");
+	if (/daily_cap_reached|daily posting cap/.test(text)) return message ? `${message} ${t("Try again later.")}` : t("That platform's posts for today are used up. Try again later.");
+	if (/profile_blocked|not (available|allowed) on (your|the) (current )?plan|blocked_by_plan/.test(text))
+		return t("Upload-Post's free plan doesn't include TikTok. Posting to TikTok needs a paid plan (from Basic).");
+	if (status === 429) return message || t("Upload-Post says to slow down. Wait a little and try again.");
+	return message || t("Upload-Post error {status}", { status });
+}
+
+interface RawUsage {
+	used?: number | null;
+	limit?: number | null;
+	remaining?: number | null;
+	unlimited?: boolean;
+	resets_at?: string | null;
+}
+
+/** Checks the key and says whose account and plan it is, with this month's uploads (nothing is used by asking). */
 export async function postAccount(key: string): Promise<PostAccount> {
-	const me = await call<{ email?: string; plan?: string }>(key, "/api/uploadposts/me", {}, 15_000);
-	return { email: me.email ?? "", plan: me.plan ?? "" };
+	const me = await call<{ email?: string; plan?: string; api_usage?: RawUsage }>(key, "/api/uploadposts/me", {}, 15_000);
+	return { email: me.email ?? "", plan: me.plan ?? "", ...(me.api_usage ? { usage: usageOf(me.api_usage) } : {}) };
+}
+
+export function usageOf(raw: RawUsage): NonNullable<PostAccount["usage"]> {
+	if (raw.unlimited) return { unlimited: true, used: raw.used ?? 0, limit: 0, remaining: 0 };
+	const limit = raw.limit ?? 10;
+	const used = raw.used ?? 0;
+	return { unlimited: false, used, limit, remaining: Math.max(0, raw.remaining ?? limit - used), ...(raw.resets_at ? { resetsAt: raw.resets_at } : {}) };
 }
 
 interface RawAccount {
@@ -154,7 +183,9 @@ export function normaliseResults(results: unknown): PublishResult[] {
 		else if (r.success === false) state = error ? "failed" : "working";
 		else if (r.success === true) state = url || !STILL_WORKING.test(r.message ?? "") ? "done" : "working";
 		else state = "working";
-		return { platform: r.platform as PublishPlatform, state, url, message: error || r.message || undefined };
+		const said = error || r.message || undefined;
+		const code = (r as { error_code?: string }).error_code ?? "";
+		return { platform: r.platform as PublishPlatform, state, url, message: state === "failed" && (said || code) ? postError(code, said ?? "") : said };
 	});
 }
 

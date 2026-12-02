@@ -103,3 +103,25 @@ describe("already posted", () => {
 		expect(findPosted([{ platform: "youtube", success: true, post_title: title, post_url: "u" }], [{ platform: "youtube", title: long }], "")).toHaveLength(1);
 	});
 });
+
+describe("Upload-Post's plan and its limits", async () => {
+	const { postError, usageOf, normaliseResults } = await import("./publish");
+	it("reads the month's uploads, free or unlimited", () => {
+		expect(usageOf({ used: 4, limit: 10, remaining: 6, unlimited: false, resets_at: "2026-12-17T08:15:00Z" })).toEqual({ unlimited: false, used: 4, limit: 10, remaining: 6, resetsAt: "2026-12-17T08:15:00Z" });
+		expect(usageOf({ used: null, limit: null, remaining: null, unlimited: true })).toEqual({ unlimited: true, used: 0, limit: 0, remaining: 0 });
+		expect(usageOf({ used: 12, limit: 10 }).remaining).toBe(0);
+	});
+
+	it("explains the monthly limit, TikTok on the free plan and a daily cap", () => {
+		expect(postError("monthly_limit_reached", "")).toMatch(/used up/);
+		expect(postError("PROFILE_BLOCKED", "Not allowed by the platform or the plan.", 403)).toMatch(/TikTok needs a paid plan|free plan doesn't include TikTok/);
+		expect(postError("daily_cap_reached", "You have reached the daily posting cap on instagram. Used 50/50 in the last 24 hours.", 429)).toMatch(/^You have reached the daily posting cap on instagram.*Try again later\.$/);
+		expect(postError("", "Something else broke", 500)).toBe("Something else broke");
+	});
+
+	it("puts the reason on a platform that failed for its plan", () => {
+		const [r] = normaliseResults({ tiktok: { success: false, status: "failed", error_code: "profile_blocked_by_plan", error_message: "blocked" } });
+		expect(r.state).toBe("failed");
+		expect(r.message).toMatch(/TikTok/);
+	});
+});

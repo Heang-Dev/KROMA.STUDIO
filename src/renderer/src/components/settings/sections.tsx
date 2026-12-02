@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { AudioLines, Bell, Play, CircleCheck, CircleX, Download, Loader2, Power, RefreshCw, Trash2, ExternalLink, FolderOpen, HardDrive, Info, Keyboard, Languages, type LucideIcon, Mic, Palette, Send } from "lucide-react";
-import { type Appearance, type KvsStatus, type PostAccount, type PostProfile, type PublishPlatform, type Settings, type SettingsView, type TranslateProvider, UI_ZOOM_STEPS } from "@shared/types";
+import { type Appearance, type KvsStatus, type PostAccount, type PostProfile, type PublishPlatform, type Settings, type SettingsView, type TranslateProvider, UI_ZOOM_STEPS, isFreePostPlan } from "@shared/types";
+import { usageText } from "../PostPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -486,7 +487,7 @@ function PostingSection({ settings, save }: SectionProps) {
 					{settings.hasPostKey && (
 						<Row
 							label={t("Account")}
-							description={error ?? (account ? `${account.email}${account.plan ? ` · ${t("{plan} plan", { plan: account.plan })}` : ""}` : busy ? t("Checking…") : "")}
+							description={error ?? (account ? [account.email, account.plan && t("{plan} plan", { plan: account.plan }), usageText(account), isFreePostPlan(account) && t("TikTok needs a paid plan")].filter(Boolean).join(" · ") : busy ? t("Checking…") : "")}
 							control={
 								<span className="flex items-center gap-2">
 									{account && !error ? <CircleCheck className="size-4 text-success" /> : error ? <CircleX className="size-4 text-destructive" /> : null}

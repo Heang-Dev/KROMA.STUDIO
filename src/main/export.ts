@@ -110,7 +110,7 @@ export async function exportVideo(
 			args.push("-i", track);
 			filters.push(
 				`[aout]volume=${req.voice.originalVolume.toFixed(2)}[orig]`,
-				`[${index}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[vo]`,
+				`[${index}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${(req.voice.voiceVolume ?? 1).toFixed(2)}[vo]`,
 				"[orig][vo]amix=inputs=2:duration=first:normalize=0[amix]",
 			);
 			audioOut = "[amix]";
