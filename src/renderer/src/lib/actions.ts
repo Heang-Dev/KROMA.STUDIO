@@ -1100,9 +1100,11 @@ export function replaceInLines(find: string, replace: string, remember: boolean)
 // ── Posting ──
 
 /** Writes the YouTube, Facebook and TikTok posts with AI and keeps them in the project. */
-export async function writePosts(): Promise<boolean> {
+/** `noSpeech`: no one speaks in the video (music only), so the posts are written from its title alone. */
+export async function writePosts(noSpeech = false): Promise<boolean> {
 	const { project } = state();
-	const transcript = project.cues.map((c) => c.text.trim()).filter(Boolean).join("\n");
+	const said = project.cues.map((c) => c.text.trim()).filter(Boolean).join("\n");
+	const transcript = said || (noSpeech ? "(No one speaks in this video: it's music and pictures only. Write from the title.)" : "");
 	if (!transcript) {
 		state().showToast(t("Make the {language} subtitles first.", { language: t(languageOf(project.language).name) }), "error");
 		return false;
@@ -1110,7 +1112,7 @@ export async function writePosts(): Promise<boolean> {
 	const posts = await runTask(`captions-${Date.now()}`, "Write posts", (id) => window.kroma.captions(id, { transcript, title: project.name, context: project.context, language: project.language }), {
 		done: () => ({ kind: "export", tone: "success", title: t("Posts written"), detail: t("YouTube, Facebook and TikTok · {name}", { name: short(project.name) }) }),
 		failed: t("Couldn't write the posts"),
-		retry: () => writePosts(),
+		retry: () => writePosts(noSpeech),
 	});
 	if (!posts) return false;
 	state().update((p) => ({ ...p, posts }));
