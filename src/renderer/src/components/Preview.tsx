@@ -327,6 +327,7 @@ function VoicePlayer({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement 
 		}
 		if (audio.current) {
 			audio.current.muted = muted || voiceOff;
+			audio.current.volume = Math.min(1, Math.max(0, voice.voiceVolume ?? 1));
 			audio.current.playbackRate = (plan[activeIndex]?.tempo ?? 1) * rate;
 		}
 	});

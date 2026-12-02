@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, CircleCheck, CircleX, Copy, ExternalLink, FileDown, Loader2, Send, Settings, WandSparkles } from "lucide-react";
 import { DEFAULT_PLATFORM_FORMAT, POST_FORMATS, type PostFormat, currentExport, neededFormats } from "@shared/batch";
-import type { ExportQuality, PlatformCaption, PostProfile, Project, PublishPlatform } from "@shared/types";
+import { type ExportQuality, type PlatformCaption, type PostAccount, type PostProfile, type Project, type PublishPlatform, isFreePostPlan } from "@shared/types";
 import { languageOf } from "@shared/languages";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,12 +25,15 @@ export const ORDER: { id: PublishPlatform; caption: PlatformCaption["platform"] 
 ];
 
 /** The platforms with a working connection on the profile. */
-export const connectedPlatforms = (profile: PostProfile | null): PublishPlatform[] => ORDER.map((o) => o.id).filter((id) => profile?.accounts[id] && !profile.accounts[id]?.needsReconnect);
+/** The connected accounts that can be posted to: TikTok only on a paid Upload-Post plan. */
+export const connectedPlatforms = (profile: PostProfile | null, account?: PostAccount | null): PublishPlatform[] =>
+	ORDER.map((o) => o.id).filter((id) => profile?.accounts[id] && !profile.accounts[id]?.needsReconnect && !(id === "tiktok" && isFreePostPlan(account)));
 
 /** Whether posting is set up (Settings → Posting) and which accounts are connected, refreshed when the window comes back into focus. */
-export function usePostProfile(): { hasKey: boolean | null; profile: PostProfile | null } {
+export function usePostProfile(): { hasKey: boolean | null; profile: PostProfile | null; account: PostAccount | null } {
 	const [hasKey, setHasKey] = useState<boolean | null>(null);
 	const [profile, setProfile] = useState<PostProfile | null>(null);
+	const [account, setAccount] = useState<PostAccount | null>(null);
 	useEffect(() => {
 		const load = () =>
 			void window.kroma.getSettings().then((s) => {
@@ -40,12 +43,35 @@ export function usePostProfile(): { hasKey: boolean | null; profile: PostProfile
 					.postProfiles()
 					.then((list) => setProfile(list.find((x) => x.username === s.postProfile) ?? list[0] ?? null))
 					.catch(() => setProfile(null));
+				// The plan and this month's uploads (asking uses none).
+				void window.kroma
+					.postAccount()
+					.then(setAccount)
+					.catch(() => setAccount(null));
 			});
 		load();
 		window.addEventListener("focus", load);
 		return () => window.removeEventListener("focus", load);
 	}, []);
-	return { hasKey, profile };
+	return { hasKey, profile, account };
+}
+
+/** "6 of 10 uploads left · resets Dec 17", or "Unlimited uploads" on a paid plan. */
+export function usageText(account: PostAccount | null): string | null {
+	const u = account?.usage;
+	if (!u) return null;
+	if (u.unlimited) return t("Unlimited uploads");
+	const left = t("{left} of {limit} uploads left this month", { left: u.remaining, limit: u.limit });
+	return u.resetsAt ? `${left} · ${t("resets {date}", { date: new Date(u.resetsAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) })}` : left;
+}
+
+/** The TikTok badge on the free plan: TikTok is for paid Upload-Post plans only. */
+export function PaidPlanBadge() {
+	return (
+		<span className="shrink-0 rounded-sm border border-warning/40 bg-warning/10 px-1 py-px text-[10px] font-medium text-warning" title={t("Upload-Post's free plan doesn't include TikTok. Posting to TikTok needs a paid plan (from Basic).")}>
+			{t("Paid plan")}
+		</span>
+	);
 }
 
 export function PostPanel() {
@@ -58,7 +84,7 @@ export function PostPanel() {
 	const translated = project.cues.filter((c) => c.text.trim());
 	const posts = project.posts ?? [];
 
-	const { hasKey, profile } = usePostProfile();
+	const { hasKey, profile, account: postAccount } = usePostProfile();
 	const [chosen, setChosen] = useState<PublishPlatform[] | null>(null);
 	const [privacy, setPrivacy] = useState<"public" | "unlisted" | "private">("public");
 	const [tiktokMode, setTiktokMode] = useState<"post" | "draft">("post");
@@ -66,10 +92,10 @@ export function PostPanel() {
 	const [formats, setFormats] = useState<Record<PublishPlatform, PostFormat>>(DEFAULT_PLATFORM_FORMAT);
 	// Every connected account is ticked to start with.
 	useEffect(() => {
-		if (profile) setChosen((c) => c ?? connectedPlatforms(profile));
-	}, [profile]);
+		if (profile) setChosen((c) => c ?? connectedPlatforms(profile, postAccount));
+	}, [profile, postAccount]);
 
-	const selected = (chosen ?? []).filter((id) => profile?.accounts[id]);
+	const selected = (chosen ?? []).filter((id) => profile?.accounts[id] && !(id === "tiktok" && isFreePostPlan(postAccount)));
 	const needed = neededFormats({ platforms: selected, formats });
 	const toExport = needed.filter((f) => !isExported(project, f));
 	const reuse = needed.length > 0 && toExport.length === 0;
@@ -112,11 +138,14 @@ export function PostPanel() {
 										<Checkbox
 											id={`post-${id}`}
 											checked={on}
-											disabled={!account || busy}
+											disabled={!account || busy || (id === "tiktok" && isFreePostPlan(postAccount))}
 											onCheckedChange={(v) => setChosen((c) => (v === true ? [...(c ?? []), id] : (c ?? []).filter((x) => x !== id)))}
 										/>
 										<label htmlFor={`post-${id}`} className={cn("min-w-0 flex-1", !account && "opacity-60")}>
-											<span className="block text-[13px] font-medium">{PLATFORM_NAMES[id]}</span>
+											<span className="flex items-center gap-1.5 text-[13px] font-medium">
+												{PLATFORM_NAMES[id]}
+												{id === "tiktok" && isFreePostPlan(postAccount) && <PaidPlanBadge />}
+											</span>
 											<span className="block truncate text-[11px] text-muted-foreground">
 												{account ? `${account.name}${account.needsReconnect ? t(" · sign-in expired") : ""}` : profile || hasKey === false ? t("Not connected") : t("Checking…")}
 											</span>

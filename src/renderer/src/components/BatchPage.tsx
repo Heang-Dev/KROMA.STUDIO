@@ -4,7 +4,7 @@ import { type BatchFilter, type BatchItem, type BatchOptions, type BatchStep, DE
 import type { DownloadCenterState } from "@shared/downloads";
 import { t } from "@shared/i18n";
 import { TARGET_LANGUAGES, languageOf, languageOfVoice } from "@shared/languages";
-import type { ExportQuality, KvsVoice, PlatformCaption, Project, PublishPlatform } from "@shared/types";
+import { type ExportQuality, type KvsVoice, type PlatformCaption, type PostAccount, type Project, type PublishPlatform, isFreePostPlan } from "@shared/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
@@ -20,12 +20,12 @@ import { LANGUAGES } from "./AIPanel";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { Steps, type Step } from "@/components/Steps";
 import { voiceChoices } from "./CharactersSection";
-import { FormatPicker, ORDER, PostFields, connectedPlatforms, usePostProfile } from "./PostPanel";
+import { FormatPicker, ORDER, PaidPlanBadge, PostFields, connectedPlatforms, usageText, usePostProfile } from "./PostPanel";
 import { SearchSelect } from "./SearchSelect";
 import { AppSelect, Card, Group, IconButton, Row, Section, Segmented } from "./common";
 import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Thumb } from "./Thumb";
+import { ProjectThumb, Thumb } from "./Thumb";
 import { VideoPreview } from "./VideoPreview";
 import { useMyStyles } from "@/state/myStyles";
 import { projectTitle } from "@shared/batch";
@@ -329,8 +329,9 @@ function FromDownloads({ onClose }: { onClose: () => void }) {
 					{usable.map((i) => {
 						const added = have.has(i.projectPath!);
 						return (
-							<label key={i.id} className={cn("flex h-8 items-center gap-2.5 px-3", added ? "opacity-60" : "cursor-pointer hover:bg-foreground/5")} title={i.projectPath}>
+							<label key={i.id} className={cn("flex items-center gap-2.5 px-3 py-1.5", added ? "opacity-60" : "cursor-pointer hover:bg-foreground/5")} title={i.projectPath}>
 								<Checkbox checked={added || picked.has(i.projectPath!)} disabled={added} onCheckedChange={(on) => set(i.projectPath!, on === true)} aria-label={i.title} />
+								<Thumb file={i.mediaPath} url={i.thumbnail} siteFirst at={i.duration ? Math.min(60, Math.max(3, i.duration * 0.2)) : undefined} className="aspect-video w-14" />
 								<span className="min-w-0 flex-1 truncate text-xs">{i.title}</span>
 								{added ? <span className="shrink-0 text-[10px] text-muted-foreground">{t("In the list")}</span> : <span className="max-w-28 shrink-0 truncate text-[11px] text-muted-foreground">{t(i.group)}</span>}
 							</label>
@@ -608,13 +609,16 @@ function QueueRow({ item, selected, steps }: { item: BatchItem; selected: boolea
 			onClick={() => showBatchItem(selected ? null : item.id)}
 			aria-selected={selected}
 		>
-			<div className="min-w-0">
-				<p className="truncate text-[13px] font-medium" title={item.title}>
-					{item.title}
-				</p>
-				<p className="truncate text-[11px] text-muted-foreground" title={item.projectPath}>
-					{item.group}
-				</p>
+			<div className="flex min-w-0 items-start gap-2.5">
+				<ProjectThumb projectPath={item.projectPath} className="aspect-video w-16" />
+				<div className="min-w-0 flex-1">
+					<p className="line-clamp-2 text-[13px] leading-snug font-medium" title={item.title}>
+						{item.title}
+					</p>
+					<p className="truncate text-[11px] text-muted-foreground" title={item.projectPath}>
+						{item.group}
+					</p>
+				</div>
 			</div>
 			<div className="col-span-3 row-start-2 min-w-0 @5xl/queue:col-span-1 @5xl/queue:col-start-2 @5xl/queue:row-start-1">
 				<Steps variant="stacked" size="sm" className="-mx-2" steps={trackSteps(item, steps, true, false)} />
@@ -819,13 +823,16 @@ const useReady = (() => {
 
 const choiceFor = (id: string, connected: PublishPlatform[]): Choice => useReady.store.choices[id] ?? { platforms: connected, formats: { ...DEFAULT_PLATFORM_FORMAT } };
 
+/** A post choice without the platforms the plan doesn't include (TikTok on Upload-Post's free plan). */
+const allowed = (choice: Choice, account: PostAccount | null): Choice => (isFreePostPlan(account) ? { ...choice, platforms: choice.platforms.filter((p) => p !== "tiktok") } : choice);
+
 function ReadyActions({ items }: { items: BatchItem[] }) {
 	const ready = useReady.use();
 	const busy = useBatch((s) => s.busy);
-	const { profile } = usePostProfile();
-	const connected = connectedPlatforms(profile);
+	const { profile, account } = usePostProfile();
+	const connected = connectedPlatforms(profile, account);
 	const selected = items.filter((i) => ready.selected.has(i.id));
-	const postable = selected.filter((i) => choiceFor(i.id, connected).platforms.length);
+	const postable = selected.filter((i) => allowed(choiceFor(i.id, connected), account).platforms.length);
 	return (
 		<>
 			{items.some((i) => i.posted) && (
@@ -836,7 +843,7 @@ function ReadyActions({ items }: { items: BatchItem[] }) {
 			<Button
 				size="sm"
 				disabled={!postable.length || busy !== null || !profile}
-				onClick={() => void postBatchItems(postable.map((i) => ({ id: i.id, choice: { ...choiceFor(i.id, connected), youtubePrivacy: ready.privacy, tiktokMode: ready.tiktokMode } })))}
+				onClick={() => void postBatchItems(postable.map((i) => ({ id: i.id, choice: { ...allowed(choiceFor(i.id, connected), account), youtubePrivacy: ready.privacy, tiktokMode: ready.tiktokMode } })))}
 			>
 				{busy === "post" ? <Loader2 className="animate-spin" /> : <Send />} {t("Post selected")}{postable.length ? ` (${postable.length})` : ""}
 			</Button>
@@ -846,8 +853,9 @@ function ReadyActions({ items }: { items: BatchItem[] }) {
 
 function ReadyToPost({ items }: { items: BatchItem[] }) {
 	const ready = useReady.use();
-	const { hasKey, profile } = usePostProfile();
-	const connected = connectedPlatforms(profile);
+	const { hasKey, profile, account } = usePostProfile();
+	const connected = connectedPlatforms(profile, account);
+	const usage = usageText(account);
 	if (!items.length) {
 		return (
 			<EmptyState
@@ -875,6 +883,13 @@ function ReadyToPost({ items }: { items: BatchItem[] }) {
 					</div>
 				) : (
 					<div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card/50 px-3.5 py-2.5">
+						{usage && (
+							<span className={cn("w-full text-[11px]", account?.usage && !account.usage.unlimited && account.usage.remaining === 0 ? "text-destructive" : "text-muted-foreground")}>
+								Upload-Post · {account?.plan ? `${t("{plan} plan", { plan: account.plan })} · ` : ""}
+								{usage}
+								{isFreePostPlan(account) && ` · ${t("TikTok needs a paid plan")}`}
+							</span>
+						)}
 						<label className="flex items-center gap-2 text-xs">
 							<Checkbox checked={allOn} onCheckedChange={(on) => useReady.set((s) => (s.selected = new Set(on === true ? items.map((i) => i.id) : [])))} aria-label={t("Select all")} /> {t("All {n}", { n: items.length })}
 						</label>
@@ -908,20 +923,20 @@ function ReadyToPost({ items }: { items: BatchItem[] }) {
 					</div>
 				)}
 				{items.map((item) => (
-					<ReadyCard key={item.id} item={item} connected={connected} accounts={profile?.accounts ?? null} hasKey={hasKey} />
+					<ReadyCard key={item.id} item={item} connected={connected} accounts={profile?.accounts ?? null} hasKey={hasKey} postAccount={account} />
 				))}
 			</div>
 		</div>
 	);
 }
 
-function ReadyCard({ item, connected, accounts, hasKey }: { item: BatchItem; connected: PublishPlatform[]; accounts: Record<string, { name: string; needsReconnect?: boolean } | undefined> | null; hasKey: boolean | null }) {
+function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: BatchItem; connected: PublishPlatform[]; accounts: Record<string, { name: string; needsReconnect?: boolean } | undefined> | null; hasKey: boolean | null; postAccount: PostAccount | null }) {
 	const ready = useReady.use();
 	const busy = useBatch((s) => s.busy);
 	const [open, setOpen] = useState(false);
 	/** The export being watched (a player over the page). */
 	const [watching, setWatching] = useState<PostFormat | null>(null);
-	const choice = choiceFor(item.id, connected);
+	const choice = allowed(choiceFor(item.id, connected), postAccount);
 	const setChoice = (fn: (c: Choice) => Choice) => useReady.set((s) => (s.choices[item.id] = fn(choiceFor(item.id, connected))));
 	const exported = POST_FORMATS.filter((f) => item.exports?.[f]);
 	const missing = POST_FORMATS.filter((f) => choice.platforms.some((p) => choice.formats[p] === f) && !item.exports?.[f]);
@@ -938,7 +953,7 @@ function ReadyCard({ item, connected, accounts, hasKey }: { item: BatchItem; con
 					title={exported.length ? t("Watch it before posting") : t("Not exported yet")}
 					className="group relative shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
 				>
-					<Thumb file={exported.length ? item.exports![exported[0]] : undefined} className="aspect-video w-32 border">
+					<Thumb file={exported.length ? item.exports![exported[0]] : undefined} at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-32 border">
 						{exported.length > 0 && (
 							<span className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-90 transition-opacity group-hover:bg-black/40">
 								<span className="flex size-8 items-center justify-center rounded-full bg-black/60 text-white [&_svg]:size-4">
@@ -985,11 +1000,14 @@ function ReadyCard({ item, connected, accounts, hasKey }: { item: BatchItem; con
 							<Checkbox
 								id={`${item.id}-${id}`}
 								checked={on}
-								disabled={!account || account.needsReconnect}
+								disabled={!account || account.needsReconnect || (id === "tiktok" && isFreePostPlan(postAccount))}
 								onCheckedChange={(v) => setChoice((c) => ({ ...c, platforms: v === true ? ORDER.map((o) => o.id).filter((p) => p === id || c.platforms.includes(p)) : c.platforms.filter((p) => p !== id) }))}
 							/>
 							<label htmlFor={`${item.id}-${id}`} className="min-w-0 flex-1">
-								<span className="block truncate text-xs font-medium">{PLATFORM_NAMES[id]}</span>
+								<span className="flex items-center gap-1.5 truncate text-xs font-medium">
+									{PLATFORM_NAMES[id]}
+									{id === "tiktok" && isFreePostPlan(postAccount) && <PaidPlanBadge />}
+								</span>
 								<span className="block truncate text-[11px] text-muted-foreground">{account ? (account.needsReconnect ? t("Sign-in expired") : account.name) : hasKey === false ? t("Not set up") : accounts ? t("Not connected") : t("Checking…")}</span>
 							</label>
 							<FormatPicker platform={id} value={choice.formats[id]} onChange={(f: PostFormat) => setChoice((c) => ({ ...c, formats: { ...c.formats, [id]: f } }))} />

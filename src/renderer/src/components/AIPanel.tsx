@@ -63,12 +63,16 @@ export function AIPanel() {
 					</div>
 				</div>
 				{/* Once there are subtitles, doing it again replaces them (after asking): no longer the main button. */}
-				<Button variant={hasLines ? "outline" : "default"} className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!media || busy} onClick={() => void autoKhmer(language)}>
-					<Zap /> {hasLines ? t("Redo {language} subtitles…", { language: targetName }) : t("Make {language} subtitles", { language: targetName })}
+				<Button variant={hasLines ? "outline" : "default"} className="h-auto min-h-control w-full justify-start whitespace-normal py-2 text-left leading-snug" disabled={!media || busy} onClick={() => void autoKhmer(language)}>
+					<Zap /> <span className="min-w-0">{hasLines ? t("Redo {language} subtitles…", { language: targetName }) : t("Make {language} subtitles", { language: targetName })}</span>
 				</Button>
 				{/* The whole job in one click: subtitles, translation, characters and voices. */}
-				<Button variant="secondary" className="h-auto min-h-control w-full whitespace-normal py-2 leading-snug" disabled={!media || busy || voicing} onClick={() => void doEverything(language)}>
-					<Sparkles /> {t("Do everything: subtitles → {language} → voices", { language: targetName })}
+				<Button variant="secondary" className="h-auto w-full justify-start gap-2.5 whitespace-normal py-2 text-left" disabled={!media || busy || voicing} onClick={() => void doEverything(language)}>
+					<Sparkles />
+					<span className="flex min-w-0 flex-col leading-snug">
+						<span className="font-medium">{t("Do everything")}</span>
+						<span className="text-[11px] font-normal text-muted-foreground">{t("Subtitles → {language} → voices", { language: targetName })}</span>
+					</span>
 				</Button>
 				{!media && <p className="text-xs text-muted-foreground">{t("Add a video to the timeline first.")}</p>}
 				{media && site && <p className="text-xs text-muted-foreground">{t("This video has the site's own subtitles, so speech-to-text is skipped.")}</p>}

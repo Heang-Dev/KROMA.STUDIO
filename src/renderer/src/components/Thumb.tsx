@@ -52,3 +52,32 @@ export function Thumb({
 		</div>
 	);
 }
+
+const projectVideos = new Map<string, Promise<{ path?: string; duration?: number }>>();
+
+/** A project's video (its first), read once per project file: rows that only know the project show its picture. */
+export function useProjectVideo(projectPath: string): { path?: string; duration?: number } {
+	const [video, setVideo] = useState<{ path?: string; duration?: number }>({});
+	useEffect(() => {
+		let live = true;
+		let job = projectVideos.get(projectPath);
+		if (!job) {
+			job = window.kroma
+				.readProject(projectPath)
+				.then((p) => ({ path: p.media[0]?.path, duration: p.media[0]?.duration }))
+				.catch(() => ({}));
+			projectVideos.set(projectPath, job);
+		}
+		void job.then((v) => live && setVideo(v));
+		return () => {
+			live = false;
+		};
+	}, [projectPath]);
+	return video;
+}
+
+/** A project's picture: a frame of its video, a little way in. */
+export function ProjectThumb({ projectPath, className }: { projectPath: string; className?: string }) {
+	const video = useProjectVideo(projectPath);
+	return <Thumb file={video.path} at={video.duration ? Math.min(60, Math.max(3, video.duration * 0.2)) : undefined} className={className} />;
+}

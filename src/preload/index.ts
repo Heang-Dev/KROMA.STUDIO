@@ -189,6 +189,10 @@ const api = {
 	listDownloads: (text: string): Promise<ListedSource[]> => ipcRenderer.invoke("downloads:list", text),
 	listMoreDownloads: (url: string, start: number): Promise<ListedSource> => ipcRenderer.invoke("downloads:listMore", url, start),
 	downloadTitles: (urls: string[]): Promise<FilledTitle[]> => ipcRenderer.invoke("downloads:titles", urls),
+	/** Voices' own pictures (voice → path), choosing one, and going back to Kroma's avatar. */
+	avatarList: (): Promise<Record<string, string>> => ipcRenderer.invoke("avatars:list"),
+	chooseAvatar: (voice: string): Promise<string | null> => ipcRenderer.invoke("avatars:choose", voice),
+	clearAvatar: (voice: string): Promise<void> => ipcRenderer.invoke("avatars:clear", voice),
 	/** A small picture saved on this computer: a site's picture (web address), or a frame of a video file. */
 	siteThumbnail: (url: string): Promise<string | null> => ipcRenderer.invoke("thumb:site", url),
 	fileThumbnail: (path: string, at?: number): Promise<string | null> => ipcRenderer.invoke("thumb:file", path, at),

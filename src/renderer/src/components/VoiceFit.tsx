@@ -12,7 +12,7 @@ import { Card, Row, TaskProgress, useBusy } from "./common";
 import { t } from "@shared/i18n";
 
 /** How a line is said: a small chip on the line that opens the emotions (and a box for any other). */
-export function EmotionChip({ cueId, emotion, acts }: { cueId: string; emotion?: string; acts: boolean }) {
+export function EmotionChip({ cueId, emotion, acts, asAction = false }: { cueId: string; emotion?: string; acts: boolean; /** Just the icon, among a line's quick actions (to add one). */ asAction?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const [custom, setCustom] = useState("");
 	// The emotion being made to hear (▶), until it plays.
@@ -50,13 +50,14 @@ export function EmotionChip({ cueId, emotion, acts }: { cueId: string; emotion?:
 							type="button"
 							aria-label={tip}
 							className={cn(
-								"flex max-w-28 shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] hover:bg-accent hover:text-foreground",
-								emotion ? "text-foreground" : "text-muted-foreground opacity-60 group-hover:opacity-100",
-								!acts && "opacity-50",
+								asAction
+									? "flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+									: "flex h-5 max-w-28 shrink-0 items-center gap-1 rounded-sm px-1 text-[11px] text-foreground hover:bg-accent",
+								!asAction && !acts && "opacity-50",
 							)}
 						>
-							{emotion ? <span aria-hidden>{known?.emoji ?? "🎭"}</span> : <SmilePlus className="size-3.5" />}
-							{emotion && <span className={cn("truncate", !acts && "line-through decoration-muted-foreground/60")}>{name}</span>}
+							{emotion && !asAction ? <span aria-hidden>{known?.emoji ?? "🎭"}</span> : <SmilePlus className="size-3.5" />}
+							{emotion && !asAction && <span className={cn("truncate", !acts && "line-through decoration-muted-foreground/60")}>{name}</span>}
 						</button>
 					</PopoverTrigger>
 				</TooltipTrigger>
@@ -133,7 +134,7 @@ export function SpeedBadge({ tempo }: { tempo?: number }) {
 			<TooltipTrigger asChild>
 				<span
 					className={cn(
-						"shrink-0 rounded-sm px-1 font-mono text-[10.5px] leading-5 tabular-nums",
+						"flex h-5 shrink-0 items-center rounded-sm px-1 font-mono text-[10.5px] tabular-nums",
 						level === "limit" ? "bg-destructive/10 text-destructive" : level === "fast" ? "bg-warning/10 text-warning" : "text-muted-foreground",
 					)}
 					aria-label={tip}

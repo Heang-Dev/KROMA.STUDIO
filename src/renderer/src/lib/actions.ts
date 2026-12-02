@@ -521,7 +521,7 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 			bandHeight: band.height,
 			quality,
 			objects: await objectsForExport(project, frame),
-			voice: voiceLines.length ? { lines: voiceLines, originalVolume: replacing ? (voice.backgroundVolume ?? 1) : voice.originalVolume } : undefined,
+			voice: voiceLines.length ? { lines: voiceLines, originalVolume: replacing ? (voice.backgroundVolume ?? 1) : voice.originalVolume, voiceVolume: voice.voiceVolume ?? 1 } : undefined,
 			// Your intro and outro (Style → Brand) around it.
 			...(await brandForExport(project, frame.width, frame.height)),
 		});
@@ -1159,6 +1159,30 @@ async function youtubeLengthOk(options: PublishOptions, longVideosOn: boolean): 
  * nothing changed), uploads each platform its own file through Upload-Post, and records where it went. Returns the
  * results (null when it didn't post).
  */
+/**
+ * Upload-Post's free plan: TikTok isn't included, and each platform posted to uses one of the month's 10 uploads.
+ * Checked first (asking uses none), so a post doesn't stop halfway. When Upload-Post can't be asked, it just goes ahead.
+ */
+async function enoughUploads(platforms: PublishPlatform[]): Promise<boolean> {
+	const account = await window.kroma.postAccount().catch(() => null);
+	const usage = account?.usage;
+	if (!usage || usage.unlimited) return true;
+	const say = (title: string, detail: string) => {
+		if (batchMode.on) noteBatchError(`${title} ${detail}`);
+		else state().showToast(title, "error", detail);
+		return false;
+	};
+	if (platforms.includes("tiktok")) return say(t("TikTok needs a paid Upload-Post plan"), t("The free plan doesn't include TikTok. Untick TikTok, or upgrade at app.upload-post.com."));
+	if (usage.remaining < platforms.length) {
+		const when = usage.resetsAt ? t("They reset on {date}.", { date: new Date(usage.resetsAt).toLocaleDateString() }) : "";
+		return say(
+			usage.remaining ? t("Only {n} uploads left this month", { n: usage.remaining }) : t("This month's uploads are used up"),
+			`${t("Posting to {count} places uses {count} of Upload-Post's free uploads (10 a month).", { count: platforms.length })} ${when}`.trim(),
+		);
+	}
+	return true;
+}
+
 export async function publishVideo(options: PublishOptions): Promise<PublishResult[] | null> {
 	const settings = await window.kroma.getSettings();
 	if (!settings.hasPostKey) {
@@ -1187,6 +1211,7 @@ export async function publishVideo(options: PublishOptions): Promise<PublishResu
 	const platforms = await skipAlreadyPosted(options.platforms);
 	if (!platforms) return null;
 	options = { ...options, platforms };
+	if (!(await enoughUploads(options.platforms))) return null;
 
 	// Each format once, however many platforms share it.
 	const files: Partial<Record<PostFormat, string>> = {};

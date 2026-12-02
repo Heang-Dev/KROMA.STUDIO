@@ -217,6 +217,8 @@ export interface VoiceSettings {
 	separation?: "fast" | "best";
 	/** Music & effects volume when the voices are removed, 0..1. */
 	backgroundVolume?: number;
+	/** The voice-over's own volume, 0..1 (full when missing). */
+	voiceVolume?: number;
 	/** Voice-free sound per media id (made by removeVoices). */
 	backgrounds?: Record<string, string>;
 	/** The characters, in order (their colour follows it); lines with a speaker use that character's voice. */
@@ -461,7 +463,7 @@ export interface ExportRequest {
 		images: { path?: string; png?: Uint8Array; x: number; y: number; w: number; h: number; opacity: number; start?: number; end?: number }[];
 	};
 	/** Khmer voice-over lines to mix in, timed on the timeline. */
-	voice?: { lines: VoiceCue[]; originalVolume: number };
+	voice?: { lines: VoiceCue[]; originalVolume: number; voiceVolume?: number };
 	/**
 	 * Your intro, sponsors and outro around and inside everything above (shared/brand exportPlan), in order: a brand
 	 * clip (a video file, or a title card drawn by the editor as a PNG), or a stretch of the content in timeline seconds.
@@ -595,7 +597,15 @@ export type PublishPlatform = "youtube" | "facebook" | "tiktok";
 export interface PostAccount {
 	email: string;
 	plan: string;
+	/**
+	 * Uploads in the current 30-day window: one per platform per video. Only the free plan has a limit (10); the paid
+	 * plans are unlimited. Missing when Upload-Post didn't say.
+	 */
+	usage?: { unlimited: boolean; used: number; limit: number; remaining: number; resetsAt?: string };
 }
+
+/** Upload-Post's free plan: 10 uploads a month and no TikTok (TikTok needs a paid plan, from Basic). */
+export const isFreePostPlan = (account: PostAccount | null | undefined): boolean => Boolean(account?.usage && !account.usage.unlimited);
 
 export interface PostProfile {
 	username: string;

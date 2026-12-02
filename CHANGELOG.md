@@ -4,6 +4,17 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.8 — 2026-12-02
+
+Pictures for voices and characters, thumbnails wherever videos are listed, a tidier subtitle list, a voice-over volume, and Upload-Post's plan limits handled before you post.
+
+- **A picture for every voice and character.** Characters in **Voice → Characters**, every voice on the **Voices** page, the voice menus and each line in the **Subtitles** panel now show a face, on the character's own colour. Click a picture, then **Change picture…**, to use your own picture for that voice (**Use the default** goes back). A character's description now shows on the ⓘ next to its name.
+- **A clearer subtitle list.** Each line shows who says it, their picture and any speed-up on one line, the time on the right, and the original and translation underneath at full width. On hover, the line's actions (emotion, re-translate, copy, delete) take the time's place instead of covering the text.
+- **Thumbnails everywhere.** The **Media** panel, **Your downloads**, **Batch → Process** and **Add from downloads** now show a picture of each video, not just its title.
+- **Voice-over volume.** **Voice → Mix → Voice-over** sets how loud the voice-over is, in the preview and the export.
+- **Upload-Post's plan, handled.** **Settings → Posting** and **Batch → Ready to post** show your plan and how many uploads are left this month (each platform a video goes to uses one; the free plan has 10). On the free plan, TikTok is marked **Paid plan** and can't be ticked, since Upload-Post only includes TikTok on paid plans. Kroma checks there are enough uploads left before posting, and explains when the monthly limit or a platform's daily cap is reached.
+- **Tidier Translate panel.** **Do everything** now reads as a title with its steps underneath, and the buttons line up in a narrow panel.
+
 ## 0.12.7 — 2026-12-02
 
 - **Watch a downloaded video.** In **Downloads → Downloaded**, click a video's picture to play it right there, in the same player as **Ready to post**, with **Open project** next to it.

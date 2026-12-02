@@ -1,4 +1,6 @@
-import { Loader2, Plus, Trash2, Users } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Avatar } from "./Avatar";
+import { Info, Loader2, Plus, Trash2, Users } from "lucide-react";
 import { languageOf } from "@shared/languages";
 import { KVS_TEMPLATES, type KvsVoice, groupTemplates } from "@shared/types";
 import { Button } from "@/components/ui/button";
@@ -41,9 +43,11 @@ export function CharactersSection({ clones, sample }: { clones: KvsVoice[]; samp
 			{cast.length > 0 && (
 				<Card className="px-0">
 					{cast.map((m, i) => (
-						<div key={m.name} className="space-y-1.5 px-3 py-2.5">
-							<div className="flex items-center gap-2">
-								<span className="size-2.5 shrink-0 rounded-full" style={{ background: castColor(i) }} />
+						<div key={m.name} className="flex gap-3 px-3 py-2.5">
+							{/* As tall as the name row and the voice together (1.5rem + the gap + a control): no empty corner. */}
+							<Avatar seed={m.name} color={castColor(i)} voice={m.voice} editable title={m.name} className="size-[calc(1.5rem+0.375rem+var(--spacing-control))]" />
+							<div className="min-w-0 flex-1 space-y-1.5">
+							<div className="flex h-6 items-center gap-2">
 								<input
 									defaultValue={m.name}
 									key={m.name}
@@ -51,19 +55,33 @@ export function CharactersSection({ clones, sample }: { clones: KvsVoice[]; samp
 									title={m.name}
 									onBlur={(e) => renameCharacter(m.name, e.target.value)}
 									onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-									className="min-w-0 flex-1 truncate rounded-sm border border-transparent bg-transparent px-1 py-0.5 text-[13px] font-medium hover:border-border focus:border-ring focus:outline-none"
+									className="-ml-1 min-w-0 flex-1 truncate rounded-sm border border-transparent bg-transparent px-1 py-0.5 text-[13px] font-medium hover:border-border focus:border-ring focus:outline-none"
 								/>
+								{m.description && (
+									<Tooltip>
+										<TooltipTrigger asChild>
+											<button type="button" className="-ml-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("About {name}", { name: m.name })}>
+												<Info className="size-3.5" />
+											</button>
+										</TooltipTrigger>
+										<TooltipContent side="top" className="max-w-60 text-xs leading-snug">
+											{m.description}
+										</TooltipContent>
+									</Tooltip>
+								)}
 								<span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{t("{n} lines", { n: count(m.name) })}</span>
-								<Button variant="ghost" size="icon-xs" aria-label={t("Remove {name}", { name: m.name })} title={t("Remove (their lines use the default voice)")} onClick={() => removeCharacter(m.name)}>
+								<Button variant="ghost" size="icon-xs" className="-mr-1" aria-label={t("Remove {name}", { name: m.name })} title={t("Remove (their lines use the default voice)")} onClick={() => removeCharacter(m.name)}>
 									<Trash2 />
 								</Button>
 							</div>
-							{m.description && <p className="pl-[18px] text-[11px] leading-snug text-muted-foreground">{m.description}</p>}
-							{count(m.name) === 0 && <p className="pl-[18px] text-[11px] leading-snug text-warning">{t("No lines yet: click the coloured name on a line in the subtitles and choose {name}.", { name: m.name })}</p>}
-							<div className="flex items-center gap-1 pl-[18px]">
-								<VoiceSelect value={m.voice} clones={clones} onChange={(v) => setCharacterVoice(m.name, v)} label={t("Voice for {name}", { name: m.name })} preview={sample} />
-								{sample(m.voice)}
+							<div className="space-y-1.5">
+								{count(m.name) === 0 && <p className="text-[11px] leading-snug text-warning">{t("No lines yet: click the coloured name on a line in the subtitles and choose {name}.", { name: m.name })}</p>}
+								<div className="flex items-center gap-1">
+									<VoiceSelect value={m.voice} clones={clones} onChange={(v) => setCharacterVoice(m.name, v)} label={t("Voice for {name}", { name: m.name })} preview={sample} />
+									{sample(m.voice)}
+								</div>
 							</div>
+						</div>
 						</div>
 					))}
 				</Card>
@@ -81,8 +99,8 @@ export function VoiceSelect({ value, clones, onChange, label, preview }: { value
 /** Every voice to pick from, grouped: your cloned voices, the preset groups (with what each sounds like), instant voices. */
 export function voiceChoices(clones: KvsVoice[], lang: ReturnType<typeof languageOf>, templates: { name: string; description: string }[] = KVS_TEMPLATES): SearchSelectOption[] {
 	return [
-		...clones.map((c) => ({ value: `kvs-clone:${c.id}`, label: c.name, description: t("Your cloned voice"), group: t("Your voices") })),
-		...groupTemplates(templates).flatMap((g) => g.items.map((tpl) => ({ value: `kvs-design:${tpl.name}`, label: tpl.name, description: tpl.description, group: t(g.title) }))),
-		...lang.voices.map((v) => ({ value: v.id, label: v.label, description: t("Instant · ready in seconds"), group: t("Instant · {language}", { language: t(lang.name) }) })),
+		...clones.map((c) => ({ value: `kvs-clone:${c.id}`, label: c.name, description: t("Your cloned voice"), group: t("Your voices"), leading: <Avatar seed={c.name} voice={`kvs-clone:${c.id}`} className="size-5" /> })),
+		...groupTemplates(templates).flatMap((g) => g.items.map((tpl) => ({ value: `kvs-design:${tpl.name}`, label: tpl.name, description: tpl.description, group: t(g.title), leading: <Avatar seed={tpl.name} voice={`kvs-design:${tpl.name}`} className="size-5" /> }))),
+		...lang.voices.map((v) => ({ value: v.id, label: v.label, description: t("Instant · ready in seconds"), group: t("Instant · {language}", { language: t(lang.name) }), leading: <Avatar seed={v.label} voice={v.id} className="size-5" /> })),
 	];
 }

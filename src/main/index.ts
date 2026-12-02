@@ -10,6 +10,7 @@ import { type CaptionRequest, type ExportRequest, type MediaItem, type MyStyle, 
 import { fallbackCount, findGlossaryTerms, translateToKhmer, writeCaptions, type TranslateLine, translateTitles } from "./ai";
 import { lineGenders } from "./pitch";
 import { fileThumbnail, siteThumbnail } from "./thumbs";
+import { avatarList, chooseAvatar, clearAvatar } from "./avatars";
 import { loadGlossary, loadSeriesCast, saveGlossary, saveSeriesCast } from "./glossary";
 import type { CastEntry } from "@shared/castVoices";
 import { detectBurnedSubtitles } from "./hardsubs";
@@ -544,6 +545,9 @@ function registerIpc(): void {
 	ipcMain.handle("downloads:list", (_e, text: string) => listLinks(text));
 	ipcMain.handle("downloads:listMore", (_e, url: string, start: number) => listSource(url, start));
 	ipcMain.handle("downloads:titles", (_e, urls: string[]) => fetchTitles(urls));
+	ipcMain.handle("avatars:list", () => avatarList());
+	ipcMain.handle("avatars:choose", (e, voice: string) => chooseAvatar(BrowserWindow.fromWebContents(e.sender) ?? focused(), String(voice)));
+	ipcMain.handle("avatars:clear", (_e, voice: string) => clearAvatar(String(voice)));
 	ipcMain.handle("thumb:site", (_e, url: string) => siteThumbnail(String(url)));
 	ipcMain.handle("thumb:file", (_e, path: string, at?: number) => fileThumbnail(String(path), typeof at === "number" ? at : undefined));
 	ipcMain.handle("downloads:add", (_e, videos: ListedVideo[], group: string, groupSize: number | undefined) => addDownloads(videos, group, groupSize));

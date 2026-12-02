@@ -17,6 +17,8 @@ import { ResizeHandle } from "./ResizeHandle";
 import { Input } from "@/components/ui/input";
 import { IconButton } from "./common";
 import { EmptyState } from "@/components/empty/EmptyState";
+import { Avatar } from "./Avatar";
+import { cn } from "@/lib/utils";
 import { t } from "@shared/i18n";
 import { EmotionChip, SpeedBadge } from "./VoiceFit";
 import { voicedSpeeds } from "@/lib/voicefit";
@@ -166,7 +168,8 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts =
 		});
 	};
 	// The quick actions show on hover, and stay on the selected line.
-	const actionClass = `flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-foreground/5 hover:text-foreground ${selected || busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`;
+	const actionClass = "flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground";
+	const actionsShown = selected || busy;
 	const setText = (text: string) => update((p) => ({ ...p, cues: p.cues.map((c) => (c.id === cue.id ? { ...c, text } : c)) }), false);
 	const focus = () => {
 		const s = useEditor.getState();
@@ -175,29 +178,37 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts =
 		if (!s.playing) s.seek(cue.start + 0.01);
 	};
 
+	const time = (
+		<button
+			type="button"
+			className={`shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums hover:text-primary ${active ? "text-primary" : "text-muted-foreground"}`}
+			onClick={focus}
+			title={`${formatTime(cue.start, true)} → ${formatTime(cue.end, true)}`}
+		>
+			{formatTime(cue.start, true)} <span className="opacity-60">· {(cue.end - cue.start).toFixed(1)}s</span>
+		</button>
+	);
+
 	return (
 		<div
 			data-cue={cue.id}
 			data-start={cue.start}
 			data-end={cue.end}
-			className={`cue-row group relative border-b border-border/60 px-4 py-2.5 transition-[background-color,opacity] duration-300 [.is-playing_&]:opacity-55 [.is-playing_&]:hover:opacity-100 ${active ? "bg-primary/12 shadow-[inset_3px_0_0_var(--primary)] [.is-playing_&]:opacity-100" : ""} ${selected && !active ? "shadow-[inset_3px_0_0_color-mix(in_oklab,var(--primary)_50%,transparent)]" : ""}`}
+			className={`cue-row group relative border-b border-border/60 px-4 py-2 transition-[background-color,opacity] duration-300 [.is-playing_&]:opacity-55 [.is-playing_&]:hover:opacity-100 ${active ? "bg-primary/12 shadow-[inset_3px_0_0_var(--primary)] [.is-playing_&]:opacity-100" : ""} ${selected && !active ? "shadow-[inset_3px_0_0_color-mix(in_oklab,var(--primary)_50%,transparent)]" : ""}`}
 			aria-current={active ? "true" : undefined}
 		>
-			{/* One line whatever the width: the start and length (the end on hover), then the chips, wrapping neatly. */}
-			<div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-				<button
-					type="button"
-					className={`shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums hover:text-primary ${active ? "text-primary" : "text-muted-foreground"}`}
-					onClick={focus}
-					title={`${formatTime(cue.start, true)} → ${formatTime(cue.end, true)}`}
-				>
-					{formatTime(cue.start, true)} <span className="opacity-60">· {(cue.end - cue.start).toFixed(1)}s</span>
-				</button>
-				{cast && cast.length > 0 && <SpeakerChip cue={cue} cast={cast} />}
-				{cue.text.trim() && <EmotionChip cueId={cue.id} emotion={cue.emotion} acts={acts} />}
+			{/* The header: who says it (with characters) and the chips on the left, the time on the right. On hover, or on the
+			    selected line, the quick actions take the time's place: they never cover the text. */}
+			<div className="flex h-6 min-w-0 items-center gap-1.5">
+				{cast && cast.length > 0 && <SpeakerAvatar cue={cue} cast={cast} />}
+				{cast && cast.length > 0 && <SpeakerName cue={cue} cast={cast} />}
+				{!(cast && cast.length > 0) && time}
+				{cue.text.trim() && cue.emotion && <EmotionChip cueId={cue.id} emotion={cue.emotion} acts={acts} />}
 				<SpeedBadge tempo={tempo} />
-				{/* Quick actions float over the row's corner (they take no room, so a narrow list never gets a blank row). */}
-				<div className={`absolute top-1.5 right-2 flex items-center gap-0.5 rounded-md bg-card/95 shadow-sm ${selected || busy ? "" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"}`}>
+				<span className="flex-1" />
+				{cast && cast.length > 0 && <span className={actionsShown ? "hidden" : "group-hover:hidden"}>{time}</span>}
+				<div className={cn("shrink-0 items-center gap-0.5", actionsShown ? "flex" : "hidden group-hover:flex")}>
+					{cue.text.trim() && !cue.emotion && <EmotionChip cueId={cue.id} acts={acts} asAction />}
 					{cue.source.trim() && (
 						<button type="button" aria-label={t("Re-translate this line")} title={t("Re-translate this line")} className={actionClass} disabled={busy} onClick={() => void retranslate([cue.id])}>
 							{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Languages className="size-3.5" />}
@@ -213,6 +224,8 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts =
 					</button>
 				</div>
 			</div>
+			{/* The words use the full width, from the left edge. */}
+			<div className="mt-0.5">
 			{mixed && (
 				<div className="mb-1 flex items-center gap-1.5 text-[11px] text-orange-600 dark:text-orange-400">
 					<span className="rounded-sm bg-orange-500/15 px-1.5 py-px font-medium">{t("Mixed script")}</span>
@@ -222,45 +235,73 @@ const CueRow = memo(function CueRow({ cue, cast, active, selected, tempo, acts =
 					</button>
 				</div>
 			)}
-			{cue.source && <p className="mb-1 text-[12.5px] leading-snug text-muted-foreground select-text">{cue.source}</p>}
+			{cue.source && <p className="text-[12.5px] leading-snug text-muted-foreground select-text">{cue.source}</p>}
 			<textarea
 				rows={1}
 				value={cue.text}
 				placeholder={cue.source ? t("Not translated yet") : t("Type the translated line")}
 				onFocus={focus}
 				onChange={(e) => setText(e.target.value)}
-				className="field-sizing-content w-full resize-none rounded-none border border-transparent bg-transparent px-1.5 py-1 font-khmer text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground hover:border-border focus:border-primary focus:bg-background focus:outline-none"
+				className="-mx-1.5 -mb-1 field-sizing-content w-[calc(100%+0.75rem)] resize-none rounded-md border border-transparent bg-transparent px-1.5 py-0.5 font-khmer text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground hover:border-border focus:border-primary focus:bg-background focus:outline-none"
 			/>
+			</div>
 		</div>
 	);
 });
 
-/** Who says the line; pick another character from the menu. */
-function SpeakerChip({ cue, cast }: { cue: Cue; cast: CastMember[] }) {
+/** Who says the line, and the default voice for lines with no character. */
+function useSpeaker(cue: Cue, cast: CastMember[]) {
+	const defaultVoice = useEditor((s) => s.project.voice?.voice);
 	const index = cast.findIndex((m) => m.name === cue.speaker);
+	const member = index >= 0 ? cast[index] : undefined;
+	return { index, member, name: member ? member.name : t("Default voice"), voice: member?.voice ?? defaultVoice, color: member ? castColor(index) : "#71717a" };
+}
+
+/** The speaker's picture; its menu picks another character. */
+function SpeakerAvatar({ cue, cast }: { cue: Cue; cast: CastMember[] }) {
+	const who = useSpeaker(cue, cast);
+	return (
+		<SpeakerMenu cue={cue} cast={cast}>
+			<button type="button" className="shrink-0 rounded-[30%] outline-none transition-opacity hover:opacity-85 focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("Who says this line: {name}", { name: who.name })} title={t("Who says this line: {name}", { name: who.name })}>
+				<Avatar seed={who.name} color={who.color} voice={who.voice} className="size-6" />
+			</button>
+		</SpeakerMenu>
+	);
+}
+
+/** The speaker's name in their colour, at the start of the line's header (also opens the menu). */
+function SpeakerName({ cue, cast }: { cue: Cue; cast: CastMember[] }) {
+	const who = useSpeaker(cue, cast);
+	return (
+		<SpeakerMenu cue={cue} cast={cast}>
+			<button type="button" className="max-w-32 truncate rounded-sm text-[12px] font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ color: who.member ? who.color : undefined }} title={t("Who says this line: {name}", { name: who.name })}>
+				<span className={who.member ? "" : "text-muted-foreground"}>{who.name}</span>
+			</button>
+		</SpeakerMenu>
+	);
+}
+
+/** Pick who says the line: a character, the default voice, or a new character. */
+function SpeakerMenu({ cue, cast, children }: { cue: Cue; cast: CastMember[]; children: React.ReactNode }) {
+	const defaultVoice = useEditor((s) => s.project.voice?.voice);
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<button
-					type="button"
-					className="flex max-w-36 items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-					aria-label={t("Who says this line: {name}", { name: index >= 0 ? (cue.speaker ?? "") : t("default voice") })}
-				>
-					<span className="size-2 shrink-0 rounded-full border" style={{ background: castColor(index), borderColor: index >= 0 ? castColor(index) : "var(--border)" }} />
-					<span className="truncate">{index >= 0 ? cue.speaker : t("Default voice")}</span>
-				</button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start" className="min-w-44">
+			<DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+			<DropdownMenuContent align="start" className="min-w-48">
 				{cast.map((m, i) => (
 					<DropdownMenuItem key={m.name} onClick={() => setSpeaker(cue.id, m.name)}>
-						<span className="size-2 rounded-full" style={{ background: castColor(i) }} /> {m.name}
+						<Avatar seed={m.name} color={castColor(i)} voice={m.voice} className="size-5" /> {m.name}
+						{cue.speaker === m.name && <Check className="ml-auto size-3.5" />}
 					</DropdownMenuItem>
 				))}
 				<DropdownMenuItem onClick={() => setSpeaker(cue.id, undefined)}>
-					<span className="size-2 rounded-full border" /> {t("Default voice")}
+					<Avatar seed={t("Default voice")} color="#71717a" voice={defaultVoice} className="size-5" /> {t("Default voice")}
+					{!cast.some((m) => m.name === cue.speaker) && <Check className="ml-auto size-3.5" />}
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
-				<DropdownMenuItem onClick={() => setSpeaker(cue.id, addCharacter())}>{t("New character…")}</DropdownMenuItem>
+				<DropdownMenuItem onClick={() => setSpeaker(cue.id, addCharacter())}>
+					<Plus /> {t("New character…")}
+				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

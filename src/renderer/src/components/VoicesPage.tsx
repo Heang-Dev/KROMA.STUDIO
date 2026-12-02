@@ -1,3 +1,4 @@
+import { Avatar } from "./Avatar";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { CircleCheck, Library, Loader2, Mic, Power, Search, MoreHorizontal, Plus, Sparkles, Star, Trash2, Wand2 } from "lucide-react";
 import { KVS_TEMPLATES, groupTemplates, type KvsStatus, type KvsVoice } from "@shared/types";
@@ -97,6 +98,7 @@ export function VoicesPage() {
 							clones.map((v) => (
 								<VoiceCard
 									key={v.id}
+									voice={`kvs-clone:${v.id}`}
 									icon={<Mic className="size-3.5" />}
 									title={v.name}
 									meta={`${v.seconds.toFixed(1)} s · ${t("cloned")}`}
@@ -141,6 +143,7 @@ export function VoicesPage() {
 									return (
 										<VoiceCard
 											key={tpl.name}
+											voice={`kvs-design:${tpl.name}`}
 											icon={<Star className="size-3.5" />}
 											title={tpl.name}
 											meta={saved ? `${saved.seconds.toFixed(1)} s` : t("no sample yet")}
@@ -175,6 +178,7 @@ export function VoicesPage() {
 								{lang.voices.map((v) => (
 									<VoiceCard
 										key={v.id}
+										voice={v.id}
 										icon={<Sparkles className="size-3.5" />}
 										title={v.label}
 										meta={`${t("instant")} · ${t(lang.name)}`}
@@ -205,6 +209,7 @@ function LibrarySection({ icon, title, description, children }: { icon: React.Re
 }
 
 function VoiceCard({
+	voice,
 	icon,
 	title,
 	meta,
@@ -215,6 +220,8 @@ function VoiceCard({
 	onDelete,
 	deleteLabel,
 }: {
+	/** The voice's id, for its picture. */
+	voice: string;
 	icon: React.ReactNode;
 	title: string;
 	meta: string;
@@ -228,9 +235,11 @@ function VoiceCard({
 	return (
 		<div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
 			<div className="flex items-start justify-between gap-2">
-				<div className="min-w-0">
+				<Avatar seed={title} voice={voice} editable title={title} className="size-10" />
+				<div className="min-w-0 flex-1">
 					<p className="flex items-center gap-1.5 text-[13px] font-medium">
-						{icon} <span className="truncate">{title}</span>
+						<span className="truncate">{title}</span>
+						<span className="shrink-0 text-muted-foreground">{icon}</span>
 					</p>
 					<p className="mt-0.5 text-[11px] text-muted-foreground">{meta}</p>
 				</div>

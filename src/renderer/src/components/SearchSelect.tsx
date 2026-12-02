@@ -18,6 +18,8 @@ export interface SearchSelectOption<T extends string = string> {
 	/** Options with the same group are listed under that heading, in the order they first appear. */
 	group?: string;
 	disabled?: boolean;
+	/** A picture before the label (a voice's avatar), in the list and on the field once chosen. */
+	leading?: React.ReactNode;
 }
 
 /**
@@ -95,7 +97,7 @@ export function SearchSelect<T extends string>({
 						className,
 					)}
 				>
-					{icon && <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">{icon}</span>}
+					{selected?.leading ?? (icon && <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">{icon}</span>)}
 					<span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")} style={selected ? labelStyle?.(selected.value) : undefined}>
 						{selected?.label ?? placeholder}
 					</span>
@@ -124,6 +126,7 @@ export function SearchSelect<T extends string>({
 											}}
 										>
 											<span className="absolute left-2 flex size-4 items-center justify-center">{isSelected && <Check className="size-3.5" />}</span>
+											{o.leading}
 											<span className="flex min-w-0 flex-1 flex-col">
 												<span className={cn("truncate", isSelected && "font-medium")} style={labelStyle?.(o.value)}>
 													{o.label}
