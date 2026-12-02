@@ -4,6 +4,15 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.3 — 2026-12-02
+
+Batch failures that came back on every retry now fix themselves, so **Retry failed** finishes them in one go.
+
+- **Export no longer fails on a missing voice-free background.** With your library in Google Drive, Drive could lose the music-and-effects track that **Remove original voices** makes, and every export of that video then failed with "No such file or directory". These tracks are now kept on your computer, not in the cloud (they're large and can always be made again), and when one is missing, Export makes it again by itself first.
+- **Lines with nothing to say no longer stop the voice-over.** A translated line of only marks (like "ា!" or "...") can't be read aloud, so the voice-over always stopped at "Voiced 32 of 38 lines". Those lines now stay silent, and in **Batch** the lines the free voice service dropped get one more try by themselves.
+- **Videos with only music go through Batch.** When no one speaks, the **Subtitles** step now says "No speech in this video (music only): kept as it is" instead of failing, the speech steps are skipped, and the video is still styled and exported.
+- **No made-up line over music.** Speech to text on your computer no longer turns music into a line like "歡迎收看 歡迎訂閱 按讚 分享 分享…" (Whisper's usual filler where no one speaks).
+
 ## 0.12.2 — 2026-12-02
 
 Douyin links download again, and a Douyin collection downloads in one go.

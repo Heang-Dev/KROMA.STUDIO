@@ -395,6 +395,8 @@ const km: Record<string, string> = {
 		"Kroma មិនអាចជំនួសខ្លួនឯងនៅក្នុង {folder} បានទេ។ អូស Kroma Studio ថ្មីពីផ្ទាំងដែលបានបើក ទៅក្នុង Applications។",
 	"Couldn't reach GitHub to check for updates.": "មិនអាចភ្ជាប់ទៅ GitHub ដើម្បីពិនិត្យរកអាប់ដេតបានទេ។",
 	"No releases found yet.": "មិនទាន់មានកំណែណាមួយនៅឡើយទេ។",
+	"No speech in this video (music only): kept as it is": "វីដេអូនេះគ្មានការនិយាយទេ (មានតែតន្ត្រី)៖ ទុកដូចដើម",
+	"Skipped: no speech in this video": "បានរំលង៖ វីដេអូនេះគ្មានការនិយាយ",
 };
 
 export default km;

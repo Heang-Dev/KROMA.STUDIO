@@ -38,3 +38,9 @@ export function planVoice(lines: { start: number; slotEnd: number; duration: num
 		return { start, tempo, end };
 	});
 }
+
+/**
+ * Whether a line has anything to say aloud: a letter or a number. A line of only marks ("ា!", "...", "♪", an emoji)
+ * can't be spoken (the voice service fails on it every time), so it's left silent instead of failing the voice-over.
+ */
+export const speakable = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
