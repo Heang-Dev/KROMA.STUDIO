@@ -13,6 +13,8 @@ import { WindowShot } from "@/components/site/window-shot";
 import { type Lang, localize, messages } from "@/lib/i18n";
 import { GITHUB_URL, asset, communityLinks } from "@/lib/site";
 import { latestVersion } from "@/lib/docs";
+import { releases } from "@/lib/github";
+import { afterColon, heroPill } from "@/lib/pill";
 import { cn } from "@/lib/utils";
 
 const wrap = "mx-auto w-[min(1180px,100%-32px)]";
@@ -58,8 +60,10 @@ function Checks({ items }: { items: string[] }) {
 
 const section = cn(wrap, "pt-20 md:pt-28");
 
-export function HomePage({ lang }: { lang: Lang }) {
+export async function HomePage({ lang }: { lang: Lang }) {
 	const community = communityLinks();
+	// The latest minor version and its one-line summary, from the releases (updates with every release).
+	const pill = heroPill(await releases(lang));
 	const t = messages[lang];
 	const L = (href: string) => localize(href, lang);
 	return (
@@ -67,12 +71,14 @@ export function HomePage({ lang }: { lang: Lang }) {
 			{/* Hero */}
 			<section className={cn(wrap, "relative flex flex-col items-center pt-14 pb-11 text-center md:pt-22")}>
 				<div aria-hidden className="pointer-events-none absolute inset-x-[10%] -top-10 -z-10 h-[420px] bg-[radial-gradient(closest-side,var(--glow),transparent)]" />
-				<Reveal>
-					<Link href={L(`/docs/${latestVersion()}/release-notes/`)} className="inline-flex items-center gap-2.5 rounded-full border bg-background py-1 pr-3 pl-1 text-[12.5px] text-muted-foreground no-underline hover:text-foreground">
-						<span className="rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">{t.hero.pillTag}</span>
-						{t.hero.pill} <ArrowRight className="size-3.5" />
-					</Link>
-				</Reveal>
+				{pill && (
+					<Reveal>
+						<Link href={L(`/docs/${latestVersion()}/release-notes/`)} className="inline-flex items-center gap-2.5 rounded-full border bg-background py-1 pr-3 pl-1 text-[12.5px] text-muted-foreground no-underline hover:text-foreground">
+							<span className="rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">{t.hero.pillTag}</span>
+							{t.hero.pillNew.replace("{v}", pill.version)} {afterColon(pill.summary)} <ArrowRight className="size-3.5 shrink-0" />
+						</Link>
+					</Reveal>
+				)}
 				<Reveal delay={0.05}>
 					<p className="mt-7 text-[12.5px] tracking-wide text-muted-foreground">{t.hero.eyebrow}</p>
 					<h1 className="mx-auto mt-3.5 max-w-[21ch] text-[clamp(36px,6vw,64px)] font-semibold">
