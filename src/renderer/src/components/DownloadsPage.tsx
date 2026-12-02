@@ -18,6 +18,7 @@ import { AppSelect, Card, IconButton, ProgressBar, Row, Section, Segmented } fro
 import { PageHeader, PageSection } from "./PageHeader";
 import { transferText } from "./UpdateButton";
 import { EmptyState } from "@/components/empty/EmptyState";
+import { Thumb } from "./Thumb";
 
 // Download Center: paste links (a video, a multi-part upload, a collection, a playlist, a channel), pick the videos,
 // and download them all, each into its own Kroma project. Left: adding videos. Right: the queue (or the sites list).
@@ -40,13 +41,15 @@ const key = (source: ListedSource, video: ListedVideo) => `${source.url}\n${vide
 
 export function DownloadsPage() {
 	const [center, setCenter] = useState<DownloadCenterState>({ items: [], options: DEFAULT_DOWNLOAD_OPTIONS, paused: false });
-	const [tab, setTab] = useState<"queue" | "sites">("queue");
+	const [tab, setTab] = useState<"queue" | "downloaded" | "sites">("queue");
 	/** Finished downloads ticked to send to Batch. */
 	const [picked, setPicked] = useState<Set<string>>(new Set());
 	useEffect(() => {
 		void window.kroma.downloadState().then(setCenter);
 		return window.kroma.onDownloads(setCenter);
 	}, []);
+	const inQueue = center.items.filter((i) => !isFinished(i)).length;
+	const finished = center.items.length - inQueue;
 
 	return (
 		<div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -54,14 +57,15 @@ export function DownloadsPage() {
 				icon={<Download />}
 				title={t("Downloads")}
 				description={t("Whole series, playlists and channels — each video becomes its own project")}
-				actions={tab === "queue" ? <QueueActions center={center} picked={picked} onSent={() => setPicked(new Set())} /> : undefined}
+				actions={tab === "queue" ? <QueueActions center={center} /> : tab === "downloaded" ? <DownloadedActions center={center} picked={picked} onSent={() => setPicked(new Set())} /> : undefined}
 			>
 				<Segmented
-						label={t("Queue or supported sites")}
+						label={t("Queue, downloaded videos or supported sites")}
 						size="sm"
 						value={tab}
 						options={[
-							{ value: "queue", label: `${t("Queue")}${center.items.length ? ` (${center.items.length})` : ""}` },
+							{ value: "queue", label: `${t("Queue")}${inQueue ? ` (${inQueue})` : ""}` },
+							{ value: "downloaded", label: `${t("Downloaded")}${finished ? ` (${finished})` : ""}` },
 							{ value: "sites", label: t("Supported sites") },
 						]}
 					onChange={setTab}
@@ -69,7 +73,9 @@ export function DownloadsPage() {
 			</PageHeader>
 			<div className="flex min-h-0 flex-1">
 				<AddVideos center={center} onAdded={() => setTab("queue")} />
-				<div className="flex min-w-0 flex-1 flex-col">{tab === "queue" ? <Queue center={center} picked={picked} onPick={setPicked} onShowSites={() => setTab("sites")} /> : <Sites />}</div>
+				<div className="flex min-w-0 flex-1 flex-col">
+					{tab === "queue" ? <Queue center={center} onShowSites={() => setTab("sites")} onShowDownloaded={() => setTab("downloaded")} /> : tab === "downloaded" ? <Downloaded center={center} picked={picked} onPick={setPicked} onShowQueue={() => setTab("queue")} /> : <Sites />}
+				</div>
 			</div>
 		</div>
 	);
@@ -517,14 +523,19 @@ function SourceGroup({
 						const k = key(source, v);
 						const inQueue = queued.has(v.url);
 						return (
-							<label key={k} className="flex h-8 cursor-pointer items-center gap-2.5 px-3 hover:bg-foreground/5">
+							<label key={k} className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 hover:bg-foreground/5">
 								<Checkbox checked={selected.has(k)} onCheckedChange={(on) => onToggle(k, on === true)} aria-label={v.title} />
-								{source.kind !== "video" && <span className="w-7 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{v.index}</span>}
-								<span className={cn("min-w-0 flex-1 truncate text-xs", v.untitled && "text-muted-foreground")} title={v.title}>
-									{v.title}
+								{source.kind !== "video" && <span className="w-6 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{v.index}</span>}
+								<Thumb url={v.thumbnail} className="aspect-video w-16" />
+								<span className="min-w-0 flex-1">
+									<span className={cn("line-clamp-2 text-xs leading-snug", v.untitled && "text-muted-foreground")} title={v.title}>
+										{v.title}
+									</span>
+									<span className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground tabular-nums">
+										{v.duration !== undefined && <span>{formatTime(v.duration)}</span>}
+										{inQueue && <span>{t("In queue")}</span>}
+									</span>
 								</span>
-								{inQueue && <span className="shrink-0 text-[10px] text-muted-foreground">{t("In queue")}</span>}
-								{v.duration !== undefined && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatTime(v.duration)}</span>}
 							</label>
 						);
 					})}
@@ -583,20 +594,16 @@ function ThenBatch({ on, disabled, onChange }: { on: boolean; disabled: boolean;
 /** A finished download whose project can be processed in Batch. */
 const processable = (item: DownloadItem) => (item.status === "done" || item.status === "skipped") && Boolean(item.projectPath);
 
-function QueueActions({ center, picked, onSent }: { center: DownloadCenterState; picked: Set<string>; onSent: () => void }) {
-	const toBatch = center.items.filter((i) => picked.has(i.id) && processable(i));
-	const process = () => {
-		const added = addToBatch(toBatch.map((i) => i.projectPath!));
-		onSent();
-		useEditor.getState().openBatch("process");
-		useEditor.getState().showToast(added ? (added === 1 ? t("{n} video ready to process", { n: added }) : t("{n} videos ready to process", { n: added })) : t("Those are already in Batch"), "info", added ? t("Choose the steps, then press Process.") : undefined);
-	};
-	const failed = center.items.some((i) => i.status === "failed" || i.status === "cancelled");
-	const finished = center.items.some((i) => i.status === "done" || i.status === "skipped");
-	const active = center.items.some((i) => i.status === "waiting" || i.status === "downloading");
+/** Done, or downloaded before: it's in Downloaded, not the queue. */
+const isFinished = (i: DownloadItem) => i.status === "done" || i.status === "skipped";
+
+function QueueActions({ center }: { center: DownloadCenterState }) {
+	const items = center.items.filter((i) => !isFinished(i));
+	const failed = items.some((i) => i.status === "failed" || i.status === "cancelled");
+	const active = items.some((i) => i.status === "waiting" || i.status === "downloading");
 	return (
 		<>
-			<span className="hidden truncate text-xs text-muted-foreground tabular-nums xl:block">{queueSummary(center.items)}</span>
+			{items.length > 0 && <span className="hidden truncate text-xs text-muted-foreground tabular-nums xl:block">{queueSummary(items)}</span>}
 			{(active || center.paused) && (
 				<Button variant="outline" size="sm" onClick={() => void window.kroma.pauseDownloads(!center.paused)}>
 					{center.paused ? <Play /> : <Pause />} {center.paused ? t("Resume") : t("Pause")}
@@ -605,16 +612,6 @@ function QueueActions({ center, picked, onSent }: { center: DownloadCenterState;
 			{failed && (
 				<Button variant="outline" size="sm" onClick={() => void window.kroma.retryFailedDownloads()}>
 					<RotateCcw /> {t("Retry failed")}
-				</Button>
-			)}
-			{finished && (
-				<Button variant="outline" size="sm" onClick={() => void window.kroma.clearFinishedDownloads()}>
-					{t("Clear finished")}
-				</Button>
-			)}
-			{toBatch.length > 0 && (
-				<Button size="sm" onClick={process} title={t("Run every step on them in Batch (subtitles, translation, voice-over, export…)")}>
-					{t("Process {n} selected", { n: toBatch.length })} <ArrowRight />
 				</Button>
 			)}
 			<AppSelect
@@ -632,29 +629,56 @@ function QueueActions({ center, picked, onSent }: { center: DownloadCenterState;
 	);
 }
 
-function Queue({ center, picked, onPick, onShowSites }: { center: DownloadCenterState; picked: Set<string>; onPick: (s: Set<string>) => void; onShowSites: () => void }) {
-	const pick = (id: string, on: boolean) => {
-		const next = new Set(picked);
-		if (on) next.add(id);
-		else next.delete(id);
-		onPick(next);
+function DownloadedActions({ center, picked, onSent }: { center: DownloadCenterState; picked: Set<string>; onSent: () => void }) {
+	const toBatch = center.items.filter((i) => picked.has(i.id) && processable(i));
+	const process = () => {
+		const added = addToBatch(toBatch.map((i) => i.projectPath!));
+		onSent();
+		useEditor.getState().openBatch("process");
+		useEditor.getState().showToast(added ? (added === 1 ? t("{n} video ready to process", { n: added }) : t("{n} videos ready to process", { n: added })) : t("Those are already in Batch"), "info", added ? t("Choose the steps, then press Process.") : undefined);
 	};
+	const finished = center.items.some(isFinished);
+	return (
+		<>
+			{finished && (
+				<Button variant="outline" size="sm" onClick={() => void window.kroma.clearFinishedDownloads()} title={t("Takes them off this list. The videos and projects stay where they are.")}>
+					{t("Clear the list")}
+				</Button>
+			)}
+			{toBatch.length > 0 && (
+				<Button size="sm" onClick={process} title={t("Run every step on them in Batch (subtitles, translation, voice-over, export…)")}>
+					{t("Process {n} selected", { n: toBatch.length })} <ArrowRight />
+				</Button>
+			)}
+		</>
+	);
+}
+
+function Queue({ center, onShowSites, onShowDownloaded }: { center: DownloadCenterState; onShowSites: () => void; onShowDownloaded: () => void }) {
+	const items = center.items.filter((i) => !isFinished(i));
+	const finished = center.items.length - items.length;
 	const groups = useMemo(() => {
 		const map = new Map<string, DownloadItem[]>();
-		for (const item of center.items) map.set(item.group, [...(map.get(item.group) ?? []), item]);
+		for (const item of items) map.set(item.group, [...(map.get(item.group) ?? []), item]);
 		return [...map.entries()];
-	}, [center.items]);
+	}, [items]);
 
-	if (!center.items.length) {
+	if (!items.length) {
 		return (
 			<EmptyState
 				scene="download"
-				title={t("Nothing downloading yet")}
-				description={t("Paste links on the left and press Find videos. Videos download here one after another, and keep going while you work on other pages.")}
+				title={finished ? t("Nothing downloading now") : t("Nothing downloading yet")}
+				description={finished ? t("Every video in the list has finished. They're in Downloaded.") : t("Paste links on the left and press Find videos. Videos download here one after another, and keep going while you work on other pages.")}
 				action={
-					<Button variant="outline" size="sm" onClick={onShowSites}>
-						{t("Which sites work?")}
-					</Button>
+					finished ? (
+						<Button variant="outline" size="sm" onClick={onShowDownloaded}>
+							{t("See downloaded videos ({n})", { n: finished })}
+						</Button>
+					) : (
+						<Button variant="outline" size="sm" onClick={onShowSites}>
+							{t("Which sites work?")}
+						</Button>
+					)
 				}
 			/>
 		);
@@ -667,30 +691,128 @@ function Queue({ center, picked, onPick, onShowSites }: { center: DownloadCenter
 					<span className="min-w-0 flex-1">{center.pauseReason ?? t("Paused. Downloads that were running finish; press Resume to start the rest.")}</span>
 				</div>
 			)}
+			{groups.map(([group, groupItems]) => (
+				<PageSection key={group} title={<span className="min-w-0 truncate" title={t(group)}>{t(group)}</span>} description={queueSummary(groupItems)}>
+					<Card className="px-0">
+						{groupItems.map((item) => (
+							<QueueRow key={item.id} item={item} />
+						))}
+					</Card>
+				</PageSection>
+			))}
+		</div>
+	);
+}
+
+/** Finished videos as pictures, by series (the newest first), each ready to open or to send to Batch. */
+function Downloaded({ center, picked, onPick, onShowQueue }: { center: DownloadCenterState; picked: Set<string>; onPick: (s: Set<string>) => void; onShowQueue: () => void }) {
+	const [query, setQuery] = useState("");
+	const pick = (id: string, on: boolean) => {
+		const next = new Set(picked);
+		if (on) next.add(id);
+		else next.delete(id);
+		onPick(next);
+	};
+	const groups = useMemo(() => {
+		const q = query.trim().toLowerCase();
+		const map = new Map<string, DownloadItem[]>();
+		for (const item of center.items) {
+			if (!isFinished(item)) continue;
+			if (q && !`${item.title} ${item.titleTranslated ?? ""} ${item.group}`.toLowerCase().includes(q)) continue;
+			map.set(item.group, [...(map.get(item.group) ?? []), item]);
+		}
+		const newest = (list: DownloadItem[]) => Math.max(...list.map((i) => i.added));
+		return [...map.entries()].map(([g, list]) => [g, [...list].sort((a, b) => a.index - b.index || b.added - a.added)] as const).sort((a, b) => newest(b[1]) - newest(a[1]));
+	}, [center.items, query]);
+	const any = center.items.some(isFinished);
+
+	if (!any) {
+		return (
+			<EmptyState
+				scene="download"
+				title={t("No downloaded videos yet")}
+				description={t("Videos you download show up here when they finish, each with its project, ready to translate and voice.")}
+				action={
+					center.items.length ? (
+						<Button variant="outline" size="sm" onClick={onShowQueue}>
+							{t("See the queue")}
+						</Button>
+					) : undefined
+				}
+			/>
+		);
+	}
+	return (
+		<div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+			<div className="relative max-w-sm">
+				<Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+				<Input aria-label={t("Search downloaded videos")} placeholder={t("Search downloaded videos")} className="pl-8 text-xs" value={query} onChange={(e) => setQuery(e.target.value)} />
+			</div>
+			{!groups.length && <p className="text-xs text-muted-foreground">{t("No downloaded video matches \"{query}\".", { query })}</p>}
 			{groups.map(([group, items]) => {
 				const ready = items.filter(processable);
 				const all = ready.length > 0 && ready.every((i) => picked.has(i.id));
 				return (
-				<PageSection
-					key={group}
-					title={<span className="min-w-0 truncate" title={t(group)}>{t(group)}</span>}
-					description={queueSummary(items)}
-					action={
-						ready.length > 1 && (
-							<Button variant="ghost" size="xs" onClick={() => onPick(new Set([...[...picked].filter((id) => !ready.some((i) => i.id === id)), ...(all ? [] : ready.map((i) => i.id))]))}>
-								{all ? t("Select none") : t("Select finished")}
-							</Button>
-						)
-					}
-				>
-					<Card className="px-0">
-						{items.map((item) => (
-							<QueueRow key={item.id} item={item} picked={picked.has(item.id)} onPick={processable(item) ? (on) => pick(item.id, on) : undefined} />
-						))}
-					</Card>
-				</PageSection>
+					<PageSection
+						key={group}
+						title={<span className="min-w-0 truncate" title={t(group)}>{t(group)}</span>}
+						description={items.length === 1 ? t("{n} video", { n: 1 }) : t("{n} videos", { n: items.length })}
+						action={
+							ready.length > 1 && (
+								<Button variant="ghost" size="xs" onClick={() => onPick(new Set([...[...picked].filter((id) => !ready.some((i) => i.id === id)), ...(all ? [] : ready.map((i) => i.id))]))}>
+									{all ? t("Select none") : t("Select all")}
+								</Button>
+							)
+						}
+					>
+						<div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
+							{items.map((item) => (
+								<DownloadedCard key={item.id} item={item} picked={picked.has(item.id)} onPick={processable(item) ? (on) => pick(item.id, on) : undefined} />
+							))}
+						</div>
+					</PageSection>
 				);
 			})}
+		</div>
+	);
+}
+
+function DownloadedCard({ item, picked, onPick }: { item: DownloadItem; picked: boolean; onPick?: (on: boolean) => void }) {
+	const open = () => item.projectPath && void openProjectAt(item.projectPath);
+	const title = item.titleTranslated || item.title;
+	return (
+		<div className={cn("group flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors", picked && "border-primary ring-1 ring-primary")}>
+			<Thumb file={item.mediaPath} url={item.thumbnail} className="aspect-video w-full rounded-none">
+				{item.projectPath && <button type="button" className="absolute inset-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset" onClick={open} aria-label={t("Open project")} title={t("Open project")} />}
+				{onPick && (
+					<span className="absolute top-1.5 left-1.5 flex rounded bg-background/90 p-1 shadow-sm">
+						<Checkbox checked={picked} onCheckedChange={(on) => onPick(on === true)} aria-label={t("Select {name} to process", { name: item.title })} />
+					</span>
+				)}
+				{item.index > 0 && item.groupSize !== undefined && <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1 py-px text-[10px] text-white tabular-nums">#{item.index}</span>}
+				{item.duration !== undefined && <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-black/70 px-1 py-px text-[10px] text-white tabular-nums">{formatTime(item.duration)}</span>}
+			</Thumb>
+			<div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
+				<p lang={item.titleTranslated ? "km" : undefined} className="line-clamp-2 text-xs leading-snug" title={item.titleTranslated ? `${item.titleTranslated}\n${item.title}` : item.title}>
+					{title}
+				</p>
+				<p className="truncate text-[11px] text-muted-foreground">{item.imported ? t("Your file") : item.status === "skipped" ? t("Already downloaded") : t("Downloaded")}{item.projectPath ? ` · ${t("project ready")}` : ""}</p>
+				<div className="mt-auto flex items-center gap-0.5 pt-1">
+					{item.projectPath && (
+						<Button variant="outline" size="xs" className="flex-1" onClick={open}>
+							<FileVideo /> {t("Open project")}
+						</Button>
+					)}
+					{(item.mediaPath || item.projectPath) && (
+						<IconButton label={t("Show in folder")} size="icon-xs" onClick={() => void window.kroma.showDownload(item.id)}>
+							<FolderOpen />
+						</IconButton>
+					)}
+					<IconButton label={t("Remove from the list (the files stay)")} size="icon-xs" onClick={() => void window.kroma.removeDownload(item.id)}>
+						<Trash2 />
+					</IconButton>
+				</div>
+			</div>
 		</div>
 	);
 }
@@ -711,7 +833,7 @@ function StatusIcon({ status }: { status: DownloadItem["status"] }) {
 	);
 }
 
-function QueueRow({ item, picked, onPick }: { item: DownloadItem; picked: boolean; onPick?: (on: boolean) => void }) {
+function QueueRow({ item }: { item: DownloadItem }) {
 	const detail = (() => {
 		switch (item.status) {
 			case "waiting":
@@ -735,9 +857,9 @@ function QueueRow({ item, picked, onPick }: { item: DownloadItem; picked: boolea
 	const open = () => item.projectPath && void openProjectAt(item.projectPath);
 	return (
 		<div className="flex items-center gap-3 px-3.5 py-2">
-			{onPick ? <Checkbox checked={picked} onCheckedChange={(on) => onPick(on === true)} aria-label={t("Select {name} to process", { name: item.title })} /> : <span className="size-4 shrink-0" />}
 			<StatusIcon status={item.status} />
-			{item.index > 0 && <span className="w-7 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{item.index}</span>}
+			{item.index > 0 && item.groupSize !== undefined && <span className="w-6 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{item.index}</span>}
+			<Thumb url={item.thumbnail} className="aspect-video w-20" />
 			<div className="min-w-0 flex-1 space-y-1">
 				{/* The translated title first (with the original under it), once it's in. */}
 				<p lang={item.titleTranslated ? "km" : undefined} className={cn("truncate text-[13px]", item.untitled && "text-muted-foreground")} title={item.titleTranslated ? `${item.titleTranslated}\n${item.title}` : item.title}>

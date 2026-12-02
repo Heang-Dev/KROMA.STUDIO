@@ -40,6 +40,8 @@ export interface DouyinDetail {
 		duration?: number;
 		mix_info?: { mix_id?: string; mix_name?: string; statis?: { updated_to_episode?: number; current_episode?: number } } | null;
 		video?: {
+			cover?: Address;
+			origin_cover?: Address;
 			play_addr?: Address;
 			bit_rate?: { bit_rate?: number; is_h265?: number; format?: string; play_addr?: Address }[];
 		};
@@ -56,6 +58,8 @@ export interface DouyinFile {
 	height?: number;
 	/** The collection (合集) it's an episode of. */
 	collection?: { id: string; title: string; count: number };
+	/** Its cover picture (a web address). */
+	thumbnail?: string;
 }
 
 /**
@@ -77,7 +81,8 @@ export function bestDouyinFile(detail: DouyinDetail, maxHeight = 1080): DouyinFi
 	const title = (aweme.desc ?? "").replace(/\s+/g, " ").trim() || `Douyin ${aweme.aweme_id}`;
 	const mix = aweme.mix_info;
 	const collection = mix?.mix_id ? { id: mix.mix_id, title: mix.mix_name?.trim() || `Douyin ${mix.mix_id}`, count: mix.statis?.updated_to_episode ?? 0 } : undefined;
-	return { id: aweme.aweme_id, title, url, ...(aweme.duration ? { duration: aweme.duration / 1000 } : {}), ...(pick?.height ? { height: pick.height } : {}), ...(collection ? { collection } : {}) };
+	const thumbnail = aweme.video?.cover?.url_list?.[0] ?? aweme.video?.origin_cover?.url_list?.[0];
+	return { id: aweme.aweme_id, title, url, ...(thumbnail ? { thumbnail } : {}), ...(aweme.duration ? { duration: aweme.duration / 1000 } : {}), ...(pick?.height ? { height: pick.height } : {}), ...(collection ? { collection } : {}) };
 }
 
 /** One episode as the collection's list gives it (read in the page, see main/douyinPage). */
@@ -87,10 +92,11 @@ export interface RawEpisode {
 	/** Milliseconds. */
 	duration?: number;
 	episode?: number;
+	cover?: string;
 }
 
 /** A collection's episodes as videos to download, in episode order, each once. */
-export function collectionVideos(raw: RawEpisode[]): { url: string; videoId: string; title: string; duration?: number; index: number }[] {
+export function collectionVideos(raw: RawEpisode[]): { url: string; videoId: string; title: string; duration?: number; index: number; thumbnail?: string }[] {
 	const seen = new Set<string>();
 	return raw
 		.filter((e) => e.id && !seen.has(e.id) && seen.add(e.id))
@@ -102,5 +108,6 @@ export function collectionVideos(raw: RawEpisode[]): { url: string; videoId: str
 			title: (e.desc ?? "").replace(/\s+/g, " ").trim() || `Douyin ${e.id}`,
 			...(e.duration ? { duration: e.duration / 1000 } : {}),
 			index,
+			...(e.cover ? { thumbnail: e.cover } : {}),
 		}));
 }

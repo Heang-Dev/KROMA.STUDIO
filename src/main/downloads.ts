@@ -104,7 +104,7 @@ export async function listSource(url: string, start: number): Promise<ListedSour
 		try {
 			const video = await readDouyinVideo(url);
 			const collection = video.collection && video.collection.count > 1 ? { url: douyinCollectionUrl(video.collection.id), title: video.collection.title, count: video.collection.count } : undefined;
-			return { url, title: video.title, kind: "video", count: 1, items: [{ url, videoId: video.id, title: video.title, duration: video.duration, index: 1 }], hasMore: false, ...(collection ? { collection } : {}) };
+			return { url, title: video.title, kind: "video", count: 1, items: [{ url, videoId: video.id, title: video.title, duration: video.duration, index: 1, ...(video.thumbnail ? { thumbnail: video.thumbnail } : {}) }], hasMore: false, ...(collection ? { collection } : {}) };
 		} catch (err) {
 			return { url, title: url, kind: "video", items: [], hasMore: false, error: err instanceof Error ? err.message : String(err) };
 		}
@@ -203,6 +203,7 @@ export function addDownloads(videos: ListedVideo[], group: string, groupSize: nu
 			groupSize,
 			duration: v.duration,
 			...(v.untitled ? { untitled: true } : {}),
+			...(v.thumbnail ? { thumbnail: v.thumbnail } : {}),
 			status: "waiting",
 			progress: 0,
 			quality,

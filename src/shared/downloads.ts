@@ -35,6 +35,8 @@ export interface DownloadItem {
 	untitled?: boolean;
 	/** The playlist or channel it came from, or "Single videos". */
 	group: string;
+	/** The site's picture for it (a web address) from the listing; once downloaded, a frame of the file is shown. */
+	thumbnail?: string;
 	/** Position in its playlist (1, 2, …); 0 for single videos. */
 	index: number;
 	/** How many videos the group has, for numbering ("01", "001"). */
@@ -92,6 +94,8 @@ export interface ListedVideo {
 	index: number;
 	/** The listing had no title (Bilibili channel pages): `title` is the link until filled in (see titleFetch). */
 	untitled?: boolean;
+	/** The site's picture for it (a web address), when the listing gave one. */
+	thumbnail?: string;
 }
 
 export interface ListedSource {
@@ -167,6 +171,8 @@ interface FlatEntry {
 	webpage_url?: string;
 	duration?: number | null;
 	ie_key?: string;
+	thumbnail?: string;
+	thumbnails?: { url?: string; width?: number; height?: number }[];
 }
 
 interface FlatInfo extends FlatEntry {
@@ -176,6 +182,15 @@ interface FlatInfo extends FlatEntry {
 	uploader?: string;
 	extractor?: string;
 	webpage_url?: string;
+}
+
+/** A small picture for an entry: the smallest at least 320 wide (a list row needs no more), else the biggest. */
+export function thumbnailOf(entry: Pick<FlatEntry, "thumbnail" | "thumbnails">): string | undefined {
+	const all = (entry.thumbnails ?? []).filter((t): t is { url: string; width?: number } => Boolean(t.url && /^https?:\/\//.test(t.url)));
+	const sized = all.filter((t) => (t.width ?? 0) >= 320).sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
+	const url = sized[0]?.url ?? all.at(-1)?.url ?? entry.thumbnail;
+	// Bilibili lists its pictures as http://, which it also serves over https.
+	return url && /^https?:\/\//.test(url) ? url.replace(/^http:\/\//, "https://") : undefined;
 }
 
 /** A link for one entry of a flat listing (YouTube gives bare ids for some). */
@@ -194,7 +209,8 @@ export function parseListing(json: string, url: string, start = 1, pageSize = Nu
 	const info = JSON.parse(json) as FlatInfo;
 	if (info._type !== "playlist" || !Array.isArray(info.entries)) {
 		const link = info.webpage_url || url;
-		return { url, title: info.title || link, kind: "video", count: 1, items: [{ url: link, videoId: info.id, title: info.title || link, duration: num(info.duration), index: 1 }], hasMore: false };
+		const thumbnail = thumbnailOf(info);
+		return { url, title: info.title || link, kind: "video", count: 1, items: [{ url: link, videoId: info.id, title: info.title || link, duration: num(info.duration), index: 1, ...(thumbnail ? { thumbnail } : {}) }], hasMore: false };
 	}
 	const entries = info.entries.filter((e): e is FlatEntry => Boolean(e));
 	const items: ListedVideo[] = [];
@@ -202,7 +218,8 @@ export function parseListing(json: string, url: string, start = 1, pageSize = Nu
 		// Tabs and nested playlists (a channel home page) aren't videos.
 		if (e._type === "playlist" || /\/(playlist|videos|shorts|streams)(\?|$)/.test(e.url ?? "")) return;
 		const link = entryUrl(e);
-		if (link) items.push({ url: link, videoId: e.id || videoIdOf(link), title: e.title || videoIdOf(link) || link, duration: num(e.duration), index: start + i, ...(e.title ? {} : { untitled: true }) });
+		const thumbnail = thumbnailOf(e);
+		if (link) items.push({ url: link, videoId: e.id || videoIdOf(link), title: e.title || videoIdOf(link) || link, duration: num(e.duration), index: start + i, ...(e.title ? {} : { untitled: true }), ...(thumbnail ? { thumbnail } : {}) });
 	});
 	const channel = /space\.bilibili\.com\/\d+\/(video|upload)/.test(url) || /\/(@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)(\/(videos|shorts|streams))?\/?$/.test(new URL(url, "https://x").pathname) || (info.id?.startsWith("UC") && info.extractor === "youtube:tab");
 	const title = (info.title || info.channel || info.uploader || url).replace(/\s+-\s+(Videos|Shorts|Live)$/, "");

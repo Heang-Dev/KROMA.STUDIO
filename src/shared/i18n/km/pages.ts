@@ -497,6 +497,19 @@ const km: Record<string, string> = {
 	"Douyin didn't send the video's details in time. Check your connection and try again.": "Douyin មិនបានផ្ញើព័ត៌មានវីដេអូទាន់ពេលទេ។ សូមពិនិត្យការតភ្ជាប់ រួចសាកម្តងទៀត។",
 	"Douyin is checking for robots and holding videos back for now. Wait a few minutes, then try again.": "Douyin កំពុងត្រួតពិនិត្យរកកម្មវិធីស្វ័យប្រវត្តិ ហើយផ្អាកការផ្តល់វីដេអូមួយរយៈ។ សូមរង់ចាំពីរបីនាទី រួចសាកម្តងទៀត។",
 	"Couldn't reach Douyin. Check your connection and try again.": "មិនអាចភ្ជាប់ទៅ Douyin បានទេ។ សូមពិនិត្យការតភ្ជាប់ រួចសាកម្តងទៀត។",
+	"Queue, downloaded videos or supported sites": "ជួររង់ចាំ វីដេអូដែលបានទាញយក ឬគេហទំព័រដែលគាំទ្រ",
+	"Clear the list": "សម្អាតបញ្ជី",
+	"Takes them off this list. The videos and projects stay where they are.": "ដកវាចេញពីបញ្ជីនេះ។ វីដេអូ និងគម្រោងនៅដដែល។",
+	"Nothing downloading now": "គ្មានអ្វីកំពុងទាញយកទេ",
+	"Every video in the list has finished. They're in Downloaded.": "វីដេអូទាំងអស់ក្នុងបញ្ជីបានបញ្ចប់ហើយ។ វានៅក្នុង Downloaded។",
+	"See downloaded videos ({n})": "មើលវីដេអូដែលបានទាញយក ({n})",
+	"No downloaded videos yet": "មិនទាន់មានវីដេអូដែលបានទាញយកទេ",
+	"Videos you download show up here when they finish, each with its project, ready to translate and voice.": "វីដេអូដែលអ្នកទាញយកនឹងបង្ហាញនៅទីនេះពេលបញ្ចប់ នីមួយៗមានគម្រោងរបស់វា ត្រៀមបកប្រែ និងបញ្ចូលសំឡេង។",
+	"See the queue": "មើលជួររង់ចាំ",
+	"Search downloaded videos": "ស្វែងរកវីដេអូដែលបានទាញយក",
+	"No downloaded video matches \"{query}\".": "គ្មានវីដេអូដែលបានទាញយកត្រូវនឹង \"{query}\" ទេ។",
+	"Your file": "ឯកសាររបស់អ្នក",
+	"project ready": "គម្រោងរួចរាល់",
 };
 
 export default km;
