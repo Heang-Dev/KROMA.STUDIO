@@ -4,6 +4,14 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.13 — 2026-12-02
+
+One cover for a whole series, in Khmer, and no more bar jumping in while Kroma works.
+
+- **One cover for the whole series.** In the cover designer (**Post → Cover**, or **Cover** in **Ready to post**), **Use for the whole series** gives every episode in the series' folder the same picture and design, each with its own episode number (ភាគ ១, ភាគ ២…), and remakes their covers. Use this episode's frame or **Choose a picture…** of your own; **Stop using the series cover** goes back to each episode's own frame. While it's on, changes to the design apply to every episode, and **Save covers for every episode** remakes them all.
+- **Khmer titles on covers.** A series name in another language (the Chinese folder name) is translated once and used on the covers, also when **Batch** makes them. Loose videos ("Single videos") are named by their own title, not the folder's.
+- **No more bar pushing the page down.** Exporting again, designing a cover and posting no longer show a bar across the top: a short message says it started, and it's listed under the running work in the footer. **Post selected** only spins while it's really posting.
+
 ## 0.12.12 — 2026-12-02
 
 Kroma in Khmer, everywhere: titles, labels, voices and notifications. And covers designed right from **Ready to post**.

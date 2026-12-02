@@ -66,10 +66,20 @@ export function episodeLabel(n: number, label: CoverLabel, customWord = ""): str
 }
 
 /** The title a cover shows when none is typed: the series folder ("My Drama"), else the project's name without its number. */
+/** Folders that hold loose videos, not a series: their episodes don't share a cover or a series title. */
+const LOOSE = /^(projects|downloads|kroma studio|single videos)$/i;
+
+/** Whether a project is in a series' folder (not a folder of loose videos). */
+export function isSeriesFolder(projectPath: string | null | undefined): boolean {
+	const parts = projectPath?.split(/[\\/]/) ?? [];
+	const folder = parts.length > 1 ? parts[parts.length - 2] : "";
+	return Boolean(folder) && !LOOSE.test(folder);
+}
+
 export function defaultCoverTitle(projectPath: string | null, projectName: string): string {
 	const parts = projectPath?.split(/[\\/]/) ?? [];
 	const folder = parts.length > 1 ? parts[parts.length - 2] : "";
-	const generic = !folder || /^(projects|downloads|kroma studio)$/i.test(folder);
+	const generic = !isSeriesFolder(projectPath);
 	return (generic ? projectName.replace(/^\s*\d{1,4}\s*[-–.]\s*/, "") : folder).trim();
 }
 

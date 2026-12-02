@@ -104,6 +104,7 @@ function useDownloads(): DownloadCenterState | null {
 function useRows(): { running: Row[]; recent: Row[] } {
 	const tasks = useEditor((s) => s.tasks);
 	const batchBusy = useBatch((s) => s.busy);
+	const batchWorking = useBatch((s) => s.working);
 	const batchItems = useBatch((s) => s.state.items);
 	const runId = useBatch((s) => s.runId);
 	const downloads = useDownloads();
@@ -122,7 +123,7 @@ function useRows(): { running: Row[]; recent: Row[] } {
 		const done = inRun.filter((i) => i.status !== "waiting" && i.status !== "running").length;
 		running.push({
 			key: "batch",
-			label: batchBusy === "post" ? t("Posting") : t("Batch · {done}/{total}", { done: Math.min(done + 1, Math.max(inRun.length, 1)), total: Math.max(inRun.length, 1) }),
+			label: batchBusy === "post" ? t("Posting") : batchBusy === "work" ? (batchWorking ?? t("Working")) : t("Batch · {done}/{total}", { done: Math.min(done + 1, Math.max(inRun.length, 1)), total: Math.max(inRun.length, 1) }),
 			message: current ? `${itemName(current)}${current.current ? ` · ${t(STEP_LABEL[current.current])}` : ""}` : "",
 			progress: inRun.length ? done / inRun.length : -1,
 			status: "running",

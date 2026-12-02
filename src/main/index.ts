@@ -15,6 +15,8 @@ import { loadGlossary, loadSeriesCast, saveGlossary, saveSeriesCast } from "./gl
 import type { CastEntry } from "@shared/castVoices";
 import { detectBurnedSubtitles } from "./hardsubs";
 import { coverFrame, pickCoverTime, saveCover } from "./cover";
+import { clearSeriesCover, loadSeriesCover, saveSeriesCover, seriesProjects } from "./seriesCover";
+import type { CoverSettings } from "@shared/cover";
 import type { GlossaryTerm } from "@shared/glossary";
 import { defaultDownloadDir, downloadLink, LIBRARY_DIR } from "./download";
 
@@ -417,6 +419,10 @@ function registerIpc(): void {
 	// Episode covers: a frame, a good moment, and saving next to the exports.
 	ipcMain.handle("cover:frame", (_e, path: string, seconds: number) => coverFrame(path, seconds));
 	ipcMain.handle("cover:pickTime", (_e, path: string, duration: number) => pickCoverTime(path, duration));
+	ipcMain.handle("seriesCover:get", (_e, projectPath: string | null) => loadSeriesCover(projectPath));
+	ipcMain.handle("seriesCover:set", (_e, projectPath: string, design: Partial<CoverSettings>, jpg?: Uint8Array) => saveSeriesCover(projectPath, design, jpg));
+	ipcMain.handle("seriesCover:clear", (_e, projectPath: string) => clearSeriesCover(projectPath));
+	ipcMain.handle("seriesCover:projects", (_e, projectPath: string) => seriesProjects(projectPath));
 	ipcMain.handle("cover:save", (_e, projectPath: string | null, name: string, format: PostFormat, jpg: Uint8Array) => saveCover(projectPath, name, format, jpg));
 	// Burned-in subtitles: where they are in a video, to cover them.
 	ipcMain.handle("task:findHardsubs", (_e, taskId: string, path: string, duration: number) => task(taskId, (p, s) => detectBurnedSubtitles(path, duration, (f) => p(f, "Looking for burned-in subtitles"), s)));

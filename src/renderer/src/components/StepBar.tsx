@@ -180,6 +180,7 @@ export function ExportMenu({ children }: { children: ReactNode }) {
 /** While a batch runs: "Batch · 3/5 · EP4 · Translating"; opens the Batch page. */
 function BatchStatusItem() {
 	const busy = useBatch((s) => s.busy);
+	const working = useBatch((s) => s.working);
 	const runId = useBatch((s) => s.runId);
 	const items = useBatch((s) => s.state.items);
 	if (!busy) return null;
@@ -189,10 +190,10 @@ function BatchStatusItem() {
 	const position = inRun.filter((i) => i.status !== "waiting").length;
 	return (
 		<>
-			<button type="button" className="flex h-5 max-w-96 items-center gap-1.5 rounded-sm px-1.5 hover:bg-accent" onClick={() => useEditor.getState().openBatch(busy === "post" ? "ready" : "process")} title={t("Open Batch")}>
+			<button type="button" className="flex h-5 max-w-96 items-center gap-1.5 rounded-sm px-1.5 hover:bg-accent" onClick={() => useEditor.getState().openBatch(busy === "process" ? "process" : "ready")} title={t("Open Batch")}>
 				{running ? <Loader2 className="size-3 animate-spin text-primary" /> : <ListChecks className="size-3" />}
 				<span className="truncate">
-					{busy === "post" ? t("Posting") : `${t("Batch")} · ${Math.max(1, position)}/${Math.max(total, 1)}`}
+					{busy === "post" ? t("Posting") : busy === "work" ? (working ?? t("Working")) : `${t("Batch")} · ${Math.max(1, position)}/${Math.max(total, 1)}`}
 					{running ? ` · ${running.title} · ${running.current ? t(STEP_LABEL[running.current]) : ""}` : ""}
 				</span>
 			</button>
