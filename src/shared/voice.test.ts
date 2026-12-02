@@ -45,3 +45,16 @@ describe("planVoice", () => {
 		expect(plan[1].tempo).toBe(1);
 	});
 });
+
+describe("lines with something to say", async () => {
+	const { speakable } = await import("./voice");
+	it("speaks words in any script and numbers, not marks alone", () => {
+		expect(speakable("ជូនគាត់!")).toBe(true);
+		expect(speakable("你好")).toBe(true);
+		expect(speakable("100")).toBe(true);
+		expect(speakable("ា!")).toBe(false);
+		expect(speakable("...")).toBe(false);
+		expect(speakable("♪ 🎵")).toBe(false);
+		expect(speakable("  ")).toBe(false);
+	});
+});

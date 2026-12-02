@@ -8,6 +8,8 @@ export const batchMode = {
 	lastError: null as string | null,
 	/** What the last step said when it worked ("Translated 12 lines"), for the step's log. */
 	lastNote: null as string | null,
+	/** The last subtitles step found no speech at all (music only): the video goes on without a voice-over. */
+	noSpeech: false,
 };
 
 /** Notes what a step said (its notice or toast, kept quiet while a batch runs). */

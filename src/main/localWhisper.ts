@@ -79,10 +79,22 @@ interface RawSegment {
 	avg_logprob?: number;
 }
 
-/** Lines with text, leaving out what Whisper made up over music or silence (it says it's unsure there). */
+/**
+ * What Whisper makes up over music: the endings of the videos it learned from ("subscribe, like, share", "thanks for
+ * watching", subtitle credits), or a word said over and over.
+ */
+const FILLER = /订阅|訂閱|点赞|點讚|按讚|转发|轉發|打赏|打賞|字幕由|字幕提供|谢谢观看|謝謝觀看|感谢观看|感謝觀看|明镜|明鏡|amara\.org|thanks for watching|subscribe/i;
+const repeated = (text: string) => /(\S{1,6}?)(?:[\s,，、。!！]*\1){3,}/u.test(text);
+
+/**
+ * Lines with text, leaving out what Whisper made up over music or silence: where it says it's unsure of the words, or
+ * where it heard no speech and wrote its usual filler. (A real line can also score high on "no speech", so that alone
+ * isn't enough.)
+ */
 export function segmentsFrom(raw: RawSegment[]): LocalSegment[] {
 	return raw
 		.filter((s) => !((s.no_speech_prob ?? 0) > 0.6 && (s.avg_logprob ?? 0) < -1))
+		.filter((s) => !((s.no_speech_prob ?? 0) > 0.5 && (FILLER.test(s.text) || repeated(s.text))))
 		.map((s) => ({ start: s.start, end: s.end, text: s.text.trim() }))
 		.filter((s) => s.text);
 }

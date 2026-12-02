@@ -23,7 +23,7 @@ import {
 import { t } from "@shared/i18n";
 import { cancelTask, useEditor } from "@/state/store";
 import { batchMode } from "./batchMode";
-import { exportFormat, findCharacters, getSubtitles, mainMedia, makeVoiceOver, preferredSiteSubtitle, publishVideo, removeOriginalVoices, setLanguage, setVoice, short, translateCues, voiceSettings, writePosts, PLATFORM_NAMES } from "./actions";
+import { exportFormat, findCharacters, getSubtitles, linesNeedingVoice, mainMedia, makeVoiceOver, preferredSiteSubtitle, publishVideo, removeOriginalVoices, setLanguage, setVoice, short, translateCues, voiceSettings, writePosts, PLATFORM_NAMES } from "./actions";
 import { notify } from "./notify";
 import { lookOf } from "./stylePresets";
 import { coverOriginalSubtitles, HIDE_SUBTITLES_NAME } from "./objects";
@@ -274,6 +274,10 @@ async function processItem(id: string): Promise<"ready" | "failed" | "stopped"> 
 	return "ready";
 }
 
+const NO_SPEECH = "No speech in this video (music only): kept as it is";
+/** Steps about what's said: nothing to do in a video where no one speaks. */
+const SPEECH_STEPS: BatchStep[] = ["translate", "characters", "removeVoices", "voice"];
+
 /** One step on the open project. True when it worked. */
 async function runStep(step: BatchStep, item: BatchItem): Promise<boolean> {
 	const o = get().options;
@@ -320,8 +324,23 @@ async function runStep(step: BatchStep, item: BatchItem): Promise<boolean> {
 				return false;
 			}
 			const site = preferredSiteSubtitle(media);
-			return getSubtitles(media, site ? { kind: "site", path: site } : { kind: "cloud", language: o.spokenLanguage });
+			batchMode.noSpeech = false;
+			const ok = await getSubtitles(media, site ? { kind: "site", path: site } : { kind: "cloud", language: o.spokenLanguage });
+			// Only music (no one speaks): not a failure. The video goes on as it is, without the speech steps.
+			if (!ok && batchMode.noSpeech) {
+				batchMode.lastError = null;
+				batchMode.lastNote = t(NO_SPEECH);
+				return true;
+			}
+			return ok;
 		}
+	}
+	// After "no speech", the steps about speech have nothing to do.
+	if (SPEECH_STEPS.includes(step) && item.log?.subtitles?.message === t(NO_SPEECH) && !editor.project.cues.some((c) => (c.source || c.text).trim())) {
+		batchMode.lastNote = t("Skipped: no speech in this video");
+		return true;
+	}
+	switch (step) {
 		case "translate":
 			if (editor.project.language !== o.language) setLanguage(o.language);
 			return translateCues(false);
@@ -338,6 +357,11 @@ async function runStep(step: BatchStep, item: BatchItem): Promise<boolean> {
 				// Off: the voice-over plays over the original sound (quietly), instead of removing the voices on its own.
 				...(!o.removeVoices && v.removeVoices === undefined ? { removeVoices: false } : {}),
 			});
+			if (await makeVoiceOver()) return true;
+			// The free voice service drops some lines at random: the ones left get one more go, a moment later.
+			if (useBatch.getState().stopping || !linesNeedingVoice(useEditor.getState().project).length) return !linesNeedingVoice(useEditor.getState().project).length;
+			await new Promise((r) => setTimeout(r, 3000));
+			batchMode.lastError = null;
 			return makeVoiceOver();
 		}
 		case "hideSubtitles": {

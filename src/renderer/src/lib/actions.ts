@@ -16,7 +16,7 @@ import { mediaTimeAt, placeClips, placeSourceCues, timelineTimeAt, totalDuration
 import { useGlossary } from "@/state/glossary";
 import { t } from "@shared/i18n";
 import { emotionStyle } from "@shared/voicefit";
-import { planVoice } from "@shared/voice";
+import { planVoice, speakable } from "@shared/voice";
 import { hasWrongScript } from "@shared/languages";
 import { MIN_GAP, type Span, findGaps, guessSpokenLanguage } from "@shared/gaps";
 import { fittedEnd, isTooLong } from "@shared/timing";
@@ -203,6 +203,7 @@ export async function getSubtitles(media: MediaItem, source: { kind: "site"; pat
 	}
 	if (!cues) return false;
 	if (!cues.length) {
+		batchMode.noSpeech = true;
 		if (source.kind === "cloud") notify({ kind: "subtitles", tone: "error", title: t("No speech was found"), detail: short(media.name) });
 		else state().showToast(t("No speech was found."), "error");
 		return false;
@@ -471,6 +472,8 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 	}
 	// A voice-over made before voices were removed automatically: remove them now, so no original speech is heard.
 	if (voiceCues(state().project).length) await removeVoicesUnlessOff();
+	// A voice-free background that's gone (made on another computer, or lost by a cloud folder): made again first.
+	if (!(await restoreMissingBackgrounds())) return null;
 	const project = aspect && aspect !== state().project.aspect ? { ...state().project, aspect } : state().project;
 	const target = outPath ?? (await window.kroma.saveVideoDialog(`${project.name} (${project.aspect.replace(":", "x")})`));
 	if (!target) return null;
@@ -672,7 +675,8 @@ export const isCurrent = (project: Project, cue: Cue): boolean => {
 
 /** Lines whose Khmer text has no up-to-date voice recording. */
 export function linesNeedingVoice(project: Project): { id: string; text: string; style?: string }[] {
-	return project.cues.filter((c) => c.text.trim() && !isCurrent(project, c)).map((c) => ({ id: c.id, text: c.text.trim(), ...(emotionStyle(c.emotion) ? { style: emotionStyle(c.emotion) } : {}) }));
+	// A line with nothing to say aloud ("ា!", "...") stays silent: not "missing".
+	return project.cues.filter((c) => speakable(c.text) && !isCurrent(project, c)).map((c) => ({ id: c.id, text: c.text.trim(), ...(emotionStyle(c.emotion) ? { style: emotionStyle(c.emotion) } : {}) }));
 }
 
 /** The voice lines to play or export, each allowed to run until the next line starts. */
@@ -819,6 +823,21 @@ export async function makeVoiceOver(only?: string[]): Promise<boolean> {
 	await removeVoicesUnlessOff();
 	if (missed) noteBatchError(t("{missed} of {total} lines have no voice yet.", { missed, total: lines.length }));
 	return !missed;
+}
+
+/**
+ * Makes the voice-free backgrounds again when their files are gone, so an export doesn't fail on a missing file.
+ * False when they're needed but couldn't be made.
+ */
+async function restoreMissingBackgrounds(): Promise<boolean> {
+	const { project } = state();
+	const voice = voiceSettings(project);
+	if (voice.removeVoices === false || !voice.backgrounds) return true;
+	const used = new Set(project.clips.map((c) => c.mediaId));
+	const paths = Object.entries(voice.backgrounds).filter(([id]) => used.has(id));
+	const gone = (await Promise.all(paths.map(async ([, path]) => !(await window.kroma.fileExists(path).catch(() => false))))).some(Boolean);
+	if (!gone) return true;
+	return removeOriginalVoices(voice.separation ?? "fast");
 }
 
 /**

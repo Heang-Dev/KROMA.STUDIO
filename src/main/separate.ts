@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { app } from "electron";
 import { LIBRARY_DIR } from "./download";
 import { findTool, installHint, requireTool, run } from "./tools";
 import { t } from "@shared/i18n";
@@ -18,13 +20,17 @@ const MODELS: Record<SeparationQuality, string> = {
 	best: "model_bs_roformer_ep_317_sdr_12.ckpt",
 };
 
-const CACHE = join(LIBRARY_DIR, "cache", "separated");
+// Kept on this computer, not in the library: a cloud folder (Google Drive) can refuse to move a file it's still
+// uploading, and the result was lost with the work folder. These are large and can always be made again (a project
+// whose file is missing gets it remade when it's exported), so they don't use up the cloud's space either.
+const CACHE = () => join(app.getPath("userData"), "cache", "separated");
+const MODELS_DIR = () => join(app.getPath("userData"), "cache", "separator-models");
 const inFlight = new Map<string, Promise<string>>();
 
 export function removeVoices(mediaPath: string, duration: number, quality: SeparationQuality, onProgress: (p: number, m: string) => void, signal?: AbortSignal): Promise<string> {
 	const stat = statSync(mediaPath);
 	const key = createHash("sha1").update(`${mediaPath}|${stat.size}|${stat.mtimeMs}|${quality}`).digest("hex").slice(0, 16);
-	const out = join(CACHE, `${key}.wav`);
+	const out = join(CACHE(), `${key}.wav`);
 	if (existsSync(out)) return Promise.resolve(out);
 	const running = inFlight.get(key);
 	if (running) return running;
@@ -37,8 +43,8 @@ async function separate(mediaPath: string, duration: number, quality: Separation
 	const uvx = findTool("uvx");
 	if (!uvx) throw new Error(t("Removing voices needs uv. Install it with: {command}", { command: installHint("uvx") }));
 	const ffmpeg = requireTool("ffmpeg");
-	const work = join(CACHE, `work-${Date.now()}`);
-	mkdirSync(work, { recursive: true });
+	adoptOldModels();
+	const work = mkdtempSync(join(tmpdir(), "kroma-separate-"));
 	try {
 		onProgress(-1, t("Reading the sound"));
 		const input = join(work, "sound.wav");
@@ -69,7 +75,7 @@ async function separate(mediaPath: string, duration: number, quality: Separation
 				"--output_format",
 				"WAV",
 				"--model_file_dir",
-				join(LIBRARY_DIR, "cache", "separator-models"),
+				MODELS_DIR(),
 				"--output_dir",
 				work,
 			],
@@ -88,10 +94,31 @@ async function separate(mediaPath: string, duration: number, quality: Separation
 		);
 		const result = readdirSync(work).find((f) => f.includes("(Instrumental)"));
 		if (!result) throw new Error(t("Voice removal finished without a result."));
-		renameSync(join(work, result), out);
+		mkdirSync(CACHE(), { recursive: true });
+		// Written next to its final name, then renamed: a half-copied file never looks finished.
+		copyFileSync(join(work, result), `${out}.part`);
+		renameSync(`${out}.part`, out);
 		onProgress(1, t("Original voices removed ({n} min of sound)", { n: Math.round(duration / 60) }));
 		return out;
 	} finally {
 		rmSync(work, { recursive: true, force: true });
+	}
+}
+
+/** Models downloaded before they were kept on this computer (in the library's cache) are copied over, not downloaded again. */
+function adoptOldModels(): void {
+	const old = join(LIBRARY_DIR, "cache", "separator-models");
+	try {
+		if (!existsSync(old)) return;
+		mkdirSync(MODELS_DIR(), { recursive: true });
+		for (const name of readdirSync(old)) {
+			const to = join(MODELS_DIR(), name);
+			if (!existsSync(to) && statSync(join(old, name)).isFile()) {
+				copyFileSync(join(old, name), `${to}.part`);
+				renameSync(`${to}.part`, to);
+			}
+		}
+	} catch {
+		// Downloaded again instead.
 	}
 }
