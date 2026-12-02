@@ -623,6 +623,8 @@ export interface PublishRequest {
 	youtube?: { title: string; description: string; tags: string[]; privacy: "public" | "unlisted" | "private" };
 	facebook?: { title: string; description: string; tags: string[]; pageId?: string; mediaType: "REELS" | "VIDEO" };
 	tiktok?: { caption: string; tags: string[]; mode: "post" | "draft" };
+	/** The episode cover per platform (in that platform's format), sent as the video's thumbnail. */
+	covers?: Partial<Record<PublishPlatform, string>>;
 	/** The same key for a retry, so a post never goes out twice. */
 	idempotencyKey: string;
 }

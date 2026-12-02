@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleAlert, Ellipsis, Minus, CircleCheck, Clock, ExternalLink, FileVideo, FolderOpen, ListChecks, Loader2, Play, RotateCcw, Send, Settings, Square, Trash2, X } from "lucide-react";
+import { Ban, Check, ChevronDown, ImagePlus, ChevronRight, Circle, CircleAlert, Ellipsis, Minus, CircleCheck, Clock, ExternalLink, FileVideo, FolderOpen, ListChecks, Loader2, Play, RotateCcw, Send, Settings, Square, Trash2, X } from "lucide-react";
 import { type BatchFilter, type BatchItem, type BatchOptions, type BatchStep, DEFAULT_PLATFORM_FORMAT, POST_FORMATS, type PostChoice, type PostFormat, STEP_LABEL, STEP_SHORT, type StepStatus, filterCounts, filterItems, groupByRun, nextStep, planSteps, runText, stepStatus } from "@shared/batch";
 import type { DownloadCenterState } from "@shared/downloads";
 import { t } from "@shared/i18n";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { PLATFORM_NAMES, openProjectAt } from "@/lib/actions";
-import { addToBatch, clearFromBatch, loadBatch, postBatchItems, removeFromBatch, retryBatchFrom, retryBatchItem, setBatchOptions, showBatchItem, startBatch, stopBatch, useBatch } from "@/lib/batch";
+import { addToBatch, clearFromBatch, exportBatchItemAgain, loadBatch, makeBatchItemCovers, postBatchItems, readyState, removeFromBatch, retryBatchFrom, retryBatchItem, setBatchOptions, showBatchItem, startBatch, stopBatch, useBatch } from "@/lib/batch";
 import { PRESET_OPTIONS } from "@/lib/stylePresets";
 import { formatTime } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ import { SearchSelect } from "./SearchSelect";
 import { AppSelect, Card, Group, IconButton, Row, Section, Segmented } from "./common";
 import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ProjectThumb, Thumb } from "./Thumb";
+import { ProjectThumb, Thumb, useProjectVideo } from "./Thumb";
 import { VideoPreview } from "./VideoPreview";
 import { useMyStyles } from "@/state/myStyles";
 import { projectTitle } from "@shared/batch";
@@ -583,6 +583,7 @@ function timing(item: BatchItem): { took: number; at: number } | null {
 }
 
 function QueueRow({ item, selected, steps }: { item: BatchItem; selected: boolean; steps: BatchStep[] }) {
+	const video = useProjectVideo(item.projectPath);
 	const busy = useBatch((s) => s.busy);
 	const task = useEditor((s) => (item.status === "running" ? Object.values(s.tasks).filter((t) => t.status === "running").pop() : undefined));
 	const [, tick] = useState(0);
@@ -612,8 +613,8 @@ function QueueRow({ item, selected, steps }: { item: BatchItem; selected: boolea
 			<div className="flex min-w-0 items-start gap-2.5">
 				<ProjectThumb projectPath={item.projectPath} className="aspect-video w-16" />
 				<div className="min-w-0 flex-1">
-					<p className="line-clamp-2 text-[13px] leading-snug font-medium" title={item.title}>
-						{item.title}
+					<p lang={video.titleTranslated ? "km" : undefined} className="line-clamp-2 text-[13px] leading-snug font-medium" title={video.titleTranslated ? `${video.titleTranslated}\n${item.title}` : item.title}>
+						{video.titleTranslated || item.title}
 					</p>
 					<p className="truncate text-[11px] text-muted-foreground" title={item.projectPath}>
 						{item.group}
@@ -941,6 +942,23 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 	const exported = POST_FORMATS.filter((f) => item.exports?.[f]);
 	const missing = POST_FORMATS.filter((f) => choice.platforms.some((p) => choice.formats[p] === f) && !item.exports?.[f]);
 	const post = () => void postBatchItems([{ id: item.id, choice: { ...choice, youtubePrivacy: ready.privacy, tiktokMode: ready.tiktokMode } }]);
+	// Whether the project changed after its export, and its covers: read from the project, again when the window comes
+	// back (it may have been edited) and after anything this card did.
+	const [state, setState] = useState<{ stale: PostFormat[]; covers: Partial<Record<PostFormat, string>>; titleTranslated?: string } | null>(null);
+	const [version, setVersion] = useState(0);
+	useEffect(() => {
+		let live = true;
+		const load = () => void readyState(item).then((s) => live && setState(s));
+		load();
+		window.addEventListener("focus", load);
+		return () => {
+			live = false;
+			window.removeEventListener("focus", load);
+		};
+	}, [item, version]);
+	const stale = state?.stale ?? [];
+	const cover = state?.covers["16:9"] ?? state?.covers["9:16"];
+	const coverFormats = POST_FORMATS.filter((f) => state?.covers[f]);
 
 	return (
 		<div className="overflow-hidden rounded-lg border bg-card/50">
@@ -953,7 +971,9 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 					title={exported.length ? t("Watch it before posting") : t("Not exported yet")}
 					className="group relative shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
 				>
-					<Thumb file={exported.length ? item.exports![exported[0]] : undefined} at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-32 border">
+					{/* The cover when there is one (it's what people see on the platform), else a frame of the video. */}
+					<Thumb file={cover ?? (exported.length ? item.exports![exported[0]] : undefined)} at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-32 border">
+						{cover && <span className="absolute top-1 left-1 rounded bg-black/70 px-1 py-px text-[9px] font-medium text-white">{t("Cover")}</span>}
 						{exported.length > 0 && (
 							<span className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-90 transition-opacity group-hover:bg-black/40">
 								<span className="flex size-8 items-center justify-center rounded-full bg-black/60 text-white [&_svg]:size-4">
@@ -965,9 +985,11 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 					</Thumb>
 				</button>
 				<div className="min-w-0 flex-1">
-					<p className="truncate text-[13px] font-medium" title={item.projectPath}>
-						{item.title}
+					{/* The translated title first, with the original under it. */}
+					<p lang={state?.titleTranslated ? "km" : undefined} className="truncate text-[13px] font-medium" title={state?.titleTranslated ? `${state.titleTranslated}\n${item.title}` : item.title}>
+						{state?.titleTranslated || item.title}
 					</p>
+					{state?.titleTranslated && <p className="truncate text-[11px] text-muted-foreground">{item.title}</p>}
 					<p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground tabular-nums">
 						{exported.map((f) => (
 							<button key={f} type="button" className="rounded-sm border px-1 text-[10px] hover:bg-foreground/5" title={t("Show the {format} export", { format: f })} onClick={() => void window.kroma.showInFolder(item.exports![f]!)}>
@@ -975,6 +997,15 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 							</button>
 						))}
 						{!exported.length && t("Not exported yet")}
+						{state && (cover ? (
+							<button type="button" className="rounded-sm border px-1 text-[10px] hover:bg-foreground/5" title={t("The cover ({formats}): posted as the video's thumbnail. Click to show it.", { formats: coverFormats.join(", ") })} onClick={() => void window.kroma.showInFolder(cover)}>
+								{t("Cover")}
+							</button>
+						) : (
+							<button type="button" disabled={busy !== null} className="flex items-center gap-0.5 rounded-sm border border-dashed px-1 text-[10px] hover:bg-foreground/5 hover:text-foreground disabled:opacity-50" title={t("Make the episode's cover (Post → Cover's design, with its number). It's posted as the video's thumbnail.")} onClick={() => void makeBatchItemCovers(item.id).then(() => setVersion((v) => v + 1))}>
+								<ImagePlus className="size-3" /> {t("Make cover")}
+							</button>
+						))}
 						{item.posted && <span className="text-success">· {t("Posted {date}", { date: new Date(item.posted.at).toLocaleDateString() })}</span>}
 					</p>
 				</div>
@@ -1015,6 +1046,14 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 					);
 				})}
 			</div>
+			{stale.length > 0 && (
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t bg-warning/10 px-3.5 py-1.5 text-[11px]">
+					<span className="min-w-0 flex-1 text-warning">{t("Edited since it was exported ({formats}): the preview is the old version. Posting exports it again first.", { formats: stale.join(", ") })}</span>
+					<Button variant="outline" size="xs" disabled={busy !== null} onClick={() => void exportBatchItemAgain(item.id).then(() => setVersion((v) => v + 1))}>
+						<RotateCcw /> {t("Export again")}
+					</Button>
+				</div>
+			)}
 			{missing.length > 0 && choice.platforms.length > 0 && <p className="border-t px-3.5 py-1.5 text-[11px] text-muted-foreground">{t("{formats} isn't exported yet: it's exported when you post.", { formats: missing.join(t(" and ")) })}</p>}
 			{item.posted && <PostedLine results={item.posted.results} />}
 			<button type="button" className="flex w-full items-center gap-1.5 border-t px-3.5 py-2 text-left text-xs text-muted-foreground hover:bg-foreground/5" onClick={() => setOpen((o) => !o)} aria-expanded={open}>

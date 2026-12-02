@@ -248,3 +248,15 @@ describe("filters and history", () => {
 		expect(capped.items[0].id).toBe("10");
 	});
 });
+
+describe("the episode cover with a post", async () => {
+	const { publishRequest } = await import("./batch");
+	it("sends each platform the cover in its own format, and none when there's none", () => {
+		const base = { name: "EP1", posts: [], files: { "16:9": "/w.mp4", "9:16": "/t.mp4" }, duration: 60, profile: "kroma", key: "k" };
+		const choice = { platforms: ["youtube", "facebook", "tiktok"], formats: { youtube: "16:9", facebook: "9:16", tiktok: "9:16" }, youtubePrivacy: "public", tiktokMode: "post" } as never;
+		const req = publishRequest({ ...base, choice, covers: { "16:9": "/c-wide.png", "9:16": "/c-tall.png" } });
+		expect(req.covers).toEqual({ youtube: "/c-wide.png", facebook: "/c-tall.png", tiktok: "/c-tall.png" });
+		expect(publishRequest({ ...base, choice, covers: { "16:9": "/c-wide.png" } }).covers).toEqual({ youtube: "/c-wide.png" });
+		expect(publishRequest({ ...base, choice }).covers).toBeUndefined();
+	});
+});

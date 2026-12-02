@@ -1,4 +1,4 @@
-import { openAsBlob } from "node:fs";
+import { existsSync, openAsBlob } from "node:fs";
 import { basename } from "node:path";
 import { uploadGroups } from "@shared/batch";
 import type { PostAccount, PostProfile, PublishPlatform, PublishRequest, PublishResult } from "@shared/types";
@@ -205,6 +205,10 @@ export async function publish(key: string, req: PublishRequest, onProgress: (p: 
 	return req.platforms.map((p) => results.find((r) => r.platform === p) ?? { platform: p, state: "failed", message: t("No answer for this platform.") });
 }
 
+/** Upload-Post's field for a custom thumbnail, per platform (docs: upload-video). */
+const COVER_FIELD: Record<PublishPlatform, string> = { youtube: "thumbnail", facebook: "facebook_thumbnail", tiktok: "tiktok_cover_image" };
+const imageType = (file: string) => (/\.png$/i.test(file) ? "image/png" : /\.webp$/i.test(file) ? "image/webp" : "image/jpeg");
+
 /**
  * Uploads the video once to every platform of the request and follows it until each platform is done.
  * The idempotency key stops a retried request from posting twice.
@@ -213,6 +217,11 @@ async function publishOne(key: string, req: PublishRequest, onProgress: (p: numb
 	const form = new FormData();
 	for (const [name, value] of uploadFields(req)) form.append(name, value);
 	form.append("video", await openAsBlob(req.video, { type: "video/mp4" }), basename(req.video));
+	// The episode's cover as each platform's thumbnail (a platform that can't take it still gets the video).
+	for (const platform of req.platforms) {
+		const cover = req.covers?.[platform];
+		if (cover && existsSync(cover)) form.append(COVER_FIELD[platform], await openAsBlob(cover, { type: imageType(cover) }), basename(cover));
+	}
 	onProgress(-1, req.platforms.length === 1 ? t("Uploading the video to 1 platform…") : t("Uploading the video to {n} platforms…", { n: req.platforms.length }));
 	const started = await call<{ request_id?: string; results?: unknown }>(key, "/api/upload", { method: "POST", body: form, headers: { "Idempotency-Key": req.idempotencyKey }, signal }, 60 * 60_000);
 	// Without a request id the answer is final: nothing is still going.

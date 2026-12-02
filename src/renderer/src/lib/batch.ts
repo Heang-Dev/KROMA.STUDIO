@@ -23,7 +23,7 @@ import {
 import { t } from "@shared/i18n";
 import { cancelTask, useEditor } from "@/state/store";
 import { batchMode } from "./batchMode";
-import { exportFormat, findCharacters, getSubtitles, linesNeedingVoice, mainMedia, makeVoiceOver, preferredSiteSubtitle, publishVideo, removeOriginalVoices, setLanguage, setVoice, short, translateCues, voiceSettings, writePosts, PLATFORM_NAMES } from "./actions";
+import { exportFormat, videoFingerprint, findCharacters, getSubtitles, linesNeedingVoice, mainMedia, makeVoiceOver, preferredSiteSubtitle, publishVideo, removeOriginalVoices, setLanguage, setVoice, short, translateCues, voiceSettings, writePosts, PLATFORM_NAMES } from "./actions";
 import { notify } from "./notify";
 import { lookOf } from "./stylePresets";
 import { coverOriginalSubtitles, HIDE_SUBTITLES_NAME } from "./objects";
@@ -33,7 +33,7 @@ import { totalDuration } from "./timeline";
 import { applyLook, lookOf as seriesLookOf } from "@shared/look";
 import { presetIdOf } from "@shared/channels";
 import { presetById, useChannels } from "@/state/channels";
-import { projectTitle } from "@shared/batch";
+import { currentExport, projectTitle } from "@shared/batch";
 
 // Batch: runs the editor's own steps (lib/actions.ts) on one project after another, without asking anything, saving
 // each project after every step so a restart resumes where it stopped. Stops before posting: "Ready to post" posts
@@ -402,6 +402,73 @@ async function runStep(step: BatchStep, item: BatchItem): Promise<boolean> {
 			return writePosts(item.log?.subtitles?.message === t(NO_SPEECH));
 		default:
 			return false;
+	}
+}
+
+/**
+ * A finished video's state for Ready to post, read from its project: which exports no longer match it (it was edited
+ * after exporting; posting re-exports those anyway) and its covers.
+ */
+export async function readyState(item: BatchItem): Promise<{ stale: PostFormat[]; covers: Partial<Record<PostFormat, string>>; hasCover: boolean; titleTranslated?: string }> {
+	const project = await window.kroma.readProject(item.projectPath).catch(() => null);
+	if (!project) return { stale: [], covers: {}, hasCover: false };
+	const stale = (Object.keys(item.exports ?? {}) as PostFormat[]).filter((f) => {
+		const as = { ...project, aspect: f };
+		return currentExport(as, f, videoFingerprint(as)) !== item.exports?.[f];
+	});
+	return { stale, covers: project.covers ?? {}, hasCover: Boolean(project.cover), ...(project.titleTranslated ? { titleTranslated: project.titleTranslated } : {}) };
+}
+
+/** Exports a finished video again in its formats (after it was edited), next to the old files. */
+export async function exportBatchItemAgain(id: string): Promise<boolean> {
+	return onFinishedItem(id, t("It's exporting a video again. Wait for it to finish."), async (item) => {
+		const formats = (Object.keys(item.exports ?? {}) as PostFormat[]).length ? (Object.keys(item.exports!) as PostFormat[]) : get().options.formats;
+		const files: Partial<Record<PostFormat, string>> = {};
+		for (const format of formats) {
+			const file = await exportFormat(format, get().options.quality, await window.kroma.batchExportPath(item.projectPath, format));
+			if (!file) throw new Error(batchMode.lastError ?? t("The export didn't finish."));
+			files[format] = file;
+		}
+		patch(id, (i) => ({ exports: { ...i.exports, ...files } }));
+		return t("Exported again: {formats}", { formats: Object.keys(files).join(", ") });
+	});
+}
+
+/** Makes a finished video's covers (Post → Cover's design, with its episode number) in its formats. */
+export async function makeBatchItemCovers(id: string): Promise<boolean> {
+	return onFinishedItem(id, t("It's making a cover. Wait for it to finish."), async (item) => {
+		const formats = (Object.keys(item.exports ?? {}) as PostFormat[]).length ? (Object.keys(item.exports!) as PostFormat[]) : (["16:9", "9:16"] as PostFormat[]);
+		const saved = await makeCovers(formats, true);
+		if (!saved) throw new Error(batchMode.lastError ?? t("The cover wasn't made."));
+		return t("Cover made: {formats}", { formats: Object.keys(saved).join(", ") });
+	});
+}
+
+/** Runs work on a finished video's project in the editor (like posting does), saves it and says how it went. */
+async function onFinishedItem(id: string, reason: string, work: (item: BatchItem) => Promise<string>): Promise<boolean> {
+	const item = itemOf(id);
+	if (!item || useBatch.getState().busy) return false;
+	useBatch.setState({ busy: "post", stopping: false });
+	try {
+		return await borrowEditor(reason, async () => {
+			try {
+				useEditor.getState().load(await window.kroma.readProject(item.projectPath), item.projectPath);
+			} catch {
+				notify({ batch: true, kind: "export", tone: "error", title: t("{title}: couldn't open", { title: short(item.title, 32) }), detail: t("The project file was moved or deleted.") });
+				return false;
+			}
+			try {
+				const done = await work(item);
+				await saveOpen(item.projectPath);
+				notify({ batch: true, kind: "export", tone: "success", title: short(item.title, 40), detail: done });
+				return true;
+			} catch (err) {
+				notify({ batch: true, kind: "export", tone: "error", title: short(item.title, 40), detail: err instanceof Error ? err.message : String(err) });
+				return false;
+			}
+		});
+	} finally {
+		useBatch.setState({ busy: null, stopping: false });
 	}
 }
 

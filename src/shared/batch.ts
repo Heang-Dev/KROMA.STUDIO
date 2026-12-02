@@ -384,6 +384,8 @@ export function publishRequest(args: {
 	posts: PlatformCaption[];
 	choice: PostChoice;
 	files: Partial<Record<PostFormat, string>>;
+	/** The episode's covers by format (Post → Cover), sent as each platform's thumbnail. */
+	covers?: Partial<Record<PostFormat, string>>;
 	duration: number;
 	profile: string;
 	pageId?: string;
@@ -392,6 +394,7 @@ export function publishRequest(args: {
 	const { choice, files } = args;
 	const post = (name: PlatformCaption["platform"]) => args.posts.find((p) => p.platform === name) ?? { platform: name, title: args.name, description: "", hashtags: [] };
 	const videos = Object.fromEntries(choice.platforms.map((p) => [p, files[choice.formats[p]]!])) as Partial<Record<PublishPlatform, string>>;
+	const covers = Object.fromEntries(choice.platforms.flatMap((p) => (args.covers?.[choice.formats[p]] ? [[p, args.covers[choice.formats[p]]!]] : []))) as Partial<Record<PublishPlatform, string>>;
 	const yt = post("YouTube");
 	const fb = post("Facebook");
 	const tt = post("TikTok");
@@ -403,6 +406,7 @@ export function publishRequest(args: {
 		youtube: { title: yt.title, description: yt.description, tags: yt.hashtags, privacy: choice.youtubePrivacy },
 		facebook: { title: fb.title, description: fb.description, tags: fb.hashtags, pageId: args.pageId, mediaType: choice.formats.facebook === "9:16" && args.duration <= 90 ? "REELS" : "VIDEO" },
 		tiktok: { caption: [tt.title, tt.description].filter(Boolean).join("\n").slice(0, 1800), tags: tt.hashtags, mode: choice.tiktokMode },
+		...(covers && Object.keys(covers).length ? { covers } : {}),
 		idempotencyKey: args.key,
 	};
 }

@@ -538,6 +538,17 @@ const km: Record<string, string> = {
 	"Change picture…": "ប្តូររូបភាព…",
 	"Use the default": "ប្រើលំនាំដើម",
 	"About {name}": "អំពី {name}",
+	"The cover ({formats}): posted as the video's thumbnail. Click to show it.": "រូបគម្រប ({formats})៖ ប្រកាសជារូបតំណាងវីដេអូ។ ចុចដើម្បីបង្ហាញវា។",
+	"Make the episode's cover (Post → Cover's design, with its number). It's posted as the video's thumbnail.": "បង្កើតរូបគម្របវគ្គ (តាមការរចនា Post → Cover ជាមួយលេខវគ្គ)។ វាត្រូវបានប្រកាសជារូបតំណាងវីដេអូ។",
+	"Edited since it was exported ({formats}): the preview is the old version. Posting exports it again first.": "បានកែប្រែក្រោយពេល export ({formats})៖ ការមើលជាមុនគឺជាកំណែចាស់។ ការប្រកាសនឹង export ម្តងទៀតជាមុនសិន។",
+	"Export again": "Export ម្តងទៀត",
+	"It's exporting a video again. Wait for it to finish.": "កំពុង export វីដេអូម្តងទៀត។ សូមរង់ចាំឱ្យវាបញ្ចប់។",
+	"Exported again: {formats}": "បាន export ម្តងទៀត៖ {formats}",
+	"It's making a cover. Wait for it to finish.": "កំពុងបង្កើតរូបគម្រប។ សូមរង់ចាំឱ្យវាបញ្ចប់។",
+	"Cover made: {formats}": "បានបង្កើតរូបគម្រប៖ {formats}",
+	"The export didn't finish.": "ការ export មិនបានបញ្ចប់ទេ។",
+	"The cover wasn't made.": "រូបគម្របមិនត្រូវបានបង្កើតទេ។",
+	"Make cover": "បង្កើតរូបគម្រប",
 };
 
 export default km;

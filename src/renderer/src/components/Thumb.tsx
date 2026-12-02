@@ -30,7 +30,8 @@ export function Thumb({
 		setSrc(null);
 		const load = async () => {
 			const site = () => (url ? window.kroma.siteThumbnail(url).catch(() => null) : Promise.resolve(null));
-			const frame = () => (file ? window.kroma.fileThumbnail(file, at).catch(() => null) : Promise.resolve(null));
+			// A picture (a cover) is shown as it is; a video gets a frame.
+			const frame = () => (file ? (/\.(png|jpe?g|webp|gif)$/i.test(file) ? Promise.resolve(file) : window.kroma.fileThumbnail(file, at).catch(() => null)) : Promise.resolve(null));
 			const path = siteFirst ? ((await site()) ?? (await frame())) : ((await frame()) ?? (await site()));
 			if (live && path) setSrc(mediaUrl(path));
 		};
@@ -53,18 +54,19 @@ export function Thumb({
 	);
 }
 
-const projectVideos = new Map<string, Promise<{ path?: string; duration?: number }>>();
+type ProjectVideo = { path?: string; duration?: number; titleTranslated?: string };
+const projectVideos = new Map<string, Promise<ProjectVideo>>();
 
 /** A project's video (its first), read once per project file: rows that only know the project show its picture. */
-export function useProjectVideo(projectPath: string): { path?: string; duration?: number } {
-	const [video, setVideo] = useState<{ path?: string; duration?: number }>({});
+export function useProjectVideo(projectPath: string): ProjectVideo {
+	const [video, setVideo] = useState<ProjectVideo>({});
 	useEffect(() => {
 		let live = true;
 		let job = projectVideos.get(projectPath);
 		if (!job) {
 			job = window.kroma
 				.readProject(projectPath)
-				.then((p) => ({ path: p.media[0]?.path, duration: p.media[0]?.duration }))
+				.then((p) => ({ path: p.media[0]?.path, duration: p.media[0]?.duration, titleTranslated: p.titleTranslated }))
 				.catch(() => ({}));
 			projectVideos.set(projectPath, job);
 		}
