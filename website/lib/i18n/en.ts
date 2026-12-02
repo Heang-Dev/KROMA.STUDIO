@@ -10,7 +10,7 @@ export const en = {
 	},
 	nav: { channels: { github: "Code and issues", discord: "Chat and help", telegram: "Group chat", facebook: "News and updates", youtube: "Videos" }, community: "Community", features: "Features", voices: "Voices", docs: "Docs", changelog: "Changelog", faq: "FAQ", download: "Download", github: "GitHub", menuOpen: "Open menu", menuClose: "Close menu", theme: "Switch light / dark", language: "Language" },
 	hero: {
-		pill: "New in 0.4: story recaps, one look for a whole series, voices with feeling",
+		pill: "New in 0.12: works with no key, the same voice for every character, everything in one click",
 		pillTag: "New",
 		eyebrow: "Open source · MIT · macOS · Windows · Linux",
 		titleBefore: "Turn any video into a",
