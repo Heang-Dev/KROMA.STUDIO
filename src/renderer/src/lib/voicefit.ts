@@ -1,3 +1,4 @@
+import { shownName } from "./actions";
 import { isKvsVoice, type Project } from "@shared/types";
 import { languageOf } from "@shared/languages";
 import { planVoice } from "@shared/voice";
@@ -107,7 +108,7 @@ export async function fixLongLines(): Promise<number> {
 		kind: "subtitles",
 		tone: "success",
 		title: changed.length === 1 ? t("Shortened 1 line") : t("Shortened {n} lines", { n: changed.length }),
-		detail: changed.length < lines.length ? t("{n} lines stayed as they were.", { n: lines.length - changed.length }) : short(project.name),
+		detail: changed.length < lines.length ? t("{n} lines stayed as they were.", { n: lines.length - changed.length }) : short(shownName(project)),
 	});
 	const revoice = changed.filter((id) => voiceSettings(project).lines[id]);
 	if (revoice.length) await makeVoiceOver(revoice);

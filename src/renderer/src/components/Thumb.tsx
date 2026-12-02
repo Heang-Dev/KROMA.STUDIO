@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FileVideo } from "lucide-react";
 import { mediaUrl } from "@shared/media";
+import { projectDisplayTitle } from "@shared/batch";
 import { cn } from "@/lib/utils";
 
 /**
@@ -66,7 +67,7 @@ export function useProjectVideo(projectPath: string): ProjectVideo {
 		if (!job) {
 			job = window.kroma
 				.readProject(projectPath)
-				.then((p) => ({ path: p.media[0]?.path, duration: p.media[0]?.duration, titleTranslated: p.titleTranslated }))
+				.then((p) => ({ path: p.media[0]?.path, duration: p.media[0]?.duration, titleTranslated: projectDisplayTitle(p) !== p.name ? projectDisplayTitle(p) : undefined }))
 				.catch(() => ({}));
 			projectVideos.set(projectPath, job);
 		}

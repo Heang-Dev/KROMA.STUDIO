@@ -33,7 +33,7 @@ import { totalDuration } from "./timeline";
 import { applyLook, lookOf as seriesLookOf } from "@shared/look";
 import { presetIdOf } from "@shared/channels";
 import { presetById, useChannels } from "@/state/channels";
-import { currentExport, projectTitle } from "@shared/batch";
+import { currentExport, itemName, projectDisplayTitle, projectTitle } from "@shared/batch";
 
 // Batch: runs the editor's own steps (lib/actions.ts) on one project after another, without asking anything, saving
 // each project after every step so a restart resumes where it stopped. Stops before posting: "Ready to post" posts
@@ -229,7 +229,7 @@ async function processItem(id: string): Promise<"ready" | "failed" | "stopped"> 
 		if (step) log(step, stopped ? { status: "failed", end: Date.now(), message: t("Stopped") } : { status: "failed", end: Date.now(), message: reason });
 		patch(id, { status: stopped ? "stopped" : "failed", current: undefined, error: stopped ? undefined : reason });
 		if (stopped) return "stopped" as const;
-		const title = itemOf(id)?.title ?? start.title;
+		const title = itemName(itemOf(id) ?? start);
 		notify({
 			batch: true,
 			kind: "export",
@@ -246,6 +246,8 @@ async function processItem(id: string): Promise<"ready" | "failed" | "stopped"> 
 	} catch {
 		return fail(null, t("The project file was moved or deleted."));
 	}
+	const named = projectDisplayTitle(useEditor.getState().project);
+	if (named) patch(id, { titleTranslated: named });
 
 	for (;;) {
 		const item = itemOf(id)!;
@@ -270,7 +272,8 @@ async function processItem(id: string): Promise<"ready" | "failed" | "stopped"> 
 
 	const project = useEditor.getState().project;
 	patch(id, { status: "done", current: undefined, duration: totalDuration(project.clips), title: itemOf(id)!.title });
-	notify({ batch: true, kind: "export", tone: "success", title: t("{title} ready to post", { title: short(start.title, 40) }), detail: (itemOf(id)?.exports && Object.keys(itemOf(id)!.exports!).join(t(" and "))) || undefined, action: { kind: "view", view: "batch", section: "ready" } });
+	if (projectDisplayTitle(project) !== project.name) patch(id, { titleTranslated: projectDisplayTitle(project) });
+	notify({ batch: true, kind: "export", tone: "success", title: t("{title} ready to post", { title: short(itemName(itemOf(id) ?? start), 40) }), detail: (itemOf(id)?.exports && Object.keys(itemOf(id)!.exports!).join(t(" and "))) || undefined, action: { kind: "view", view: "batch", section: "ready" } });
 	return "ready";
 }
 
@@ -416,7 +419,8 @@ export async function readyState(item: BatchItem): Promise<{ stale: PostFormat[]
 		const as = { ...project, aspect: f };
 		return currentExport(as, f, videoFingerprint(as)) !== item.exports?.[f];
 	});
-	return { stale, covers: project.covers ?? {}, hasCover: Boolean(project.cover), ...(project.titleTranslated ? { titleTranslated: project.titleTranslated } : {}) };
+	const shown = projectDisplayTitle(project);
+	return { stale, covers: project.covers ?? {}, hasCover: Boolean(project.cover), ...(shown !== project.name ? { titleTranslated: shown } : {}) };
 }
 
 /** Exports a finished video again in its formats (after it was edited), next to the old files. */
@@ -434,16 +438,6 @@ export async function exportBatchItemAgain(id: string): Promise<boolean> {
 	});
 }
 
-/** Makes a finished video's covers (Post → Cover's design, with its episode number) in its formats. */
-export async function makeBatchItemCovers(id: string): Promise<boolean> {
-	return onFinishedItem(id, t("It's making a cover. Wait for it to finish."), async (item) => {
-		const formats = (Object.keys(item.exports ?? {}) as PostFormat[]).length ? (Object.keys(item.exports!) as PostFormat[]) : (["16:9", "9:16"] as PostFormat[]);
-		const saved = await makeCovers(formats, true);
-		if (!saved) throw new Error(batchMode.lastError ?? t("The cover wasn't made."));
-		return t("Cover made: {formats}", { formats: Object.keys(saved).join(", ") });
-	});
-}
-
 /** Runs work on a finished video's project in the editor (like posting does), saves it and says how it went. */
 async function onFinishedItem(id: string, reason: string, work: (item: BatchItem) => Promise<string>): Promise<boolean> {
 	const item = itemOf(id);
@@ -454,20 +448,70 @@ async function onFinishedItem(id: string, reason: string, work: (item: BatchItem
 			try {
 				useEditor.getState().load(await window.kroma.readProject(item.projectPath), item.projectPath);
 			} catch {
-				notify({ batch: true, kind: "export", tone: "error", title: t("{title}: couldn't open", { title: short(item.title, 32) }), detail: t("The project file was moved or deleted.") });
+				notify({ batch: true, kind: "export", tone: "error", title: t("{title}: couldn't open", { title: short(itemName(item), 32) }), detail: t("The project file was moved or deleted.") });
 				return false;
 			}
+			const named = projectDisplayTitle(useEditor.getState().project);
+			if (named) patch(id, { titleTranslated: named });
 			try {
 				const done = await work(item);
 				await saveOpen(item.projectPath);
-				notify({ batch: true, kind: "export", tone: "success", title: short(item.title, 40), detail: done });
+				notify({ batch: true, kind: "export", tone: "success", title: short(itemName(item), 40), detail: done });
 				return true;
 			} catch (err) {
-				notify({ batch: true, kind: "export", tone: "error", title: short(item.title, 40), detail: err instanceof Error ? err.message : String(err) });
+				notify({ batch: true, kind: "export", tone: "error", title: short(itemName(item), 40), detail: err instanceof Error ? err.message : String(err) });
 				return false;
 			}
 		});
 	} finally {
+		useBatch.setState({ busy: null, stopping: false });
+	}
+}
+
+/**
+ * Designing a finished video's cover from Ready to post: its project goes into the editor (yours is set aside and put
+ * back after, unsaved changes and all) while the cover editor is open over the page. Ends with `endCoverDesign`.
+ */
+let designing: { id: string; saved: Partial<ReturnType<typeof useEditor.getState>> } | null = null;
+
+export async function beginCoverDesign(id: string): Promise<boolean> {
+	const item = itemOf(id);
+	if (!item || designing || useBatch.getState().busy) return false;
+	await editorIdle();
+	let project: Awaited<ReturnType<typeof window.kroma.readProject>>;
+	try {
+		project = await window.kroma.readProject(item.projectPath);
+	} catch {
+		useEditor.getState().showToast(t("The project file was moved or deleted."), "error");
+		return false;
+	}
+	const e = useEditor.getState();
+	designing = { id, saved: { project: e.project, projectPath: e.projectPath, dirty: e.dirty, past: e.past, future: e.future, pending: e.pending, time: e.time, selection: e.selection } };
+	useBatch.setState({ busy: "post", stopping: false });
+	e.load(project, item.projectPath);
+	return true;
+}
+
+/** Saves the cover design into its project (and remakes its covers when it had some), then puts your project back. */
+export async function endCoverDesign(remake: boolean): Promise<void> {
+	if (!designing) return;
+	const { id, saved } = designing;
+	const item = itemOf(id);
+	try {
+		if (item && useEditor.getState().dirty) {
+			if (remake) {
+				batchMode.on = true;
+				try {
+					await makeCovers((Object.keys(item.exports ?? {}) as PostFormat[]).length ? (Object.keys(item.exports!) as PostFormat[]) : (["16:9", "9:16"] as PostFormat[]), true);
+				} finally {
+					batchMode.on = false;
+				}
+			}
+			await saveOpen(item.projectPath);
+		}
+	} finally {
+		designing = null;
+		useEditor.setState({ ...saved, seekVersion: useEditor.getState().seekVersion + 1 });
 		useBatch.setState({ busy: null, stopping: false });
 	}
 }
@@ -485,8 +529,13 @@ export async function postBatchItems(choices: { id: string; choice: PostChoice }
 				try {
 					useEditor.getState().load(await window.kroma.readProject(item.projectPath), item.projectPath);
 				} catch {
-					notify({ batch: true, kind: "export", tone: "error", title: t("{title}: not posted", { title: short(item.title, 32) }), detail: t("The project file was moved or deleted.") });
+					notify({ batch: true, kind: "export", tone: "error", title: t("{title}: not posted", { title: short(itemName(item), 32) }), detail: t("The project file was moved or deleted.") });
 					continue;
+				}
+				const named = projectDisplayTitle(useEditor.getState().project);
+				if (named) {
+					patch(id, { titleTranslated: named });
+					item.titleTranslated = named;
 				}
 				batchMode.lastError = null;
 				const results = await publishVideo({ ...choice, quality: get().options.quality });
@@ -495,15 +544,15 @@ export async function postBatchItems(choices: { id: string; choice: PostChoice }
 				const exports = useEditor.getState().project.exports;
 				patch(id, (i) => ({ exports: { ...i.exports, ...Object.fromEntries(Object.entries(exports ?? {}).filter(([f]) => f !== "1:1").map(([f, e]) => [f, e!.path])) } }));
 				if (!results) {
-					notify({ batch: true, kind: "export", tone: "error", title: t("{title}: not posted", { title: short(item.title, 32) }), detail: batchMode.lastError ?? t("Posting didn't start.") });
+					notify({ batch: true, kind: "export", tone: "error", title: t("{title}: not posted", { title: short(itemName(item), 32) }), detail: batchMode.lastError ?? t("Posting didn't start.") });
 					continue;
 				}
 				patch(id, { posted: { at: Date.now(), results } });
 				const failed = results.filter((r) => r.state === "failed");
 				notify(
 					failed.length
-						? { batch: true, kind: "export", tone: "error", title: t("{title}: not posted to {platforms}", { title: short(item.title, 32), platforms: failed.map((r) => PLATFORM_NAMES[r.platform]).join(", ") }), detail: failed[0].message }
-						: { batch: true, kind: "export", tone: "success", title: t("Posted {title} to {platforms}", { title: short(item.title, 32), platforms: results.map((r) => PLATFORM_NAMES[r.platform]).join(", ") }) },
+						? { batch: true, kind: "export", tone: "error", title: t("{title}: not posted to {platforms}", { title: short(itemName(item), 32), platforms: failed.map((r) => PLATFORM_NAMES[r.platform]).join(", ") }), detail: failed[0].message }
+						: { batch: true, kind: "export", tone: "success", title: t("Posted {title} to {platforms}", { title: short(itemName(item), 32), platforms: results.map((r) => PLATFORM_NAMES[r.platform]).join(", ") }) },
 				);
 			}
 		});

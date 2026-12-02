@@ -100,7 +100,7 @@ export function VoiceSelect({ value, clones, onChange, label, preview }: { value
 export function voiceChoices(clones: KvsVoice[], lang: ReturnType<typeof languageOf>, templates: { name: string; description: string }[] = KVS_TEMPLATES): SearchSelectOption[] {
 	return [
 		...clones.map((c) => ({ value: `kvs-clone:${c.id}`, label: c.name, description: t("Your cloned voice"), group: t("Your voices"), leading: <Avatar seed={c.name} voice={`kvs-clone:${c.id}`} className="size-5" /> })),
-		...groupTemplates(templates).flatMap((g) => g.items.map((tpl) => ({ value: `kvs-design:${tpl.name}`, label: tpl.name, description: tpl.description, group: t(g.title), leading: <Avatar seed={tpl.name} voice={`kvs-design:${tpl.name}`} className="size-5" /> }))),
+		...groupTemplates(templates).flatMap((g) => g.items.map((tpl) => ({ value: `kvs-design:${tpl.name}`, label: t(tpl.name), description: t(tpl.description), group: t(g.title), leading: <Avatar seed={tpl.name} voice={`kvs-design:${tpl.name}`} className="size-5" /> }))),
 		...lang.voices.map((v) => ({ value: v.id, label: v.label, description: t("Instant · ready in seconds"), group: t("Instant · {language}", { language: t(lang.name) }), leading: <Avatar seed={v.label} voice={v.id} className="size-5" /> })),
 	];
 }

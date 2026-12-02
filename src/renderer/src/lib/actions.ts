@@ -6,7 +6,7 @@ import { toSrt } from "@shared/srt";
 import { languageOf, languageOfVoice } from "@shared/languages";
 import { ASPECT_SIZE, type Cue, type ExportQuality, type PlatformCaption, type PublishPlatform, type PublishRequest, type PublishResult, DEFAULT_VOICE, type ExportRequest, KHMER_VOICES, KVS_TEMPLATES, isKvsVoice, type MediaItem, type Project, type SourceCue, type VoiceCue, type VoiceSettings } from "@shared/types";
 import { newProject, runTask, useEditor } from "@/state/store";
-import { type PostChoice, type PostFormat, currentExport, neededFormats, publishRequest, recordExport } from "@shared/batch";
+import { type PostChoice, type PostFormat, currentExport, neededFormats, projectDisplayTitle, publishRequest, recordExport } from "@shared/batch";
 import { batchMode, noteBatchError } from "./batchMode";
 import { notify } from "./notify";
 import { objectsForExport } from "./objects";
@@ -157,7 +157,10 @@ export async function downloadFromLink(url: string): Promise<MediaItem | null> {
 	void window.kroma.rememberDownload?.(result.media.path, { title, sourceUrl: result.media.sourceUrl });
 	if (firstVideo) state().update((p) => ({ ...p, name: title.slice(0, 80) }));
 	const subs = Object.keys(result.media.siteSubtitles ?? {});
-	notify({ kind: "downloads", tone: "success", title: t("Downloaded {name}", { name: short(title) }), detail: subs.length ? t("With the site's subtitles ({languages}).", { languages: subs.join(", ") }) : undefined });
+	// Named by its translated title in the notice: a few seconds at most to get one.
+	const lang = languageOf(state().project.language);
+	const translated = hasWrongScript(title, lang.code) ? await Promise.race([window.kroma.translateTitle(title, lang.code).catch(() => ""), new Promise<string>((r) => setTimeout(() => r(""), 8000))]) : "";
+	notify({ kind: "downloads", tone: "success", title: t("Downloaded {name}", { name: short(translated || title) }), detail: subs.length ? t("With the site's subtitles ({languages}).", { languages: subs.join(", ") }) : undefined });
 	return result.media;
 }
 
@@ -204,7 +207,7 @@ export async function getSubtitles(media: MediaItem, source: { kind: "site"; pat
 	if (!cues) return false;
 	if (!cues.length) {
 		batchMode.noSpeech = true;
-		if (source.kind === "cloud") notify({ kind: "subtitles", tone: "error", title: t("No speech was found"), detail: short(media.name) });
+		if (source.kind === "cloud") notify({ kind: "subtitles", tone: "error", title: t("No speech was found"), detail: short(media.titleTranslated || media.name) });
 		else state().showToast(t("No speech was found."), "error");
 		return false;
 	}
@@ -215,7 +218,7 @@ export async function getSubtitles(media: MediaItem, source: { kind: "site"; pat
 	// Speech to text already listened twice; a site's subtitles get their gaps checked the same way.
 	if (source.kind === "site") await fillSiteGaps(media);
 	// Speech to text is long work (notified, kept in the history); the site's own subtitles load at once.
-	if (source.kind === "cloud") notify(note ? { kind: "subtitles", tone: "error", title: t("{n} subtitle lines ready, lower accuracy", { n: cues.length }), detail: note } : { kind: "subtitles", tone: "success", title: t("{n} subtitle lines ready", { n: cues.length }), detail: short(media.name) });
+	if (source.kind === "cloud") notify(note ? { kind: "subtitles", tone: "error", title: t("{n} subtitle lines ready, lower accuracy", { n: cues.length }), detail: note } : { kind: "subtitles", tone: "success", title: t("{n} subtitle lines ready", { n: cues.length }), detail: short(media.titleTranslated || media.name) });
 	else state().showToast(t("{n} subtitle lines ready.", { n: cues.length }));
 	return true;
 }
@@ -263,7 +266,7 @@ export async function translateCues(onlyMissing: boolean, only?: string[]): Prom
 	}
 	if (missed) notify({ kind: "subtitles", tone: "error", title: t("Translated {done} of {total} lines", { done: lines.length - missed, total: lines.length }), detail: t("{n} need another try.", { n: missed }), action: { label: t("Translate missing"), run: () => translateCues(true) } });
 	else if (answer.fallback) notify({ kind: "subtitles", tone: "success", title: t("Translated {n} lines to {language}", { n: lines.length, language: t(lang.name) }), detail: t("Gemini was busy, so {n} lines used Google Translate. Press \"Translate all\" later for Gemini's better wording.", { n: answer.fallback }) });
-	else notify({ kind: "subtitles", tone: "success", title: t("Translated {n} lines to {language}", { n: lines.length, language: t(lang.name) }), detail: short(project.name) });
+	else notify({ kind: "subtitles", tone: "success", title: t("Translated {n} lines to {language}", { n: lines.length, language: t(lang.name) }), detail: short(shownName(project)) });
 	// The first translated episode of a series fills the glossary, so the next ones spell names the same way.
 	if (projectPath && !glossary.length) void findGlossaryNames(true);
 	return true;
@@ -475,6 +478,9 @@ export async function autoKhmer(language: string): Promise<void> {
  * Exports the video; returns the file (null when cancelled or failed). `quiet` skips revealing it in Finder (posting).
  * `outPath` saves it there (batch) instead of a free name in the export folder.
  */
+/** A project's name as shown to you: its translated title when it has one (the original is often Chinese). */
+export const shownName = (p: Pick<Project, "name" | "titleTranslated" | "media" | "clips">): string => projectDisplayTitle(p);
+
 /** Exports the video; `aspect` exports another format without changing the project's own (posting needs both). */
 export async function exportVideo(quality: ExportQuality, quiet = false, outPath?: string, aspect?: Project["aspect"]): Promise<string | null> {
 	if (!state().project.clips.length) {
@@ -544,7 +550,7 @@ export async function exportVideo(quality: ExportQuality, quiet = false, outPath
 	// Remember it (per format), so posting can reuse this file while nothing in the video changes.
 	state().update((p) => recordExport(p, project.aspect, result, videoFingerprint(project)), false);
 	if (!quiet) {
-		notify({ kind: "export", tone: "success", title: t("Exported {name} · {size}p", { name: short(project.name), size: Math.min(frame.width, frame.height) }), detail: result.replace(/^\/Users\/[^/]+/, "~"), action: { kind: "showFile", path: result } });
+		notify({ kind: "export", tone: "success", title: t("Exported {name} · {size}p", { name: short(shownName(project)), size: Math.min(frame.width, frame.height) }), detail: result.replace(/^\/Users\/[^/]+/, "~"), action: { kind: "showFile", path: result } });
 		void window.kroma.showInFolder(result);
 	}
 	return result;
@@ -829,7 +835,7 @@ export async function makeVoiceOver(only?: string[]): Promise<boolean> {
 	notify(
 		missed
 			? { kind: "voices", tone: "error", title: t("Voiced {done} of {total} lines", { done: voiced, total: lines.length }), detail: t("{n} not done yet.", { n: missed }), action: { label: t("Finish them"), run: () => makeVoiceOver(only) } }
-			: { kind: "voices", tone: "success", title: t("Voice-over ready · {n} lines", { n: voiced }), detail: short(project.name) },
+			: { kind: "voices", tone: "success", title: t("Voice-over ready · {n} lines", { n: voiced }), detail: short(shownName(project)) },
 	);
 	await removeVoicesUnlessOff();
 	if (missed) noteBatchError(t("{missed} of {total} lines have no voice yet.", { missed, total: lines.length }));
@@ -1121,7 +1127,7 @@ export async function writePosts(noSpeech = false): Promise<boolean> {
 		return false;
 	}
 	const posts = await runTask(`captions-${Date.now()}`, "Write posts", (id) => window.kroma.captions(id, { transcript, title: project.name, context: project.context, language: project.language }), {
-		done: () => ({ kind: "export", tone: "success", title: t("Posts written"), detail: t("YouTube, Facebook and TikTok · {name}", { name: short(project.name) }) }),
+		done: () => ({ kind: "export", tone: "success", title: t("Posts written"), detail: t("YouTube, Facebook and TikTok · {name}", { name: short(shownName(project)) }) }),
 		failed: t("Couldn't write the posts"),
 		retry: () => writePosts(noSpeech),
 	});
@@ -1268,7 +1274,7 @@ export async function publishVideo(options: PublishOptions): Promise<PublishResu
 		setResult(result);
 		if (!batchMode.on && results) {
 			if (result.state === "failed") notify({ kind: "export", tone: "error", title: t("Not posted to {platforms}", { platforms: PLATFORM_NAMES[platform] }), detail: result.message ?? t("See the Post panel for details.") });
-			else notify({ kind: "export", tone: "success", title: t("Posted {name} to {platforms}", { name: short(project.name), platforms: PLATFORM_NAMES[platform] }), detail: platform === "tiktok" && options.tiktokMode === "draft" ? t("TikTok: open the app and post it from your drafts.") : undefined });
+			else notify({ kind: "export", tone: "success", title: t("Posted {name} to {platforms}", { name: short(shownName(project)), platforms: PLATFORM_NAMES[platform] }), detail: platform === "tiktok" && options.tiktokMode === "draft" ? t("TikTok: open the app and post it from your drafts.") : undefined });
 		}
 		return result;
 	};

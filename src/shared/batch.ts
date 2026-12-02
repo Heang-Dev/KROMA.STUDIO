@@ -167,6 +167,8 @@ export interface BatchItem {
 	/** The project file (.kroma). */
 	projectPath: string;
 	title: string;
+	/** The title translated (the project's), once it's known: what the notices and rows show. */
+	titleTranslated?: string;
 	/** The folder it's in (the playlist), for the export folder. */
 	group: string;
 	status: BatchStatus;
@@ -419,4 +421,16 @@ export function uploadGroups(req: Pick<PublishRequest, "video" | "videos" | "pla
 		groups.set(file, [...(groups.get(file) ?? []), p]);
 	}
 	return [...groups.entries()].map(([video, platforms]) => ({ video, platforms }));
+}
+
+/** A batch video's name as shown to you: its translated title when there is one, else the original. */
+export const itemName = (item: Pick<BatchItem, "title" | "titleTranslated">): string => item.titleTranslated || item.title;
+
+/**
+ * A project's title as shown to you: its translated title, else its video's (older projects keep it on the video),
+ * else the original (often Chinese).
+ */
+export function projectDisplayTitle(p: Pick<Project, "name" | "titleTranslated" | "media" | "clips">): string {
+	const main = p.media.find((m) => m.id === p.clips[0]?.mediaId) ?? p.media[0];
+	return p.titleTranslated || main?.titleTranslated || p.name;
 }

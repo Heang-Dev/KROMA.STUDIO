@@ -70,7 +70,7 @@ export function StoryPage() {
 		() => [
 			{ value: "default", label: t("Engine default voice"), description: t("Whatever voice the engine picks"), group: t("Default") },
 			...voices.filter((v) => !v.preset).map((v) => ({ value: `kvs-clone:${v.id}`, label: v.name, description: t("Your cloned voice"), group: t("Your voices") })),
-			...groupTemplates(presets).flatMap((g) => g.items.map((tpl) => ({ value: `kvs-design:${tpl.name}`, label: tpl.name, description: tpl.description, group: t(g.title) }))),
+			...groupTemplates(presets).flatMap((g) => g.items.map((tpl) => ({ value: `kvs-design:${tpl.name}`, label: t(tpl.name), description: t(tpl.description), group: t(g.title) }))),
 		],
 		[voices, presets],
 	);

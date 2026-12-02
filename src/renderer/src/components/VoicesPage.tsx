@@ -37,7 +37,7 @@ export function VoicesPage() {
 
 	const clones = voices.filter((v) => !v.preset && matches(v.name, v.transcript));
 	const allTemplates = status?.presets.length ? status.presets : KVS_TEMPLATES;
-	const templates = allTemplates.filter((tpl) => matches(tpl.name, tpl.description));
+	const templates = allTemplates.filter((tpl) => matches(tpl.name, tpl.description, t(tpl.name), t(tpl.description)));
 	const instant = TARGET_LANGUAGES.map((lang) => ({ ...lang, voices: lang.voices.filter((v) => matches(v.label, lang.name, lang.native)) })).filter((lang) => lang.voices.length);
 	const instantCount = instant.reduce((n, l) => n + l.voices.length, 0);
 	const engineReady = Boolean(status?.online);
@@ -145,10 +145,10 @@ export function VoicesPage() {
 											key={tpl.name}
 											voice={`kvs-design:${tpl.name}`}
 											icon={<Star className="size-3.5" />}
-											title={tpl.name}
+											title={t(tpl.name)}
 											meta={saved ? `${saved.seconds.toFixed(1)} s` : t("no sample yet")}
 											ready={Boolean(saved)}
-											transcript={saved?.transcript ?? tpl.description}
+											transcript={saved?.transcript ?? t(tpl.description)}
 											player={
 												saved ? (
 													<WaveformPlayer path={saved.path} />

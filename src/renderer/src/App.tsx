@@ -1,3 +1,4 @@
+import { projectDisplayTitle } from "@shared/batch";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BookOpenText, ChevronDown, Download, ListChecks, Loader2, Square, Film, Library, Minimize2, Shapes, FilePlus, FolderOpen, Megaphone, Paintbrush, Redo2, Save, Settings, Sparkles, TriangleAlert, Undo2, Upload, Volume2, Zap } from "lucide-react";
@@ -295,7 +296,8 @@ const setZoomVar = (zoom: number) => document.documentElement.style.setProperty(
 
 function TopBar() {
 	const inEditor = useEditor((s) => s.view.name === "editor");
-	const name = useEditor((s) => s.project.name);
+	// The translated title when there is one (the original is often Chinese).
+	const name = useEditor((s) => projectDisplayTitle(s.project));
 	const dirty = useEditor((s) => s.dirty);
 	const canUndo = useEditor((s) => s.past.length > 0);
 	const canRedo = useEditor((s) => s.future.length > 0);

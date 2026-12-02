@@ -4,6 +4,16 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.12 — 2026-12-02
+
+Kroma in Khmer, everywhere: titles, labels, voices and notifications. And covers designed right from **Ready to post**.
+
+- **Khmer titles instead of Chinese.** The top bar, every notification (downloads, subtitles, translation, voice-over, export, posts, Batch) and Batch's rows, details and **Ready to post** now name each video by its Khmer title, with the original under it where there's room. A finished download waits a few seconds for its title to be translated before it says so.
+- **The whole interface in Khmer.** Labels that were left in English (**Batch**, **Process**, **Ready to post**, **Story**, **API key**…), the 36 preset voices' names and descriptions, group names like "Single videos" and the time units now show in Khmer when Kroma's language is Khmer. The voices still sound the same.
+- **Design a cover in Ready to post.** **Cover** (or **Edit cover**) on a video opens the cover designer (frame, design, episode number, title, colour) right over the page; **Done** saves it and remakes its covers.
+- **A clearer status in Batch.** Each video's state is a coloured badge (ready, failed, running), and the time shown is the work it took, not the hours between a first try and a retry.
+- **Bigger pictures in Batch → Process**, and the **Original**, **Voice** and **CC** switches by the player no longer run together.
+
 ## 0.12.11 — 2026-12-02
 
 **Ready to post** keeps up with your edits, shows the Khmer titles, and sends each episode's cover as the video's thumbnail.

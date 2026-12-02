@@ -1,3 +1,4 @@
+import { itemName } from "@shared/batch";
 import { useEffect, useState } from "react";
 import { ArrowRight, CircleAlert, CircleCheck, Download, ListChecks, Loader2, X } from "lucide-react";
 import type { DownloadCenterState } from "@shared/downloads";
@@ -122,7 +123,7 @@ function useRows(): { running: Row[]; recent: Row[] } {
 		running.push({
 			key: "batch",
 			label: batchBusy === "post" ? t("Posting") : t("Batch · {done}/{total}", { done: Math.min(done + 1, Math.max(inRun.length, 1)), total: Math.max(inRun.length, 1) }),
-			message: current ? `${current.title}${current.current ? ` · ${t(STEP_LABEL[current.current])}` : ""}` : "",
+			message: current ? `${itemName(current)}${current.current ? ` · ${t(STEP_LABEL[current.current])}` : ""}` : "",
 			progress: inRun.length ? done / inRun.length : -1,
 			status: "running",
 			place: { view: "batch" },

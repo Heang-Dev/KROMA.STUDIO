@@ -31,8 +31,13 @@ export function setUiLanguage(language: UiLanguage): void {
 export const uiLanguage = (): UiLanguage => current;
 
 /** The interface text in the current language, with {values} filled in. */
+/** Texts asked for in another language that have no translation (read by the test runs that look for them). */
+export const untranslated = new Set<string>();
+
 export function t(text: string, values?: Record<string, string | number>): string {
-	const out = current === "en" ? text : (dictionaries[current][text] ?? text);
+	const found = current === "en" ? text : dictionaries[current][text];
+	if (found === undefined && text && /[A-Za-z]{2}/.test(text)) untranslated.add(text);
+	const out = found ?? text;
 	return values ? out.replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match)) : out;
 }
 

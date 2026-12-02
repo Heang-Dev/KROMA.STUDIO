@@ -19,9 +19,9 @@ const km: Record<string, string> = {
 	Objects: "វត្ថុ",
 	Post: "បង្ហោះ",
 	Voices: "សំឡេង",
-	Story: "Story",
+	Story: "រឿង",
 	Downloads: "ទាញយក",
-	Batch: "Batch",
+	Batch: "ធ្វើជាក្រុម",
 	Settings: "ការកំណត់",
 	Menu: "ម៉ឺនុយ",
 	"A batch is using the editor.": "Batch កំពុងប្រើកម្មវិធីកែសម្រួល។",
@@ -184,7 +184,7 @@ const km: Record<string, string> = {
 	"Paid · best Khmer": "បង់ប្រាក់ · ខ្មែរល្អបំផុត",
 	"Free from Google AI Studio, no card needed. The free tier limits requests per minute (Kroma waits when it has to) and Google may use free-tier requests to improve its models.":
 		"ឥតគិតថ្លៃពី Google AI Studio មិនត្រូវការកាតទេ។ កម្រិតឥតគិតថ្លៃកំណត់ចំនួនសំណើក្នុងមួយនាទី (Kroma រង់ចាំពេលចាំបាច់) ហើយ Google អាចប្រើសំណើឥតគិតថ្លៃ ដើម្បីកែលម្អម៉ូដែលរបស់ខ្លួន។",
-	"API key": "API key",
+	"API key": "កូនសោ API",
 	Model: "ម៉ូដែល",
 	"Flash models are fast and free; Pro is better but has a smaller free limit.": "ម៉ូដែល Flash លឿន និងឥតគិតថ្លៃ។ Pro ល្អជាង ប៉ុន្តែមានកម្រិតឥតគិតថ្លៃតិចជាង។",
 	"Works straight away with no key. Translations are literal and don't use your notes or the earlier lines, so names and politeness may be off. Social posts need Gemini or Claude.":
@@ -282,7 +282,7 @@ const km: Record<string, string> = {
 	"Each Upload-Post profile has its own set of accounts.": "ប្រូហ្វាល់ Upload-Post នីមួយៗមានគណនីរៀងៗខ្លួន។",
 	"sign-in expired: press Connect": "ការចូលគណនីផុតកំណត់៖ ចុច ភ្ជាប់",
 	"Not connected": "មិនទាន់ភ្ជាប់",
-	"Facebook Page": "Facebook Page",
+	"Facebook Page": "ទំព័រ Facebook",
 	"Videos are posted to this Page (Facebook doesn't allow apps to post to personal profiles).": "វីដេអូត្រូវបានបង្ហោះទៅ Page នេះ (Facebook មិនអនុញ្ញាតឱ្យកម្មវិធីបង្ហោះទៅប្រូហ្វាល់ផ្ទាល់ខ្លួនទេ)។",
 	"No Pages found": "រកមិនឃើញ Page ទេ",
 	"Choose a Page": "ជ្រើស Page",
@@ -436,7 +436,7 @@ const km: Record<string, string> = {
 	Save: "រក្សាទុក",
 	Replace: "ប្តូរ",
 	// ── Status bar: background work (components/BackgroundWork.tsx) ──
-	"Batch · {done}/{total}": "Batch · {done}/{total}",
+	"Batch · {done}/{total}": "ធ្វើជាក្រុម · {done}/{total}",
 	"Downloads paused · {n} waiting": "ការទាញយកបានផ្អាក · {n} កំពុងរង់ចាំ",
 	"Downloading {n} of {total}": "កំពុងទាញយក {n} ក្នុងចំណោម {total}",
 	"{n} downloads waiting": "{n} ការទាញយកកំពុងរង់ចាំ",
@@ -485,6 +485,18 @@ const km: Record<string, string> = {
 	"There's already a Kroma library here (from another computer, or one you used before). Kroma keeps the newer copy of each file and adds what's missing.": "មានបណ្ណាល័យ Kroma នៅទីនេះរួចហើយ (ពីកុំព្យូទ័រផ្សេង ឬមួយដែលអ្នកធ្លាប់ប្រើ)។ Kroma រក្សាច្បាប់ចម្លងថ្មីជាងនៃឯកសារនីមួយៗ ហើយបន្ថែមអ្វីដែលខ្វះ។",
 	"already has a Kroma library": "មានបណ្ណាល័យ Kroma រួចហើយ",
 	"This folder isn't in your library, so videos downloaded there stay on this computer and their projects won't open on another one. Reset it to keep them in your library.": "ថតនេះមិននៅក្នុងបណ្ណាល័យរបស់អ្នកទេ ដូច្នេះវីដេអូដែលទាញយកទៅទីនោះ នៅលើកុំព្យូទ័រនេះ ហើយគម្រោងរបស់វានឹងមិនបើកនៅលើកុំព្យូទ័រផ្សេងទេ។ កំណត់វាឡើងវិញ ដើម្បីរក្សាវាក្នុងបណ្ណាល័យរបស់អ្នក។",
+	// Names: the same in every language.
+	"YouTube, Facebook": "YouTube, Facebook",
+	"TikTok, Reels": "TikTok, Reels",
+	"TikTok": "TikTok",
+	"Koulen": "Koulen",
+	"Battambang": "Battambang",
+	"Kroma": "Kroma",
+	"Gemini": "Gemini",
+	"Google Translate": "Google Translate",
+	"Claude": "Claude",
+	"EP 5": "EP 5",
+	"Part 5": "Part 5",
 };
 
 export default km;
