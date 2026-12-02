@@ -4,6 +4,10 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.9 — 2026-12-02
+
+- **No more missing lines at the start of a video.** When a video opened with music, speech to text could fill its first 30 seconds with one made-up line (like "使用简体中文。", or "嗯嗯嗯…") instead of what was said, so those lines and their voice-over were missing. Lines no one could say in that time are now dropped, and that stretch is listened to again in short pieces, as Kroma already does for quiet stretches. This now also happens with **Speech to text on this computer**. For a video already made, delete the long first line, then use **Find missed lines** on the timeline (or **Redo Khmer subtitles…**).
+
 ## 0.12.8 — 2026-12-02
 
 Pictures for voices and characters, thumbnails wherever videos are listed, a tidier subtitle list, a voice-over volume, and Upload-Post's plan limits handled before you post.

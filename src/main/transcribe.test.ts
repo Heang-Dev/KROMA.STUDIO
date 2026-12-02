@@ -26,3 +26,22 @@ describe("transcription cleanup", () => {
 		expect(out[1].end).toBe(10);
 	});
 });
+
+describe("lines no one could say", async () => {
+	const { clean, impossible } = await import("./transcribe");
+	it("drops the hint echoed back over music, and one sound said over and over", () => {
+		const cues = clean([
+			{ start: 0, end: 30, text: "使用简体中文。" },
+			{ start: 0, end: 30, text: "嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯嗯" },
+			{ start: 30, end: 33.2, text: "哦,哎呀,月饼我带了。" },
+		]);
+		expect(cues.map((c) => c.text)).toEqual(["哦,哎呀,月饼我带了。"]);
+	});
+
+	it("keeps short real lines, a long sentence, and a short cry", () => {
+		expect(impossible({ start: 0, end: 1.8, text: "嗯，" })).toBe(false);
+		expect(impossible({ start: 40, end: 52, text: "我们今天一起去公园玩吧，然后回家吃月饼。" })).toBe(false);
+		expect(impossible({ start: 11, end: 12, text: "啊！" })).toBe(false);
+		expect(impossible({ start: 0, end: 30, text: "Thank you." })).toBe(true);
+	});
+});
