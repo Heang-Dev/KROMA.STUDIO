@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Crosshair, FolderOpen, ImageDown, Languages, Loader2, RectangleHorizontal, RectangleVertical, Sparkles } from "lucide-react";
+import { Crosshair, FolderOpen, ImageDown, ImageUp, Languages, Layers, Loader2, RectangleHorizontal, RectangleVertical, Sparkles } from "lucide-react";
 import { hasWrongScript, languageOf } from "@shared/languages";
 import { Slider } from "@/components/ui/slider";
 import { formatTime } from "@/lib/timeline";
 import { coverOriginalSubtitles } from "@/lib/objects";
 import type { PostFormat } from "@shared/batch";
-import { COVER_LABELS, COVER_SIZE, COVER_TEMPLATES, type CoverLabel, type CoverSettings, type CoverTemplate } from "@shared/cover";
+import { COVER_LABELS, COVER_SIZE, COVER_TEMPLATES, type CoverLabel, type CoverSettings, type CoverTemplate, isSeriesFolder } from "@shared/cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { coverText, drawCover } from "@/lib/coverRender";
-import { coverBlurs, coverEpisode, coverFrame, coverSettingsOf, coverTime, coverWords, makeCovers, setCover } from "@/lib/covers";
+import { type SeriesCover, coverBlurs, coverEpisode, coverFrame, coverImage, coverSettingsOf, coverTime, coverWords, makeCovers, remakeSeriesCovers, seriesCoverFor, setCover, stopSeriesCover, useForWholeSeries } from "@/lib/covers";
+import { mediaUrl } from "@shared/media";
 import { ensureFonts } from "@/lib/subtitleRender";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/state/store";
@@ -57,8 +58,19 @@ export function CoverSection() {
 	const project = useEditor((s) => s.project);
 	const projectPath = useEditor((s) => s.projectPath);
 	const time = useEditor((s) => s.time);
-	const settings = coverSettingsOf(project);
-	const words = coverWords(project, projectPath);
+	// The series' shared cover (its picture and design), when this episode's folder has one.
+	const [series, setSeries] = useState<SeriesCover | null>(null);
+	const [seriesVersion, setSeriesVersion] = useState(0);
+	useEffect(() => {
+		let live = true;
+		void seriesCoverFor(projectPath).then((found) => live && setSeries(found));
+		return () => {
+			live = false;
+		};
+	}, [projectPath, seriesVersion]);
+	const inSeries = isSeriesFolder(projectPath);
+	const settings = coverSettingsOf(project, series);
+	const words = coverWords(project, projectPath, series);
 	const episode = coverEpisode(project, projectPath);
 	const blurs = coverBlurs(project);
 	const media = project.media.find((m) => m.id === project.clips[0]?.mediaId) ?? project.media[0];
@@ -75,14 +87,15 @@ export function CoverSection() {
 		let cancelled = false;
 		void (async () => {
 			await ensureFonts();
-			const at = scrubbed ?? (await coverTime().catch(() => 0));
-			const image = await coverFrame(media.path, at).catch(() => null);
+			const image = series?.picture
+				? await coverImage(useEditor.getState().project, projectPath, series).catch(() => null)
+				: await coverFrame(media.path, scrubbed ?? (await coverTime().catch(() => 0))).catch(() => null);
 			if (!cancelled) setFrame(image);
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [media?.path, settings.time, scrubbed]);
+	}, [media?.path, settings.time, scrubbed, series?.picture]);
 
 	// A title in another language (the Chinese series name) is translated once, here, unless one is typed.
 	useEffect(() => {
@@ -133,10 +146,37 @@ export function CoverSection() {
 	const save = async () => {
 		setBusy("save");
 		try {
-			await makeCovers(["16:9", "9:16"]);
+			if (series) {
+				const n = await remakeSeriesCovers();
+				useEditor.getState().showToast(t("Covers saved for {n} episodes", { n }), "info");
+			} else await makeCovers(["16:9", "9:16"]);
 		} finally {
 			setBusy("");
 		}
+	};
+	/** This episode's frame (or a picture you choose) and design become the whole series' cover. */
+	const wholeSeries = async (choose: boolean) => {
+		let picture: Uint8Array | undefined;
+		if (choose) {
+			const path = await window.kroma.pickImage();
+			if (!path) return;
+			const image = await createImageBitmap(await (await fetch(mediaUrl(path))).blob());
+			const canvas = new OffscreenCanvas(image.width, image.height);
+			canvas.getContext("2d")!.drawImage(image, 0, 0);
+			picture = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 })).arrayBuffer());
+		}
+		setBusy("save");
+		try {
+			const n = await useForWholeSeries(picture);
+			setSeriesVersion((v) => v + 1);
+			useEditor.getState().showToast(t("Every episode now uses this cover"), "info", t("Covers saved for {n} episodes", { n }));
+		} finally {
+			setBusy("");
+		}
+	};
+	const stopSeries = async () => {
+		await stopSeriesCover();
+		setSeriesVersion((v) => v + 1);
 	};
 	const saved = (Object.entries(project.covers ?? {}) as [PostFormat, string][]).filter(([, path]) => path);
 
@@ -158,6 +198,37 @@ export function CoverSection() {
 							{size.width}×{size.height}
 						</span>
 					</div>
+					{/* One cover for the whole series: the same picture and design, each episode with its own number. */}
+					{inSeries && (
+						<div className={cn("space-y-2 rounded-md border px-3 py-2.5 text-xs", series ? "border-primary/40 bg-primary/5" : "border-dashed")}>
+							<p className="leading-snug text-muted-foreground">
+								{series ? t("Series cover: every episode uses this picture and design, each with its own number.") : t("Give every episode in this series the same picture and design, each with its own number.")}
+							</p>
+							<div className="flex flex-wrap gap-1.5">
+								{series ? (
+									<>
+										<Button variant="outline" size="xs" disabled={busy !== ""} onClick={() => void wholeSeries(true)}>
+											<ImageUp /> {t("Choose a picture…")}
+										</Button>
+										<Button variant="ghost" size="xs" disabled={busy !== ""} onClick={() => void stopSeries()}>
+											{t("Stop using the series cover")}
+										</Button>
+									</>
+								) : (
+									<>
+										<Button size="xs" disabled={busy !== "" || !frame} onClick={() => void wholeSeries(false)}>
+											<Layers /> {t("Use for the whole series")}
+										</Button>
+										<Button variant="outline" size="xs" disabled={busy !== ""} onClick={() => void wholeSeries(true)}>
+											<ImageUp /> {t("Choose a picture…")}
+										</Button>
+									</>
+								)}
+							</div>
+						</div>
+					)}
+					{!series?.picture && (
+					<>
 					<div className="grid grid-cols-1 gap-1.5 @[24rem]:grid-cols-2">
 						<Button variant="outline" size="sm" disabled={busy !== ""} onClick={() => void pick()} title={t("Kroma picks a sharp, bright moment without subtitles")}>
 							{busy === "pick" ? <Loader2 className="animate-spin" /> : <Sparkles />} {t("Auto-pick a frame")}
@@ -193,6 +264,8 @@ export function CoverSection() {
 							</button>{" "}
 							{t("(on the video too)")}
 						</p>
+					)}
+					</>
 					)}
 				</Card>
 
@@ -269,7 +342,7 @@ export function CoverSection() {
 
 				<div className="space-y-1.5">
 					<Button className="w-full" disabled={busy !== "" || !frame} onClick={() => void save()}>
-						{busy === "save" ? <Loader2 className="animate-spin" /> : <ImageDown />} {t("Save covers")}
+						{busy === "save" ? <Loader2 className="animate-spin" /> : <ImageDown />} {series ? t("Save covers for every episode") : t("Save covers")}
 					</Button>
 					<p className="px-0.5 text-[11px] leading-relaxed text-muted-foreground">{t("Both sizes, saved as JPEG next to this episode's exported videos.")}</p>
 					{saved.length > 0 && (

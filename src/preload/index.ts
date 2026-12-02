@@ -1,3 +1,4 @@
+import type { CoverSettings } from "@shared/cover";
 import { contextBridge, ipcRenderer } from "electron";
 import type { BatchState, PostFormat } from "@shared/batch";
 import type { Look, LookResult, SeriesEpisode } from "@shared/look";
@@ -172,6 +173,11 @@ const api = {
 	saveProject: (project: Project, path: string | null): Promise<string | null> => ipcRenderer.invoke("project:save", project, path),
 	openProject: (): Promise<{ project: Project; path: string } | null> => ipcRenderer.invoke("project:open"),
 	readProject: (path: string): Promise<Project> => ipcRenderer.invoke("project:read", path),
+	/** A series' shared cover (design and picture), in its folder: every episode uses it with its own number. */
+	seriesCover: (projectPath: string | null): Promise<{ design: Partial<CoverSettings>; picture?: string } | null> => ipcRenderer.invoke("seriesCover:get", projectPath),
+	setSeriesCover: (projectPath: string, design: Partial<CoverSettings>, jpg?: Uint8Array): Promise<boolean> => ipcRenderer.invoke("seriesCover:set", projectPath, design, jpg),
+	clearSeriesCover: (projectPath: string): Promise<void> => ipcRenderer.invoke("seriesCover:clear", projectPath),
+	seriesProjects: (projectPath: string): Promise<string[]> => ipcRenderer.invoke("seriesCover:projects", projectPath),
 
 	// Batch
 	readBatch: (): Promise<BatchState> => ipcRenderer.invoke("batch:read"),

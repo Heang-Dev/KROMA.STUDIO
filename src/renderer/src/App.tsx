@@ -258,11 +258,13 @@ function BatchBanner() {
 	const item = useBatch((s) => s.state.items.find((i) => i.status === "running"));
 	const left = useBatch((s) => s.state.items.filter((i) => i.status === "waiting").length);
 	const onBatch = useEditor((s) => s.view.name === "batch");
-	if (!busy) return null;
+	// Only a whole batch run, with its Stop: posting and one-video jobs show in the footer's running list instead (a bar
+	// coming and going here pushes every page down).
+	if (busy !== "process") return null;
 	return (
 		<div role="status" className="flex h-8 shrink-0 items-center gap-2 border-b bg-primary/10 px-4 text-xs">
 			<Loader2 className="size-3.5 animate-spin text-primary" />
-			<span className="font-medium">{busy === "post" ? t("Posting") : t("Batch running")}</span>
+			<span className="font-medium">{t("Batch running")}</span>
 			{item && (
 				<span className="min-w-0 truncate text-muted-foreground" title={item.title}>
 					— {item.title} · {item.current ? t(STEP_LABEL[item.current]) : stepLine(item)}
@@ -272,7 +274,7 @@ function BatchBanner() {
 			<span className="hidden text-muted-foreground lg:inline">· {t("the editor is free again when it's done")}</span>
 			<span className="flex-1" />
 			{!onBatch && (
-				<Button variant="ghost" size="xs" onClick={() => useEditor.getState().openBatch(busy === "post" ? "ready" : "process")}>
+				<Button variant="ghost" size="xs" onClick={() => useEditor.getState().openBatch("process")}>
 					{t("Open Batch")}
 				</Button>
 			)}
@@ -298,6 +300,8 @@ function TopBar() {
 	const inEditor = useEditor((s) => s.view.name === "editor");
 	// The translated title when there is one (the original is often Chinese).
 	const name = useEditor((s) => projectDisplayTitle(s.project));
+	const batchBusy = useBatch((s) => s.busy);
+	const batchWorking = useBatch((s) => s.working);
 	const dirty = useEditor((s) => s.dirty);
 	const canUndo = useEditor((s) => s.past.length > 0);
 	const canRedo = useEditor((s) => s.future.length > 0);
@@ -318,7 +322,7 @@ function TopBar() {
 			<input
 				title={name}
 				className="no-drag h-7 w-64 truncate rounded-md border border-transparent bg-transparent px-2 text-[13px] outline-none hover:border-input focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-				value={locked ? t("Batch running…") : name}
+				value={locked ? (batchBusy === "post" ? t("Posting…") : batchBusy === "work" && batchWorking ? `${batchWorking}…` : t("Batch running…")) : name}
 				readOnly={locked}
 				aria-label={t("Project name")}
 				onFocus={() => useEditor.getState().checkpoint()}

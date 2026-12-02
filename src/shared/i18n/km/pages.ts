@@ -630,6 +630,18 @@ const km: Record<string, string> = {
 	"{s} s": "{s} វិ",
 	"{m} min {s} s": "{m} នាទី {s} វិ",
 	"{h} h {m} min": "{h} ម៉ោង {m} នាទី",
+	"Exporting again": "កំពុង export ម្តងទៀត",
+	"Designing the cover": "កំពុងរចនារូបគម្រប",
+	"Working": "កំពុងធ្វើការ",
+	"Posting…": "កំពុងប្រកាស…",
+	"Covers saved for {n} episodes": "បានរក្សាទុករូបគម្របសម្រាប់ {n} វគ្គ",
+	"Every episode now uses this cover": "ឥឡូវគ្រប់វគ្គប្រើរូបគម្របនេះ",
+	"Series cover: every episode uses this picture and design, each with its own number.": "រូបគម្របរឿង៖ គ្រប់វគ្គប្រើរូបភាព និងការរចនានេះ ដោយម្នាក់ៗមានលេខវគ្គរបស់ខ្លួន។",
+	"Give every episode in this series the same picture and design, each with its own number.": "ផ្តល់រូបភាព និងការរចនាដូចគ្នាដល់គ្រប់វគ្គក្នុងរឿងនេះ ដោយម្នាក់ៗមានលេខវគ្គរបស់ខ្លួន។",
+	"Choose a picture…": "ជ្រើសរូបភាព…",
+	"Stop using the series cover": "ឈប់ប្រើរូបគម្របរឿង",
+	"Use for the whole series": "ប្រើសម្រាប់រឿងទាំងមូល",
+	"Save covers for every episode": "រក្សាទុករូបគម្របសម្រាប់គ្រប់វគ្គ",
 };
 
 export default km;

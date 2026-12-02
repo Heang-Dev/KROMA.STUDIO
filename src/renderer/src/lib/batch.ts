@@ -42,8 +42,10 @@ import { currentExport, itemName, projectDisplayTitle, projectTitle } from "@sha
 interface BatchStore {
 	state: BatchState;
 	loaded: boolean;
-	/** What the batch is doing with the editor: processing the list, or posting. */
-	busy: "process" | "post" | null;
+	/** What the batch is doing with the editor: processing the list, posting, or one job on a finished video. */
+	busy: "process" | "post" | "work" | null;
+	/** The job on a finished video, in a few words ("Exporting again · <title>"): the footer's running list shows it. */
+	working?: string;
 	stopping: boolean;
 	/** The row whose details are open. */
 	selected: string | null;
@@ -146,7 +148,7 @@ async function borrowEditor<T>(reason: string, work: () => Promise<T>): Promise<
 	const e = useEditor.getState();
 	const saved = { project: e.project, projectPath: e.projectPath, dirty: e.dirty, past: e.past, future: e.future, pending: e.pending, time: e.time, selection: e.selection };
 	useEditor.setState({ locked: reason, playing: false, selection: null });
-	if (e.view.name === "editor") e.openBatch(useBatch.getState().busy === "post" ? "ready" : "process");
+	if (e.view.name === "editor") e.openBatch(useBatch.getState().busy === "process" ? "process" : "ready");
 	batchMode.on = true;
 	batchMode.lastError = null;
 	try {
@@ -425,7 +427,7 @@ export async function readyState(item: BatchItem): Promise<{ stale: PostFormat[]
 
 /** Exports a finished video again in its formats (after it was edited), next to the old files. */
 export async function exportBatchItemAgain(id: string): Promise<boolean> {
-	return onFinishedItem(id, t("It's exporting a video again. Wait for it to finish."), async (item) => {
+	return onFinishedItem(id, t("It's exporting a video again. Wait for it to finish."), t("Exporting again"), async (item) => {
 		const formats = (Object.keys(item.exports ?? {}) as PostFormat[]).length ? (Object.keys(item.exports!) as PostFormat[]) : get().options.formats;
 		const files: Partial<Record<PostFormat, string>> = {};
 		for (const format of formats) {
@@ -439,10 +441,13 @@ export async function exportBatchItemAgain(id: string): Promise<boolean> {
 }
 
 /** Runs work on a finished video's project in the editor (like posting does), saves it and says how it went. */
-async function onFinishedItem(id: string, reason: string, work: (item: BatchItem) => Promise<string>): Promise<boolean> {
+async function onFinishedItem(id: string, reason: string, label: string, work: (item: BatchItem) => Promise<string>): Promise<boolean> {
 	const item = itemOf(id);
 	if (!item || useBatch.getState().busy) return false;
-	useBatch.setState({ busy: "post", stopping: false });
+	// A toast that goes, and a line in the footer's running list: nothing that pushes the page around.
+	const working = `${label} · ${short(itemName(item), 40)}`;
+	useBatch.setState({ busy: "work", working, stopping: false });
+	useEditor.getState().showToast(`${working}…`, "info");
 	try {
 		return await borrowEditor(reason, async () => {
 			try {
@@ -464,7 +469,7 @@ async function onFinishedItem(id: string, reason: string, work: (item: BatchItem
 			}
 		});
 	} finally {
-		useBatch.setState({ busy: null, stopping: false });
+		useBatch.setState({ busy: null, working: undefined, stopping: false });
 	}
 }
 
@@ -487,7 +492,7 @@ export async function beginCoverDesign(id: string): Promise<boolean> {
 	}
 	const e = useEditor.getState();
 	designing = { id, saved: { project: e.project, projectPath: e.projectPath, dirty: e.dirty, past: e.past, future: e.future, pending: e.pending, time: e.time, selection: e.selection } };
-	useBatch.setState({ busy: "post", stopping: false });
+	useBatch.setState({ busy: "work", working: `${t("Designing the cover")} · ${short(itemName(item), 40)}`, stopping: false });
 	e.load(project, item.projectPath);
 	return true;
 }
@@ -512,7 +517,7 @@ export async function endCoverDesign(remake: boolean): Promise<void> {
 	} finally {
 		designing = null;
 		useEditor.setState({ ...saved, seekVersion: useEditor.getState().seekVersion + 1 });
-		useBatch.setState({ busy: null, stopping: false });
+		useBatch.setState({ busy: null, working: undefined, stopping: false });
 	}
 }
 
