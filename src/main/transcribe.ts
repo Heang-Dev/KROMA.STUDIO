@@ -16,7 +16,7 @@ const GEMINI_CHUNK_SECONDS = 120;
 const MAX_CUE_SECONDS = 7;
 
 // Lines Whisper is known to invent over silence or music in Chinese videos.
-const HALLUCINATIONS = [/普通话的句子/, /请不吝点赞/, /订阅.*频道/, /字幕由.*提供/, /明镜与点点/, /感谢观看/, /^谢谢大家?[。！]?$/, /Amara\.org/i];
+const HALLUCINATIONS = [/普通话的句子/, /使用简体中文/, /以下是普通话/, /请不吝点赞/, /订阅.*频道/, /字幕由.*提供/, /明镜与点点/, /感谢观看/, /^谢谢大家?[。！]?$/, /Amara\.org/i];
 
 interface Segment {
 	start: number;
@@ -49,8 +49,11 @@ export async function transcribe(
 	settings = effective(settings);
 	const useGemini = settings.asrProvider === "gemini";
 	checkKeys(settings);
-	// On this computer: the whole video in one go (it skips music and silence itself), no key.
-	if (settings.asrProvider === "local") return { cues: clean(await transcribeLocally(mediaPath, duration, language, settings, onProgress, signal)) };
+	// On this computer: the whole video in one go, no key. Then, like the others, the empty stretches again.
+	if (settings.asrProvider === "local") {
+		const cues = clean(await transcribeLocally(mediaPath, duration, language, settings, (p, m) => onProgress(p < 0 ? p : p * 0.8, m), signal));
+		return { cues: [...cues, ...(await gapLines(mediaPath, duration, cues, language, settings, signal, (p, m) => onProgress(0.8 + p * 0.2, m)))].sort((a, b) => a.start - b.start) };
+	}
 	// Gemini listens to shorter pieces (its timings stay accurate and each answer stays small); Whisper takes 10 minutes at once.
 	const pieceSeconds = useGemini ? GEMINI_CHUNK_SECONDS : CHUNK_SECONDS;
 	const windows: Span[] = [];
@@ -59,21 +62,24 @@ export async function transcribe(
 		onProgress(done / total / 2, reason ?? (useGemini ? t("Transcribing with {name} · {done}/{total} parts", { name: "Gemini", done, total }) : t("Transcribing in the cloud · {done}/{total} parts", { done, total }))),
 	);
 	const cues = clean(first.segments);
-	// Then the stretches with no lines, again, in short pieces: speech under music is often missed in long ones.
-	const gaps = findGaps(cues, duration);
-	let found: SourceCue[] = [];
-	if (gaps.length) {
-		try {
-			found = await listenToGaps(mediaPath, duration, gaps, language, settings, signal, (done, total) => onProgress(0.5 + done / total / 2, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done, total })));
-		} catch (err) {
-			if (signal?.aborted) throw err;
-			// The first pass stands on its own; the gaps can be filled later (Find missed lines).
-		}
-	}
+	const found = await gapLines(mediaPath, duration, cues, language, settings, signal, (p, m) => onProgress(0.5 + p / 2, m));
 	const note = first.liteParts
 		? t("Gemini's main model wasn't available (free daily limit or busy), so {n} of {total} parts used the lighter Flash-Lite model, which is less accurate. Add a free Groq key in Settings → Speech to Text for full accuracy on long videos.", { n: first.liteParts, total: windows.length })
 		: undefined;
 	return { cues: [...cues, ...found].sort((a, b) => a.start - b.start), note };
+}
+
+/** The stretches with no lines, again, in short pieces: speech under music is often missed in long ones. */
+async function gapLines(mediaPath: string, duration: number, cues: SourceCue[], language: string, settings: Settings, signal: AbortSignal | undefined, onProgress: (progress: number, message: string) => void): Promise<SourceCue[]> {
+	const gaps = findGaps(cues, duration);
+	if (!gaps.length) return [];
+	try {
+		return await listenToGaps(mediaPath, duration, gaps, language, settings, signal, (done, total) => onProgress(done / total, t("Listening again to {n} quiet stretches · {done}/{total}", { n: gaps.length, done, total })));
+	} catch (err) {
+		if (signal?.aborted) throw err;
+		// The first pass stands on its own; the gaps can be filled later (Find missed lines).
+		return [];
+	}
 }
 
 /** Lines in the stretches with none: each gap listened to again in a short piece, and only what belongs there kept. */
@@ -215,12 +221,24 @@ async function geminiTranscription(file: string, length: number, language: strin
 }
 
 /** Drops invented lines and splits long segments at punctuation so each line fits on screen. */
+/**
+ * A line no one could say in that time: a few characters stretched over many seconds (Whisper's way of filling music:
+ * "使用简体中文。" over 30 s), or one sound said over and over ("嗯嗯嗯嗯嗯嗯…"). Dropped, so that stretch counts as empty
+ * and is listened to again in short pieces.
+ */
+export function impossible(seg: Pick<Segment, "start" | "end" | "text">): boolean {
+	const said = seg.text.replace(/[\s\p{P}\p{S}]/gu, "");
+	const seconds = seg.end - seg.start;
+	if (/(.)\1{5,}/u.test(said)) return true;
+	return seconds >= 8 && said.length / seconds < 0.5;
+}
+
 export function clean(segments: Segment[]): SourceCue[] {
 	const out: SourceCue[] = [];
 	for (const seg of segments) {
 		const text = seg.text.trim();
 		if (!text || isSilence(seg)) continue;
-		if (HALLUCINATIONS.some((re) => re.test(text))) continue;
+		if (HALLUCINATIONS.some((re) => re.test(text)) || impossible({ ...seg, text })) continue;
 		const prev = out[out.length - 1];
 		if (prev && prev.text === text && seg.start - prev.end < 1) continue; // Whisper repeat loop
 		out.push(...splitLong({ start: seg.start, end: seg.end, text }));
