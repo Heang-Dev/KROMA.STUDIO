@@ -58,7 +58,7 @@ Read the bodies, not just the subjects. Open the diff of anything the message do
 
 Write the section at the top of `CHANGELOG.md` (above the previous version), following `CLAUDE.md` step 0 exactly:
 
-- `## X.Y.Z — YYYY-MM-DD` (today), one line on what the release is about, then one bullet per user-visible change.
+- `## X.Y.Z — YYYY-MM-DD` (today), one line on what the release is about, then one bullet per user-visible change. For X.Y.0 that line becomes the home page's "New in X.Y" pill in both languages, so keep it under 120 characters.
 - For the people who use Kroma: what they can do now, where to find it (real labels from the code, in **bold**), what was fixed. No tests, CI or website-only changes.
 - Then the same section in Khmer at the top of `CHANGELOG.km.md`, same heading, translated for meaning in the Khmer docs' style, the app's labels kept in English and **bold**.
 

@@ -22,6 +22,7 @@ Kroma Studio is an Electron app (this repo) with its website and docs in `websit
 0. **Add the changelog entry.**
    - Read everything that changed since the last release: `git log --no-merges vPREV..HEAD -- src/` (the commit bodies too, not only the subjects).
    - Add `## X.Y.Z — YYYY-MM-DD` at the top of `CHANGELOG.md`, above the previous version: one line saying what the release is about, then a bullet per change.
+   - For a minor or major (X.Y.0), that first line is also the home page's "New in X.Y" pill (`website/lib/pill.ts`), in both languages: keep it under 120 characters (`website/lib/pill.test.ts` checks).
    - Write it for the people who use Kroma, not for developers: what they can now do, where to find it (the real labels from the code, in **bold**), and what was fixed. Every user-visible change goes in; tests, CI and website-only changes don't.
    - **Then the same section in Khmer** at the top of `CHANGELOG.km.md`, with the same `## X.Y.Z — YYYY-MM-DD` heading. Translate the meaning, in the style of the Khmer docs: Khmer sentences, the app's labels kept in English and **bold** exactly as they appear in Kroma (its interface is in English). The site's Khmer pages show this section instead of the English notes; a version with no Khmer section falls back to English.
    - Commit both with the version bump in step 1 (`chore: release X.Y.Z`).
