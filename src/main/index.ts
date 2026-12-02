@@ -9,6 +9,7 @@ import { parseSubtitles } from "@shared/srt";
 import { type CaptionRequest, type ExportRequest, type MediaItem, type MyStyle, type Project, type PublishPlatform, type PublishRequest, type Settings, type StoryRequest, UI_ZOOM_STEPS, isKvsVoice } from "@shared/types";
 import { fallbackCount, findGlossaryTerms, translateToKhmer, writeCaptions, type TranslateLine, translateTitles } from "./ai";
 import { lineGenders } from "./pitch";
+import { fileThumbnail, siteThumbnail } from "./thumbs";
 import { loadGlossary, loadSeriesCast, saveGlossary, saveSeriesCast } from "./glossary";
 import type { CastEntry } from "@shared/castVoices";
 import { detectBurnedSubtitles } from "./hardsubs";
@@ -543,6 +544,8 @@ function registerIpc(): void {
 	ipcMain.handle("downloads:list", (_e, text: string) => listLinks(text));
 	ipcMain.handle("downloads:listMore", (_e, url: string, start: number) => listSource(url, start));
 	ipcMain.handle("downloads:titles", (_e, urls: string[]) => fetchTitles(urls));
+	ipcMain.handle("thumb:site", (_e, url: string) => siteThumbnail(String(url)));
+	ipcMain.handle("thumb:file", (_e, path: string) => fileThumbnail(String(path)));
 	ipcMain.handle("downloads:add", (_e, videos: ListedVideo[], group: string, groupSize: number | undefined) => addDownloads(videos, group, groupSize));
 	ipcMain.handle("downloads:state", () => downloadState());
 	ipcMain.handle("downloads:retry", (_e, id: string) => retryDownload(id));

@@ -67,7 +67,7 @@ const listScript = (id: string) => `(async () => {
 		const json = await response.json();
 		for (const a of json.aweme_list || []) {
 			name = name || (a.mix_info && a.mix_info.mix_name);
-			episodes.push({ id: a.aweme_id, desc: a.desc, duration: a.duration, episode: a.mix_info && a.mix_info.statis && a.mix_info.statis.current_episode });
+			episodes.push({ id: a.aweme_id, desc: a.desc, duration: a.duration, episode: a.mix_info && a.mix_info.statis && a.mix_info.statis.current_episode, cover: a.video && a.video.cover && a.video.cover.url_list && a.video.cover.url_list[0] });
 		}
 		if (!json.has_more || !(json.aweme_list || []).length) break;
 		cursor = json.cursor;

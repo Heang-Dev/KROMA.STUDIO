@@ -4,6 +4,13 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.4 — 2026-12-02
+
+**Downloads** shows pictures of the videos, and finished downloads get a tab of their own.
+
+- **Pictures in Downloads.** The videos **Find videos** lists, and the ones in the queue, now show the site's picture next to their title (YouTube, Bilibili, Douyin and more), so it's easy to see which is which.
+- **A Downloaded tab.** **Queue** now shows only what's waiting, downloading or failed. A finished video moves to **Downloaded**: a grid with a picture from each video, its length and episode number, grouped by series, newest first. From there, **Open project**, show it in its folder, search, or tick several and **Process them in Batch**. **Clear the list** takes them off the list; the videos and projects stay.
+
 ## 0.12.3 — 2026-12-02
 
 Batch failures that came back on every retry now fix themselves, so **Retry failed** finishes them in one go.

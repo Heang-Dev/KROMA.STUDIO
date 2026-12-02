@@ -189,6 +189,9 @@ const api = {
 	listDownloads: (text: string): Promise<ListedSource[]> => ipcRenderer.invoke("downloads:list", text),
 	listMoreDownloads: (url: string, start: number): Promise<ListedSource> => ipcRenderer.invoke("downloads:listMore", url, start),
 	downloadTitles: (urls: string[]): Promise<FilledTitle[]> => ipcRenderer.invoke("downloads:titles", urls),
+	/** A small picture saved on this computer: a site's picture (web address), or a frame of a video file. */
+	siteThumbnail: (url: string): Promise<string | null> => ipcRenderer.invoke("thumb:site", url),
+	fileThumbnail: (path: string): Promise<string | null> => ipcRenderer.invoke("thumb:file", path),
 	addDownloads: (videos: ListedVideo[], group: string, groupSize: number | undefined): Promise<number> => ipcRenderer.invoke("downloads:add", videos, group, groupSize),
 	downloadState: (): Promise<DownloadCenterState> => ipcRenderer.invoke("downloads:state"),
 	retryDownload: (id: string): Promise<void> => ipcRenderer.invoke("downloads:retry", id),
