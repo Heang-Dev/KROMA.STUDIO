@@ -4,6 +4,10 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.6 — 2026-12-02
+
+- **Watch a video before posting it.** In **Batch → Ready to post**, each video now shows a picture from its export instead of a plain icon. Click it to play the video right there, and switch between the **16:9** and **9:16** exports to check both before you post.
+
 ## 0.12.5 — 2026-12-02
 
 - **Post text for videos with only music.** In **Batch**, a video where no one speaks stopped at the last step with "Make the Khmer subtitles first." Its posts are now written from the video's title instead. To fix one that already stopped, update, then press **Retry from here** on its **Post text** step.

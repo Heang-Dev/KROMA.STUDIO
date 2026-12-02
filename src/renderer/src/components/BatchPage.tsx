@@ -25,6 +25,9 @@ import { SearchSelect } from "./SearchSelect";
 import { AppSelect, Card, Group, IconButton, Row, Section, Segmented } from "./common";
 import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { mediaUrl } from "@shared/media";
+import { Thumb } from "./Thumb";
 import { useMyStyles } from "@/state/myStyles";
 import { projectTitle } from "@shared/batch";
 import { BatchPresetPicker } from "./ChannelPresets";
@@ -917,6 +920,8 @@ function ReadyCard({ item, connected, accounts, hasKey }: { item: BatchItem; con
 	const ready = useReady.use();
 	const busy = useBatch((s) => s.busy);
 	const [open, setOpen] = useState(false);
+	/** The export being watched (a player over the page). */
+	const [watching, setWatching] = useState<PostFormat | null>(null);
 	const choice = choiceFor(item.id, connected);
 	const setChoice = (fn: (c: Choice) => Choice) => useReady.set((s) => (s.choices[item.id] = fn(choiceFor(item.id, connected))));
 	const exported = POST_FORMATS.filter((f) => item.exports?.[f]);
@@ -927,15 +932,29 @@ function ReadyCard({ item, connected, accounts, hasKey }: { item: BatchItem; con
 		<div className="overflow-hidden rounded-lg border bg-card/50">
 			<div className="flex items-center gap-3 px-3.5 py-2.5">
 				<Checkbox checked={ready.selected.has(item.id)} onCheckedChange={(on) => useReady.set((s) => (on === true ? s.selected.add(item.id) : s.selected.delete(item.id)))} aria-label={t("Select {name}", { name: item.title })} />
-				<span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-background/50 text-muted-foreground [&_svg]:size-4">
-					<FileVideo />
-				</span>
+				<button
+					type="button"
+					disabled={!exported.length}
+					onClick={() => setWatching(exported[0])}
+					title={exported.length ? t("Watch it before posting") : t("Not exported yet")}
+					className="group relative shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
+				>
+					<Thumb file={exported.length ? item.exports![exported[0]] : undefined} className="aspect-video w-32 border">
+						{exported.length > 0 && (
+							<span className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-90 transition-opacity group-hover:bg-black/40">
+								<span className="flex size-8 items-center justify-center rounded-full bg-black/60 text-white [&_svg]:size-4">
+									<Play className="translate-x-px fill-current" />
+								</span>
+							</span>
+						)}
+						{item.duration ? <span className="absolute right-1 bottom-1 rounded bg-black/70 px-1 py-px text-[10px] text-white tabular-nums">{formatTime(item.duration)}</span> : null}
+					</Thumb>
+				</button>
 				<div className="min-w-0 flex-1">
 					<p className="truncate text-[13px] font-medium" title={item.projectPath}>
 						{item.title}
 					</p>
 					<p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground tabular-nums">
-						{item.duration ? formatTime(item.duration) : ""}
 						{exported.map((f) => (
 							<button key={f} type="button" className="rounded-sm border px-1 text-[10px] hover:bg-foreground/5" title={t("Show the {format} export", { format: f })} onClick={() => void window.kroma.showInFolder(item.exports![f]!)}>
 								{f}
@@ -985,7 +1004,47 @@ function ReadyCard({ item, connected, accounts, hasKey }: { item: BatchItem; con
 				{open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />} {t("Post text")}
 			</button>
 			{open && <PostTexts path={item.projectPath} platforms={choice.platforms} />}
+			{watching && <ExportPlayer title={item.title} exports={item.exports ?? {}} format={watching} onFormat={setWatching} onClose={() => setWatching(null)} />}
 		</div>
+	);
+}
+
+/** Watches an exported video before it's posted, in each format it was exported in. */
+function ExportPlayer({ title, exports, format, onFormat, onClose }: { title: string; exports: Partial<Record<PostFormat, string>>; format: PostFormat; onFormat: (f: PostFormat) => void; onClose: () => void }) {
+	const formats = POST_FORMATS.filter((f) => exports[f]);
+	const path = exports[format];
+	const tall = format === "9:16";
+	return (
+		<Dialog open onOpenChange={(on) => !on && onClose()}>
+			<DialogContent className={cn("gap-3 p-4 [&>*]:min-w-0", tall ? "sm:max-w-[min(440px,calc(100vw-2rem))]" : "sm:max-w-[min(960px,calc(100vw-2rem))]")}>
+				<DialogHeader>
+					<DialogTitle className="truncate pr-6 text-sm" title={title}>
+						{title}
+					</DialogTitle>
+					<DialogDescription className="sr-only">{t("Watch it before posting")}</DialogDescription>
+				</DialogHeader>
+				{path && (
+					<video
+						key={path}
+						src={mediaUrl(path)}
+						controls
+						autoPlay
+						className={cn("mx-auto block rounded-md bg-black", tall ? "aspect-[9/16] h-[70vh] max-w-full" : "aspect-video max-h-[70vh] w-full")}
+					/>
+				)}
+				<div className="flex flex-wrap items-center gap-2">
+					{formats.length > 1 && <Segmented label={t("Format")} size="sm" value={format} options={formats.map((f) => ({ value: f, label: f }))} onChange={onFormat} />}
+					<span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title={path}>
+						{path?.split(/[\\/]/).pop()}
+					</span>
+					{path && (
+						<Button variant="outline" size="xs" onClick={() => void window.kroma.showInFolder(path)}>
+							<FolderOpen /> {t("Show in Finder")}
+						</Button>
+					)}
+				</div>
+			</DialogContent>
+		</Dialog>
 	);
 }
 

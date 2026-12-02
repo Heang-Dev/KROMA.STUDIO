@@ -510,6 +510,7 @@ const km: Record<string, string> = {
 	"No downloaded video matches \"{query}\".": "គ្មានវីដេអូដែលបានទាញយកត្រូវនឹង \"{query}\" ទេ។",
 	"Your file": "ឯកសាររបស់អ្នក",
 	"project ready": "គម្រោងរួចរាល់",
+	"Watch it before posting": "មើលវាមុនពេលប្រកាស",
 };
 
 export default km;
