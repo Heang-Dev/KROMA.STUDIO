@@ -25,7 +25,7 @@ import { SearchSelect } from "./SearchSelect";
 import { AppSelect, Card, Group, IconButton, Row, Section, Segmented } from "./common";
 import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ProjectThumb, Thumb, useProjectVideo } from "./Thumb";
+import { ProjectThumb, Thumb, forgetProjectVideo, useProjectVideo } from "./Thumb";
 import { VideoPreview } from "./VideoPreview";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoverSection } from "./CoverSection";
@@ -998,7 +998,7 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 					className="group relative shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
 				>
 					{/* The cover when there is one (it's what people see on the platform), else a frame of the video. */}
-					<Thumb file={cover ?? (exported.length ? item.exports![exported[0]] : undefined)} at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-32 border">
+					<Thumb file={cover ?? (exported.length ? item.exports![exported[0]] : undefined)} version={version} at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-32 border">
 						{cover && <span className="absolute top-1 left-1 rounded bg-black/70 px-1 py-px text-[9px] font-medium text-white">{t("Cover")}</span>}
 						{exported.length > 0 && (
 							<span className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-90 transition-opacity group-hover:bg-black/40">
@@ -1094,6 +1094,7 @@ function ReadyCard({ item, connected, accounts, hasKey, postAccount }: { item: B
 					name={state?.titleTranslated || itemName(item)}
 					onClose={() => {
 						setDesigning(false);
+						forgetProjectVideo(item.projectPath);
 						setVersion((v) => v + 1);
 					}}
 				/>

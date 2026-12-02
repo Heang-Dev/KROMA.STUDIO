@@ -28,3 +28,13 @@ describe("episode covers", () => {
 		expect(defaultCoverTitle(null, "My video")).toBe("My video");
 	});
 });
+
+describe("a cover without a number", async () => {
+	const { episodeLabel, isSeriesFolder } = await import("./cover");
+	it("says nothing for No number, and knows a series' folder from a folder of loose videos", () => {
+		expect(episodeLabel(5, "none")).toBe("");
+		expect(episodeLabel(5, "khmer")).toBe("ភាគ ៥");
+		expect(isSeriesFolder("/lib/Projects/Single videos/01 - a.kroma")).toBe(false);
+		expect(isSeriesFolder("/lib/Projects/奶龙儿童科普系列/01 - a.kroma")).toBe(true);
+	});
+});

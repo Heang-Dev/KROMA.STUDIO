@@ -18,7 +18,7 @@ import { AppSelect, Card, IconButton, ProgressBar, Row, Section, Segmented } fro
 import { PageHeader, PageSection } from "./PageHeader";
 import { transferText } from "./UpdateButton";
 import { EmptyState } from "@/components/empty/EmptyState";
-import { Thumb } from "./Thumb";
+import { Thumb, useProjectVideo } from "./Thumb";
 import { VideoPreview } from "./VideoPreview";
 
 // Download Center: paste links (a video, a multi-part upload, a collection, a playlist, a channel), pick the videos,
@@ -782,9 +782,11 @@ function DownloadedCard({ item, picked, onPick }: { item: DownloadItem; picked: 
 	const open = () => item.projectPath && void openProjectAt(item.projectPath);
 	const title = item.titleTranslated || item.title;
 	const [watching, setWatching] = useState(false);
+	// Its cover first (what's posted), when its project has one.
+	const project = useProjectVideo(item.projectPath ?? "");
 	return (
 		<div className={cn("group flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors", picked && "border-primary ring-1 ring-primary")}>
-			<Thumb file={item.mediaPath} url={item.thumbnail} siteFirst at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-full rounded-none">
+			<Thumb file={(item.projectPath && project.cover) || item.mediaPath} url={item.projectPath && project.cover ? undefined : item.thumbnail} siteFirst={!(item.projectPath && project.cover)} at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-full rounded-none">
 				{item.mediaPath && (
 					<button type="button" className="group/play absolute inset-0 flex items-center justify-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset" onClick={() => setWatching(true)} aria-label={t("Watch the video")} title={t("Watch the video")}>
 						<span className="flex size-9 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover/play:opacity-100 group-focus-visible/play:opacity-100 [&_svg]:size-4">

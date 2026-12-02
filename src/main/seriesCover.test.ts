@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { clearSeriesCover, loadSeriesCover, saveSeriesCover, seriesProjects } from "./seriesCover";
 
@@ -21,7 +21,7 @@ describe("a series' cover", () => {
 	});
 
 	it("lists the other episodes, and goes back to each episode's own cover", () => {
-		expect(seriesProjects(ep1).map((p) => p.split("/").pop())).toEqual(["02 - b.kroma", "03 - c.kroma"]);
+		expect(seriesProjects(ep1).map((p) => basename(p))).toEqual(["02 - b.kroma", "03 - c.kroma"]);
 		clearSeriesCover(ep1);
 		expect(loadSeriesCover(ep1)).toBeNull();
 		expect(existsSync(join(series, "series-cover.jpg"))).toBe(false);

@@ -2,7 +2,7 @@
 // the episode number from a project, and the label's wording. Drawing is the renderer's coverRender.
 
 export type CoverTemplate = "badge" | "bigNumber" | "banner" | "minimal";
-export type CoverLabel = "ep" | "khmer" | "part" | "custom";
+export type CoverLabel = "ep" | "khmer" | "part" | "custom" | "none";
 
 export const COVER_TEMPLATES: { value: CoverTemplate; label: string; description: string }[] = [
 	{ value: "badge", label: "Badge", description: "A bright episode badge in the corner, the title along the bottom" },
@@ -16,6 +16,7 @@ export const COVER_LABELS: { value: CoverLabel; label: string }[] = [
 	{ value: "ep", label: "EP 5" },
 	{ value: "part", label: "Part 5" },
 	{ value: "custom", label: "My own word" },
+	{ value: "none", label: "No number" },
 ];
 
 /** A project's cover settings (kept with the project, and the Batch default). */
@@ -59,6 +60,7 @@ export function episodeNumber(...names: (string | null | undefined)[]): number |
 
 /** The label on the cover: "ភាគ ៥", "EP 5", "Part 5" or "<word> 5". */
 export function episodeLabel(n: number, label: CoverLabel, customWord = ""): string {
+	if (label === "none") return "";
 	if (label === "khmer") return `ភាគ ${toKhmerDigits(n)}`;
 	if (label === "part") return `Part ${n}`;
 	if (label === "custom") return `${customWord.trim() || "EP"} ${/[ក-៿]/.test(customWord) ? toKhmerDigits(n) : n}`;
