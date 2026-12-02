@@ -25,9 +25,8 @@ import { SearchSelect } from "./SearchSelect";
 import { AppSelect, Card, Group, IconButton, Row, Section, Segmented } from "./common";
 import { PageHeader, PageSection } from "./PageHeader";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { mediaUrl } from "@shared/media";
 import { Thumb } from "./Thumb";
+import { VideoPreview } from "./VideoPreview";
 import { useMyStyles } from "@/state/myStyles";
 import { projectTitle } from "@shared/batch";
 import { BatchPresetPicker } from "./ChannelPresets";
@@ -1004,47 +1003,16 @@ function ReadyCard({ item, connected, accounts, hasKey }: { item: BatchItem; con
 				{open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />} {t("Post text")}
 			</button>
 			{open && <PostTexts path={item.projectPath} platforms={choice.platforms} />}
-			{watching && <ExportPlayer title={item.title} exports={item.exports ?? {}} format={watching} onFormat={setWatching} onClose={() => setWatching(null)} />}
+			{watching && (
+				<VideoPreview
+					title={item.title}
+					versions={exported.map((f) => ({ key: f, label: f, path: item.exports![f]! }))}
+					value={watching}
+					onValue={setWatching}
+					onClose={() => setWatching(null)}
+				/>
+			)}
 		</div>
-	);
-}
-
-/** Watches an exported video before it's posted, in each format it was exported in. */
-function ExportPlayer({ title, exports, format, onFormat, onClose }: { title: string; exports: Partial<Record<PostFormat, string>>; format: PostFormat; onFormat: (f: PostFormat) => void; onClose: () => void }) {
-	const formats = POST_FORMATS.filter((f) => exports[f]);
-	const path = exports[format];
-	const tall = format === "9:16";
-	return (
-		<Dialog open onOpenChange={(on) => !on && onClose()}>
-			<DialogContent className={cn("gap-3 p-4 [&>*]:min-w-0", tall ? "sm:max-w-[min(440px,calc(100vw-2rem))]" : "sm:max-w-[min(960px,calc(100vw-2rem))]")}>
-				<DialogHeader>
-					<DialogTitle className="truncate pr-6 text-sm" title={title}>
-						{title}
-					</DialogTitle>
-					<DialogDescription className="sr-only">{t("Watch it before posting")}</DialogDescription>
-				</DialogHeader>
-				{path && (
-					<video
-						key={path}
-						src={mediaUrl(path)}
-						controls
-						autoPlay
-						className={cn("mx-auto block rounded-md bg-black", tall ? "aspect-[9/16] h-[70vh] max-w-full" : "aspect-video max-h-[70vh] w-full")}
-					/>
-				)}
-				<div className="flex flex-wrap items-center gap-2">
-					{formats.length > 1 && <Segmented label={t("Format")} size="sm" value={format} options={formats.map((f) => ({ value: f, label: f }))} onChange={onFormat} />}
-					<span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title={path}>
-						{path?.split(/[\\/]/).pop()}
-					</span>
-					{path && (
-						<Button variant="outline" size="xs" onClick={() => void window.kroma.showInFolder(path)}>
-							<FolderOpen /> {t("Show in Finder")}
-						</Button>
-					)}
-				</div>
-			</DialogContent>
-		</Dialog>
 	);
 }
 

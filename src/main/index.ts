@@ -545,7 +545,7 @@ function registerIpc(): void {
 	ipcMain.handle("downloads:listMore", (_e, url: string, start: number) => listSource(url, start));
 	ipcMain.handle("downloads:titles", (_e, urls: string[]) => fetchTitles(urls));
 	ipcMain.handle("thumb:site", (_e, url: string) => siteThumbnail(String(url)));
-	ipcMain.handle("thumb:file", (_e, path: string) => fileThumbnail(String(path)));
+	ipcMain.handle("thumb:file", (_e, path: string, at?: number) => fileThumbnail(String(path), typeof at === "number" ? at : undefined));
 	ipcMain.handle("downloads:add", (_e, videos: ListedVideo[], group: string, groupSize: number | undefined) => addDownloads(videos, group, groupSize));
 	ipcMain.handle("downloads:state", () => downloadState());
 	ipcMain.handle("downloads:retry", (_e, id: string) => retryDownload(id));

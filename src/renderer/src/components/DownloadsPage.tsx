@@ -19,6 +19,7 @@ import { PageHeader, PageSection } from "./PageHeader";
 import { transferText } from "./UpdateButton";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { Thumb } from "./Thumb";
+import { VideoPreview } from "./VideoPreview";
 
 // Download Center: paste links (a video, a multi-part upload, a collection, a playlist, a channel), pick the videos,
 // and download them all, each into its own Kroma project. Left: adding videos. Right: the queue (or the sites list).
@@ -780,10 +781,17 @@ function Downloaded({ center, picked, onPick, onShowQueue }: { center: DownloadC
 function DownloadedCard({ item, picked, onPick }: { item: DownloadItem; picked: boolean; onPick?: (on: boolean) => void }) {
 	const open = () => item.projectPath && void openProjectAt(item.projectPath);
 	const title = item.titleTranslated || item.title;
+	const [watching, setWatching] = useState(false);
 	return (
 		<div className={cn("group flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors", picked && "border-primary ring-1 ring-primary")}>
-			<Thumb file={item.mediaPath} url={item.thumbnail} className="aspect-video w-full rounded-none">
-				{item.projectPath && <button type="button" className="absolute inset-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset" onClick={open} aria-label={t("Open project")} title={t("Open project")} />}
+			<Thumb file={item.mediaPath} url={item.thumbnail} siteFirst at={item.duration ? Math.min(60, Math.max(3, item.duration * 0.2)) : undefined} className="aspect-video w-full rounded-none">
+				{item.mediaPath && (
+					<button type="button" className="group/play absolute inset-0 flex items-center justify-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset" onClick={() => setWatching(true)} aria-label={t("Watch the video")} title={t("Watch the video")}>
+						<span className="flex size-9 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover/play:opacity-100 group-focus-visible/play:opacity-100 [&_svg]:size-4">
+							<Play className="translate-x-px fill-current" />
+						</span>
+					</button>
+				)}
 				{onPick && (
 					<span className="absolute top-1.5 left-1.5 flex rounded bg-background/90 p-1 shadow-sm">
 						<Checkbox checked={picked} onCheckedChange={(on) => onPick(on === true)} aria-label={t("Select {name} to process", { name: item.title })} />
@@ -797,6 +805,21 @@ function DownloadedCard({ item, picked, onPick }: { item: DownloadItem; picked: 
 					{title}
 				</p>
 				<p className="truncate text-[11px] text-muted-foreground">{item.imported ? t("Your file") : item.status === "skipped" ? t("Already downloaded") : t("Downloaded")}{item.projectPath ? ` · ${t("project ready")}` : ""}</p>
+				{watching && item.mediaPath && (
+					<VideoPreview
+						title={title}
+						versions={[{ key: "video", label: "", path: item.mediaPath }]}
+						value="video"
+						onClose={() => setWatching(false)}
+						actions={
+							item.projectPath && (
+								<Button size="xs" onClick={() => { setWatching(false); open(); }}>
+									<FileVideo /> {t("Open project")}
+								</Button>
+							)
+						}
+					/>
+				)}
 				<div className="mt-auto flex items-center gap-0.5 pt-1">
 					{item.projectPath && (
 						<Button variant="outline" size="xs" className="flex-1" onClick={open}>
