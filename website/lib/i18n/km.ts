@@ -12,7 +12,7 @@ export const km: Messages = {
 	},
 	nav: { channels: { github: "កូដ និងបញ្ហា", discord: "ជជែក និងជំនួយ", telegram: "ក្រុមជជែក", facebook: "ព័ត៌មាន និងការអាប់ដេត", youtube: "វីដេអូ" }, community: "សហគមន៍", features: "មុខងារ", voices: "សំឡេង", docs: "ឯកសារណែនាំ", changelog: "អ្វីដែលថ្មី", faq: "សំណួរ", download: "ទាញយក", github: "GitHub", menuOpen: "បើកម៉ឺនុយ", menuClose: "បិទម៉ឺនុយ", theme: "ប្តូរពន្លឺ / ងងឹត", language: "ភាសា" },
 	hero: {
-		pill: "ថ្មីក្នុង 0.4៖ សម្រាយរឿង រូបរាងតែមួយសម្រាប់រឿងភាគទាំងមូល សំឡេងដែលមានអារម្មណ៍",
+		pill: "ថ្មីក្នុង 0.12៖ ប្រើបានដោយគ្មាន key សំឡេងដដែលសម្រាប់តួអង្គនីមួយៗ ធ្វើទាំងអស់ដោយចុចតែម្តង",
 		pillTag: "ថ្មី",
 		eyebrow: "កូដបើកចំហ · MIT · macOS · Windows · Linux",
 		titleBefore: "ប្តូរវីដេអូណាក៏បាន ទៅជាវីដេអូ",
