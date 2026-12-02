@@ -397,6 +397,9 @@ const km: Record<string, string> = {
 	"No releases found yet.": "មិនទាន់មានកំណែណាមួយនៅឡើយទេ។",
 	"No speech in this video (music only): kept as it is": "វីដេអូនេះគ្មានការនិយាយទេ (មានតែតន្ត្រី)៖ ទុកដូចដើម",
 	"Skipped: no speech in this video": "បានរំលង៖ វីដេអូនេះគ្មានការនិយាយ",
+	"Removed 1 made-up line": "បានដកឃ្លាប្រឌិត ១ ចេញ",
+	"Removed {n} made-up lines": "បានដកឃ្លាប្រឌិត {n} ចេញ",
+	"Speech to text had filled music with a line no one says there. Listening to that stretch again.": "ការបំលែងសំឡេងជាអក្សរបានបំពេញតន្ត្រីដោយឃ្លាដែលគ្មាននរណានិយាយនៅទីនោះ។ កំពុងស្តាប់ផ្នែកនោះម្តងទៀត។",
 };
 
 export default km;

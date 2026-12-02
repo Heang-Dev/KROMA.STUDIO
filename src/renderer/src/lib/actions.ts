@@ -18,7 +18,7 @@ import { t } from "@shared/i18n";
 import { emotionStyle } from "@shared/voicefit";
 import { planVoice, speakable } from "@shared/voice";
 import { hasWrongScript } from "@shared/languages";
-import { MIN_GAP, type Span, findGaps, guessSpokenLanguage } from "@shared/gaps";
+import { MIN_GAP, type Span, findGaps, guessSpokenLanguage, impossible } from "@shared/gaps";
 import { fittedEnd, isTooLong } from "@shared/timing";
 
 const state = () => useEditor.getState();
@@ -308,9 +308,12 @@ export function missedSpeechGaps(): { media: MediaItem; gaps: Span[] } | null {
 	const placed = placeClips(project.clips).filter((c) => c.mediaId === media.id);
 	// The lines, in the video's own time (a trimmed or split video maps back through its clips).
 	const lines: Span[] = [];
-	for (const cue of project.cues)
+	for (const cue of project.cues) {
+		// A line no one could say there (speech to text's filler over music) doesn't count: its stretch is empty.
+		if (impossible({ start: cue.start, end: cue.end, text: cue.source || cue.text })) continue;
 		for (const clip of placed)
 			if (cue.start >= clip.start && cue.start < clip.end) lines.push({ start: mediaTimeAt(clip, cue.start), end: mediaTimeAt(clip, cue.end) });
+	}
 	// Only the parts of the video that are on the timeline.
 	const gaps = findGaps(lines, media.duration).flatMap((g) =>
 		placed.map((clip) => ({ start: Math.max(g.start, clip.in), end: Math.min(g.end, clip.out) })).filter((p) => p.end - p.start >= MIN_GAP),
@@ -323,6 +326,14 @@ export function missedSpeechGaps(): { media: MediaItem; gaps: Span[] } | null {
  * then translates the new lines: the text comes first, then the translation, as with Make Khmer subtitles.
  */
 export async function findMissedLines(): Promise<boolean> {
+	// A line no one could say in its time (speech to text's filler over music, like "使用简体中文。" over 30 s) hides the
+	// speech under it: it goes first, so that stretch is listened to again.
+	const fake = state().project.cues.filter((c) => impossible({ start: c.start, end: c.end, text: c.source || c.text }));
+	if (fake.length) {
+		const ids = new Set(fake.map((c) => c.id));
+		state().update((p) => ({ ...p, cues: p.cues.filter((c) => !ids.has(c.id)) }));
+		notify({ kind: "subtitles", tone: "info", title: fake.length === 1 ? t("Removed 1 made-up line") : t("Removed {n} made-up lines", { n: fake.length }), detail: t("Speech to text had filled music with a line no one says there. Listening to that stretch again.") });
+	}
 	const found = missedSpeechGaps();
 	if (!found) {
 		state().showToast(t("Add a video first."), "error");

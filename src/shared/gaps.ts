@@ -59,3 +59,16 @@ export function guessSpokenLanguage(texts: string[]): string {
 	const han = joined.match(/\p{Script=Han}/gu)?.length ?? 0;
 	return letters && han / letters > 0.5 ? "zh" : "auto";
 }
+
+/**
+ * A line no one could say in that time: a few characters stretched over many seconds (Whisper's way of filling music:
+ * "使用简体中文。" over 30 s), or one sound said over and over ("嗯嗯嗯嗯嗯嗯…"). Dropped, so that stretch counts as empty
+ * and is listened to again in short pieces.
+ */
+export function impossible(seg: { start: number; end: number; text: string }): boolean {
+	const said = seg.text.replace(/[\s\p{P}\p{S}]/gu, "");
+	const seconds = seg.end - seg.start;
+	if (/(.)\1{5,}/u.test(said)) return true;
+	return seconds >= 8 && said.length / seconds < 0.5;
+}
+

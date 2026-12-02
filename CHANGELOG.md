@@ -4,6 +4,10 @@ Every Kroma Studio release, newest first, written for the people who use Kroma.
 
 Each version's section is that release's notes: it's written here first, before the release, and the GitHub release on [Heang-Dev/kroma](https://github.com/Heang-Dev/kroma/releases) uses it word for word. The same notes appear on the website's [Changelog](https://heang-dev.github.io/kroma/changelog/). In Khmer: [CHANGELOG.km.md](CHANGELOG.km.md).
 
+## 0.12.10 — 2026-12-02
+
+- **Find missed lines fills a video's opening.** A line speech to text made up over music (like "使用简体中文。" over the first 30 seconds) used to hide the stretch under it, so **Find missed lines** said nothing was missing. It now removes such a line first and listens to that stretch again, without touching your other lines, their characters or their voice-over. When OpenAI's Whisper hears nothing in a stretch, Whisper on this computer listens to it too. To fix a video: timeline **⋯ → Find missed lines**, then **Make voice-over** for the new lines.
+
 ## 0.12.9 — 2026-12-02
 
 - **No more missing lines at the start of a video.** When a video opened with music, speech to text could fill its first 30 seconds with one made-up line (like "使用简体中文。", or "嗯嗯嗯…") instead of what was said, so those lines and their voice-over were missing. Lines no one could say in that time are now dropped, and that stretch is listened to again in short pieces, as Kroma already does for quiet stretches. This now also happens with **Speech to text on this computer**. For a video already made, delete the long first line, then use **Find missed lines** on the timeline (or **Redo Khmer subtitles…**).
